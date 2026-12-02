@@ -2,171 +2,257 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>게임 포털 참여 현황</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>게임 포털</title>
+<meta name="description" content="2026 하이브리드 동아리 발표회 게임 포털 출품 게시판">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
-/* Layout: 요약 숫자 → 탭(부원별 / 형식별 / 기록) → 목록. 넓으면 표, 좁으면 카드.
-   데이터: Firebase Firestore. members(누구나 보기, s26_학번@ssh.hs.kr 본인 또는 비상 모드에서 누구나 수정), idmap(학번→줄, 관리자·본인만), admin/private(물어봄·메모), settings/app(잠금·모드), log(수정 기록). */
+/* 게임 포털 출품 게시판 (v4)
+   방향: 동아리 포스터처럼 '리소 인쇄' 두 가지 잉크(파랑 + 형광 분홍). 과감한 요소는 맨 위 제목 하나.
+   단계 색: 형식 정함=노랑, 제작 중=하늘, 완성=초록, 제출=파랑, 다른 역할=빗금, 아직=빈칸.
+   데이터: Firebase Firestore (members 누구나 보기 / 본인 학교 계정만 수정). 화면만 바꿨고 데이터·로그인 코드는 v3와 같음. */
 :root {
-  --bg: #F2F3F8; --surface: #FFFFFF; --ink: #1B1F3A; --muted: #5A6080; --line: #D8DBE8;
-  --accent: #3446D4; --accent-soft: #E3E6FB; --on-accent: #FFFFFF;
-  --go: #1C8C4E; --go-soft: #DDF2E5; --warn: #A86F00; --warn-soft: #FBEFD2; --stop: #C93A33; --stop-soft: #FBE1DF;
-  --f-body: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+  --paper: #F4F5F9; --surface: #FFFFFF; --text: #151936; --muted: #5A6080; --line: #DADDE9; --line-strong: #B9BED3;
+  --blue: #2340D8; --blue-ink: #1B32B0; --pink: #FF3D8B; --pink-soft: #FFE3EF;
+  --st-none: transparent; --st-picked: #FFC93C; --st-making: #7DB2FF; --st-done: #1FAE72; --st-submitted: #2340D8; --st-role: #C9CCDA;
+  --warn-bg: #FFF4D6; --warn-text: #7A5200; --err: #C4234D;
+  --shadow: 0 1px 0 rgba(21,25,54,.04), 0 8px 24px -12px rgba(21,25,54,.18);
+  --radius: 14px;
+  --font-display: "Black Han Sans", "Pretendard", system-ui, sans-serif;
+  --font-body: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #11132A; --surface: #1A1D38; --ink: #E8EAF7; --muted: #A3A8C8; --line: #2D3157;
-    --accent: #8F9BFF; --accent-soft: #262B5A; --on-accent: #11132A;
-    --go: #4FCB85; --go-soft: #173A2A; --warn: #E7B640; --warn-soft: #3A3018; --stop: #F2716A; --stop-soft: #43201F;
+  :root:not([data-theme="light"]) {
+    --paper: #10121D; --surface: #191C2C; --text: #E9EBF7; --muted: #A2A7C2; --line: #2B2F45; --line-strong: #41466A;
+    --blue: #8DA1FF; --blue-ink: #A9B8FF; --pink: #FF6FA8; --pink-soft: #3A1C2B;
+    --st-picked: #E8B630; --st-making: #5F93E6; --st-done: #27B979; --st-submitted: #8DA1FF; --st-role: #4A4F6B;
+    --warn-bg: #3A2F12; --warn-text: #FFD877; --err: #FF7B98;
+    --shadow: 0 1px 0 rgba(0,0,0,.2), 0 10px 28px -14px rgba(0,0,0,.7);
     color-scheme: dark;
   }
 }
-* { box-sizing: border-box; }
-[hidden] { display: none !important; }
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.6;
-  padding: 0 max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px)); }
-a { color: var(--accent); }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-.wrap { max-width: 1120px; margin: 0 auto; }
-.top { padding-block: 28px 18px; display: grid; gap: 6px; }
-h1 { margin: 0; font-size: clamp(26px, 5vw, 36px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
-.toplinks { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; color: var(--muted); align-items: center; }
-.tag { font-size: 12.5px; font-weight: 800; color: var(--on-accent); background: var(--accent); border-radius: 99px; padding: 2px 10px; white-space: nowrap; }
-.tag.lock { background: var(--stop); } .tag.open { background: var(--go); }
-.adminbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); margin-bottom: 16px; font-size: 14px; }
-.sync { color: var(--muted); font-size: 13px; margin-left: auto; }
-.banner { padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 14px; font-weight: 700; }
-.banner.err { background: var(--stop-soft); color: var(--stop); }
-.banner.info { background: var(--warn-soft); color: var(--warn); }
-.btn { font: inherit; font-size: 14px; font-weight: 700; border-radius: 8px; padding: 7px 14px; cursor: pointer; border: 1.5px solid var(--accent); background: var(--accent); color: var(--on-accent); }
-.btn.ghost { background: transparent; color: var(--accent); }
-.btn.small { font-size: 13px; padding: 4px 10px; }
-.btn.danger { background: var(--stop); border-color: var(--stop); }
-.btn:disabled { opacity: 0.45; cursor: default; }
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 10px; }
-.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
-.stat b { display: block; font-size: 24px; font-weight: 800; line-height: 1.25; font-variant-numeric: tabular-nums; }
-.stat b small { font-size: 14px; color: var(--muted); font-weight: 600; }
-.stat span { font-size: 13px; color: var(--muted); }
-.stat.alert b { color: var(--warn); }
-.stat.mine { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
-.grades { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-bottom: 20px; }
-.gbar { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; font-size: 14px; display: grid; gap: 6px; }
-.gbar .row { display: flex; justify-content: space-between; gap: 8px; }
-.gbar .row span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
-.track { height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; display: flex; }
-.track i { display: block; height: 100%; }
-.t-make { background: var(--go); } .t-pick { background: var(--accent); }
-.legend { grid-column: 1 / -1; display: flex; gap: 12px; font-size: 12.5px; color: var(--muted); }
-.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
-.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 14px; overflow-x: auto; }
-.tab { font: inherit; font-size: 15px; font-weight: 700; background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 14px; color: var(--muted); cursor: pointer; white-space: nowrap; }
-.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
-.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; font-size: 14px; }
-.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
-.seg button { font: inherit; font-size: 13.5px; border: 0; background: none; padding: 6px 12px; cursor: pointer; color: var(--ink); }
-.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
-.filters select, .filters input[type="search"] { font: inherit; font-size: 13.5px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); min-width: 0; }
-.filters label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-.count { color: var(--muted); font-size: 13px; margin-left: auto; }
-.list { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-.head, .mrow { display: grid; grid-template-columns: 112px minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(0, 1.3fr) 100px; gap: 12px; align-items: start; padding: 12px 16px; }
-.list.admin .head, .list.admin .mrow { grid-template-columns: 112px 150px minmax(0, 1.1fr) minmax(0, 1.4fr) minmax(0, 1.2fr) 100px; }
-.head { font-size: 12.5px; color: var(--muted); font-weight: 700; border-bottom: 1px solid var(--line); background: var(--bg); }
-.member { border-bottom: 1px solid var(--line); }
-.member:last-child { border-bottom: 0; }
-.member.open { background: var(--accent-soft); }
-.mrow { font-size: 14px; }
-.name b { font-size: 15px; display: block; }
-.name small { color: var(--muted); font-size: 12.5px; }
-.cell { min-width: 0; overflow-wrap: anywhere; }
-.cell .lbl { display: none; }
-.muted { color: var(--muted); }
-.fmt { font-weight: 700; }
-.fmt.other::before { content: "기타 · "; font-weight: 500; color: var(--muted); }
-.dup { display: inline-block; font-size: 12px; font-weight: 700; color: var(--warn); background: var(--warn-soft); border-radius: 99px; padding: 0 8px; margin-top: 2px; }
-.memo { display: block; font-size: 13px; color: var(--accent); margin-top: 2px; }
-.c-met { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.check { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; border: 2px solid var(--line); font: inherit; font-weight: 800; font-size: 14px; color: transparent; background: var(--surface); cursor: pointer; padding: 0; }
-.check.on { border-color: var(--go); background: var(--go); color: var(--on-accent); }
-.mdate { font: inherit; font-size: 12.5px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); max-width: 124px; min-width: 0; }
-.stage { display: inline-block; font-size: 12.5px; font-weight: 700; border-radius: 99px; padding: 2px 10px; white-space: nowrap; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
-.stage.picked { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
-.stage.making { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
-.stage.done, .stage.submitted { background: var(--go-soft); color: var(--go); border-color: transparent; }
-.stage.role { color: var(--ink); }
-.editbtn { margin-top: 6px; }
-@media (max-width: 860px) {
-  .head { display: none; }
-  .mrow, .list.admin .mrow { grid-template-columns: 1fr auto; gap: 6px 12px; }
-  .mrow .name { grid-column: 1; }
-  .mrow .c-met { grid-column: 2; grid-row: 1; justify-self: end; }
-  .mrow .cell:not(.c-met):not(.name) { grid-column: 1 / -1; }
-  .cell .lbl { display: inline; color: var(--muted); font-size: 12.5px; margin-right: 6px; }
+:root[data-theme="dark"] {
+  --paper: #10121D; --surface: #191C2C; --text: #E9EBF7; --muted: #A2A7C2; --line: #2B2F45; --line-strong: #41466A;
+  --blue: #8DA1FF; --blue-ink: #A9B8FF; --pink: #FF6FA8; --pink-soft: #3A1C2B;
+  --st-picked: #E8B630; --st-making: #5F93E6; --st-done: #27B979; --st-submitted: #8DA1FF; --st-role: #4A4F6B;
+  --warn-bg: #3A2F12; --warn-text: #FFD877; --err: #FF7B98;
+  color-scheme: dark;
 }
-.editor { padding: 4px 16px 18px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-.field { display: grid; gap: 4px; min-width: 0; align-content: start; }
-.field.wide { grid-column: 1 / -1; }
-.field label { font-size: 13px; font-weight: 700; }
-.field input[type="text"], .field input[type="email"], .field input[type="password"], .field select, .field textarea { font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); width: 100%; min-width: 0; }
-.field textarea { resize: vertical; min-height: 64px; }
-.warnbox { font-size: 13.5px; font-weight: 700; color: var(--warn); background: var(--warn-soft); border-radius: 8px; padding: 8px 10px; }
-.errbox { font-size: 13.5px; font-weight: 700; color: var(--stop); background: var(--stop-soft); border-radius: 8px; padding: 8px 10px; }
-.actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-items: center; }
-.cat { margin-bottom: 18px; }
-.cat h3 { font-size: 16px; margin: 0 0 8px; }
-.frows { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
-.frow { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; font-size: 14px; }
-.frow.taken { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
-.frow.dupe { border-color: var(--warn); background: var(--warn-soft); }
-.fname { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; }
-.fname span { font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
-.chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.chip { font-size: 12.5px; background: var(--accent-soft); color: var(--accent); border-radius: 99px; padding: 1px 9px; font-weight: 600; }
-.logs { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-.logs li { padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px; display: grid; grid-template-columns: 120px 80px 1fr; gap: 10px; }
-.logs li:last-child { border-bottom: 0; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--text); font-family: var(--font-body); font-size: 16px; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; }
+body.sheet-open { overflow: hidden; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 28px 16px 80px; }
+a { color: var(--blue-ink); text-underline-offset: 3px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+/* 제목 (유일하게 과감한 부분) */
+.mast { margin: 8px 0 28px; }
+.mast-k { margin: 0 0 6px; color: var(--muted); font-weight: 600; font-size: 15px; }
+.mast-h { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: clamp(56px, 13vw, 128px); line-height: .95; letter-spacing: -.01em; color: var(--blue); }
+.mast-h span { text-shadow: .045em .045em 0 var(--pink); }
+.mast-sub { margin: 14px 0 0; color: var(--muted); max-width: 46em; }
+
+/* 버튼 */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1.5px solid var(--line-strong); background: var(--surface); font-weight: 700; cursor: pointer; transition: background-color .15s, border-color .15s, transform .1s; }
+.btn:hover { border-color: var(--blue); }
+.btn:active { transform: translateY(1px); }
+.btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+:root[data-theme="dark"] .btn.primary { color: #0E1230; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.primary { color: #0E1230; } }
+.btn.primary:hover { background: var(--blue-ink); border-color: var(--blue-ink); }
+.btn.danger { color: var(--err); border-color: var(--err); }
+.btn.big { min-height: 52px; padding: 0 24px; font-size: 17px; }
+.btn:disabled { opacity: .55; cursor: default; }
+.linkbtn { background: none; border: 0; padding: 6px 2px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-size: 14px; }
+.linkbtn:hover { color: var(--text); }
+.pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); font-size: 13px; font-weight: 600; }
+.pill.ghost { color: var(--muted); border-style: dashed; }
+.pill.lock { background: var(--warn-bg); color: var(--warn-text); border-color: transparent; }
+
+/* 내 출품작 */
+.me { display: grid; grid-template-columns: auto 1fr auto; gap: 20px 28px; align-items: center; background: var(--surface); border: 1.5px solid var(--line); border-radius: 20px; padding: 24px 28px; margin-bottom: 28px; box-shadow: var(--shadow); }
+.me:not(.mine) { grid-template-columns: 1fr auto; }
+.me.mine { border: 2px solid var(--pink); box-shadow: 6px 6px 0 var(--pink-soft); }
+.me.note-warn { background: var(--warn-bg); border-color: transparent; box-shadow: none; }
+.me-id { display: flex; flex-direction: column; gap: 2px; padding-right: 28px; border-right: 1.5px dashed var(--line-strong); }
+.me-sn { font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 18px; letter-spacing: .04em; }
+.me-name { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: clamp(40px, 7vw, 60px); line-height: 1; }
+.me-body { min-width: 0; }
+.me-acct { margin: 0 0 4px; color: var(--muted); font-size: 14px; }
+.me-msg { margin: 0; font-size: 22px; line-height: 1.35; }
+.me-help { margin: 6px 0 0; color: var(--muted); }
+.note-warn .me-help, .note-warn .me-acct { color: var(--warn-text); }
+.me-title { margin: 0 0 8px; font-size: 24px; font-weight: 800; line-height: 1.3; }
+.me-title.empty { color: var(--muted); font-weight: 600; font-size: 20px; }
+.me-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 14px; color: var(--muted); }
+.me-dup { margin: 12px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--warn-bg); color: var(--warn-text); font-size: 14px; }
+.me-act { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+
+/* 단계 트랙 */
+.track { display: flex; list-style: none; margin: 0; padding: 0; max-width: 420px; }
+.track li { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.track li span { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line-strong); background: var(--surface); position: relative; z-index: 1; }
+.track li + li::before { content: ""; position: absolute; top: 7px; right: 50%; width: 100%; height: 2px; background: var(--line-strong); }
+.track li.done span { background: var(--blue); border-color: var(--blue); }
+.track li.done + li::before, .track li.done + li.now::before { background: var(--blue); }
+.track li.now { color: var(--text); }
+.track li.now span { border-color: var(--pink); background: var(--pink); box-shadow: 0 0 0 4px var(--pink-soft); }
+.track-role { margin: 0; color: var(--muted); font-weight: 600; }
+
+/* 진행 막대 */
+.progress { margin-bottom: 28px; }
+.sec-h { margin: 0 0 10px; font-size: 20px; }
+.bar { display: flex; gap: 4px; height: 26px; }
+.bar i { flex: 1; border-radius: 6px; border: 1.5px solid var(--line-strong); background: var(--st-none); }
+.bar i.me-seg { outline: 3px solid var(--pink); outline-offset: 2px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; border: 1.5px solid var(--line-strong); }
+.legend .warn { color: var(--warn-text); background: var(--warn-bg); padding: 0 8px; border-radius: 999px; }
+.legend .adm-only { color: var(--pink); font-weight: 700; }
+.s-picked { --st: var(--st-picked); } .s-making { --st: var(--st-making); } .s-done { --st: var(--st-done); } .s-submitted { --st: var(--st-submitted); } .s-role { --st: var(--st-role); }
+.bar i.s-picked, .bar i.s-making, .bar i.s-done, .bar i.s-submitted, .legend i.s-picked, .legend i.s-making, .legend i.s-done, .legend i.s-submitted { background: var(--st); border-color: var(--st); }
+.bar i.s-role, .legend i.s-role { border-color: var(--st-role); background: repeating-linear-gradient(135deg, var(--st-role) 0 3px, transparent 3px 7px); }
+
+/* 탭·필터 */
+.controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; position: sticky; top: 0; z-index: 5; padding: 10px 0; background: var(--paper); }
+.tabs { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; }
+.tab { border: 0; background: none; padding: 8px 16px; border-radius: 999px; font-weight: 700; color: var(--muted); cursor: pointer; min-height: 40px; }
+.tab[aria-selected="true"] { background: var(--text); color: var(--paper); }
+.filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.seg.small { display: flex; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); padding: 3px; }
+.seg.small button { border: 0; background: none; padding: 6px 12px; border-radius: 999px; font-weight: 600; color: var(--muted); cursor: pointer; min-height: 36px; }
+.seg.small button[aria-pressed="true"] { background: var(--paper); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+input[type="search"] { min-height: 42px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); width: 160px; }
+
+/* 부원 보드 */
+.grade { margin-bottom: 32px; }
+.grade-h { margin: 0 0 12px; font-size: 18px; display: flex; align-items: baseline; gap: 10px; }
+.grade-h small { color: var(--muted); font-weight: 500; font-size: 14px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.tile { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 18px 16px 14px; background: var(--surface); border: 1.5px solid var(--line); border-radius: var(--radius); overflow: hidden; min-height: 150px; }
+.tile::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--st, transparent); }
+.tile.s-role::before { background: repeating-linear-gradient(135deg, var(--st-role) 0 4px, transparent 4px 9px); }
+.tile.s-none { border-style: dashed; min-height: 0; }
+.tile .t-foot:empty { display: none; }
+.tile.editable { cursor: pointer; transition: border-color .15s, transform .15s; }
+.tile.editable:hover { border-color: var(--blue); transform: translateY(-2px); }
+.tile.mine { border: 2px solid var(--pink); box-shadow: 4px 4px 0 var(--pink-soft); }
+.tile.flash { animation: flash 1.2s ease-out; }
+@keyframes flash { 0% { box-shadow: 0 0 0 0 var(--pink); } 30% { box-shadow: 0 0 0 6px var(--pink-soft); } 100% { box-shadow: 4px 4px 0 var(--pink-soft); } }
+.t-head { display: flex; align-items: center; gap: 6px; }
+.t-name { font-family: var(--font-display); font-weight: 400; font-size: 24px; line-height: 1.1; }
+.t-me { background: var(--pink); color: #fff; font-size: 12px; font-weight: 800; padding: 1px 7px; border-radius: 999px; }
+.t-sn { margin-left: auto; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.t-title { margin: 0; font-weight: 700; line-height: 1.35; }
+.t-title.empty { color: var(--muted); font-weight: 500; }
+.t-fmt { margin: 0; color: var(--muted); font-size: 14px; display: flex; flex-direction: column; }
+.t-topic { color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.t-foot { margin-top: auto; padding-top: 8px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; }
+.t-stage { color: var(--text); }
+.t-dup { background: var(--warn-bg); color: var(--warn-text); padding: 1px 8px; border-radius: 999px; }
+.t-edit { margin-left: auto; color: var(--blue-ink); }
+.tile.mine .t-edit { color: var(--pink); }
+.t-admin { border-top: 1px dashed var(--line-strong); margin-top: 8px; padding-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; cursor: default; }
+.t-met { display: inline-flex; gap: 4px; align-items: center; font-weight: 700; color: var(--pink); }
+.mdate { min-height: 32px; border: 1px solid var(--line); border-radius: 8px; padding: 0 6px; background: var(--paper); font-size: 13px; }
+.t-memo { margin: 0; width: 100%; color: var(--muted); }
+.empty-msg { color: var(--muted); padding: 32px 0; text-align: center; }
+
+/* 형식별 */
+.sec-note { margin: 0 0 16px; color: var(--muted); }
+.fcats { columns: 2 320px; column-gap: 24px; }
+.fcat { break-inside: avoid; margin-bottom: 24px; }
+.flist { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.flist li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.flist li:first-child { border-top: 0; }
+.f-name { font-weight: 600; }
+.flist li:not(.taken):not(.dupe) .f-name { color: var(--muted); font-weight: 500; }
+.f-who { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.f-who b { background: var(--paper); padding: 0 8px; border-radius: 999px; font-size: 14px; }
+.f-who em { color: var(--muted); font-style: normal; font-size: 14px; }
+.flist li.dupe { background: var(--warn-bg); }
+.flist li.dupe b { background: var(--surface); }
+
+/* 기록 */
+.logs { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.logs li { display: grid; grid-template-columns: 92px 140px 1fr; gap: 12px; padding: 10px 14px; border-top: 1px solid var(--line); font-size: 14px; }
+.logs li:first-child { border-top: 0; }
 .logs time { color: var(--muted); font-variant-numeric: tabular-nums; }
-.logs pre { margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
-@media (max-width: 600px) { .logs li { grid-template-columns: 1fr; gap: 2px; } }
-.login { margin-top: 28px; display: grid; gap: 10px; max-width: 360px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
-.foot { margin-top: 28px; font-size: 13px; }
-.foot button { font: inherit; font-size: 13px; background: none; border: 0; color: var(--muted); cursor: pointer; text-decoration: underline; padding: 0; }
-.toast { font-size: 13.5px; color: var(--go); font-weight: 700; }
+.logs small { display: block; color: var(--muted); font-weight: 500; }
+.logs pre { margin: 0; font: inherit; white-space: pre-wrap; }
 
-.acct { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 14px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); margin-bottom: 16px; font-size: 14px; }
-.acct.claim { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: var(--accent-soft); }
-.acct select, .adminbar select, .adminbar input[type="text"] { font: inherit; font-size: 14px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); min-width: 0; }
-.acct .sp, .adminbar .sp { flex: 1; }
-.who { font-weight: 700; overflow-wrap: anywhere; }
-.errtxt { color: var(--stop); font-weight: 700; }
-.linkbtn { font: inherit; font-size: 13.5px; background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; padding: 2px 4px; }
-.tag.mine { background: var(--go); }
-.tag.linked { background: var(--muted); }
-.name .tag { font-size: 11.5px; padding: 1px 8px; vertical-align: 2px; }
-.inl { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--muted); font-weight: 600; }
+/* 관리자 줄 */
+.adminbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 16px; margin-bottom: 24px; border: 2px dashed var(--pink); border-radius: var(--radius); background: var(--surface); }
+.adm-tag { background: var(--pink); color: #fff; padding: 4px 12px; border-radius: 999px; }
+.inl { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+.inl select { min-height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); padding: 0 8px; }
+.sync { color: var(--muted); font-size: 13px; margin-left: auto; }
+.seedbox { width: 100%; display: grid; gap: 8px; padding-top: 10px; border-top: 1px dashed var(--line-strong); }
+.seedbox p { margin: 0; color: var(--muted); font-size: 14px; }
+.seedbox textarea { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--paper); font-variant-numeric: tabular-nums; }
 
-.hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px 20px; align-items: center; padding: 22px 24px; border-radius: 16px; background: var(--surface); border: 2px solid var(--line); margin-bottom: 18px; }
-.hero.me { border-color: var(--go); background: linear-gradient(135deg, var(--go-soft), var(--surface) 70%); }
-.hero.warnh { border-color: var(--warn); background: var(--warn-soft); }
-.hero-main { display: grid; gap: 4px; min-width: 0; }
-.hero-k { font-size: 13px; color: var(--muted); font-weight: 700; overflow-wrap: anywhere; }
-.hero-big { font-size: clamp(30px, 6vw, 44px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; }
-.hero-sub { font-size: 15px; color: var(--muted); font-weight: 600; overflow-wrap: anywhere; }
-.hero-act { display: grid; gap: 6px; justify-items: end; text-align: right; }
-.hero-act small { color: var(--muted); font-size: 12.5px; }
-.hero-edit { grid-column: 1 / -1; background: var(--surface); border-radius: 12px; border: 1px solid var(--line); }
-.hero-foot { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 10px; margin-top: -6px; }
-.btn.big { font-size: 17px; padding: 12px 22px; border-radius: 12px; }
-.sn { font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
-.seedbox { flex-basis: 100%; display: grid; gap: 8px; padding-top: 10px; border-top: 1px dashed var(--line); }
-.seedbox textarea { font-family: "Consolas", monospace; font-size: 14px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); width: 100%; }
-@media (max-width: 600px) { .hero { grid-template-columns: 1fr; } .hero-act { justify-items: stretch; text-align: left; } }
+/* 수정 창 */
+.scrim { position: fixed; inset: 0; background: rgba(12, 14, 32, .45); z-index: 20; animation: fade .18s ease-out; }
+.sheet { position: fixed; z-index: 21; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; background: var(--surface); border-radius: 20px; box-shadow: 0 30px 80px -20px rgba(0,0,0,.45); animation: pop .2s ease-out; }
+.sheet-in { padding: 22px 24px 0; display: grid; gap: 14px; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sheet-head h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 30px; line-height: 1.1; }
+.xbtn { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--paper); font-size: 24px; line-height: 1; cursor: pointer; }
+.fld { display: grid; gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.fld > span, .fld > legend { font-weight: 700; font-size: 15px; padding: 0; }
+.fld small { color: var(--muted); font-weight: 500; margin-left: 4px; }
+.fld input, .fld select, .fld textarea { width: 100%; min-height: 46px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--line-strong); background: var(--surface); }
+.fld textarea { resize: vertical; }
+.fld input:focus, .fld select:focus, .fld textarea:focus { border-color: var(--blue); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 25%, transparent); }
+.seg:not(.small) { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg-opt { position: relative; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line-strong); font-weight: 600; font-size: 14px; cursor: pointer; }
+.seg-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.seg-opt.on { background: var(--text); border-color: var(--text); color: var(--paper); }
+.seg-opt:has(input:focus-visible) { outline: 3px solid var(--pink); outline-offset: 2px; }
+.warnline { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--warn-bg); color: var(--warn-text); font-size: 14px; }
+.errline { margin: 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--err) 12%, transparent); color: var(--err); font-weight: 600; font-size: 14px; }
+.sheet-foot { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 8px; padding: 14px 0 20px; background: var(--surface); border-top: 1px solid var(--line); margin-top: 4px; }
+.sheet-foot .btn.primary { min-width: 120px; }
+
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 30; background: var(--text); color: var(--paper); padding: 12px 20px; border-radius: 999px; font-weight: 700; box-shadow: var(--shadow); }
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: translate(-50%, -48%); } }
+@keyframes rise { from { transform: translateY(24px); opacity: 0; } }
+
+/* 좁은 화면 */
+@media (max-width: 760px) {
+  .me, .me:not(.mine) { grid-template-columns: 1fr; padding: 20px; gap: 16px; }
+  .me-id { flex-direction: row; align-items: baseline; gap: 12px; padding: 0 0 14px; border-right: 0; border-bottom: 1.5px dashed var(--line-strong); }
+  .me-act { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .me-act .btn.big { flex: 1 1 100%; }
+  .logs li { grid-template-columns: 1fr; gap: 2px; }
+}
+@media (max-width: 640px) {
+  .wrap { padding-top: 20px; }
+  .controls { flex-direction: column; align-items: stretch; }
+  .tabs { justify-content: stretch; } .tab { flex: 1; padding: 8px 10px; }
+  .filters { justify-content: space-between; } input[type="search"] { flex: 1; width: auto; min-width: 0; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tile { padding: 16px 12px 12px; min-height: 132px; }
+  .t-name { font-size: 21px; }
+  .sheet { left: 0; right: 0; top: auto; bottom: 0; transform: none; width: 100%; max-height: 92vh; border-radius: 22px 22px 0 0; animation: rise .22s ease-out; }
+  .sheet-in { padding: 18px 16px 0; }
+  .sheet-foot { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .sheet-foot .btn { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
-<div id="root"><div class="wrap"><header class="top"><h1>게임 포털 참여 현황</h1></header><p class="muted">불러오는 중…</p></div></div>
-
+<div id="root"><div class="wrap"><header class="mast"><p class="mast-k">2026 하이브리드 동아리 발표회</p><h1 class="mast-h"><span>게임 포털</span></h1></header><p class="empty-msg">불러오는 중…</p></div></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -212,7 +298,7 @@ h1 { margin: 0; font-size: clamp(26px, 5vw, 36px); font-weight: 800; letter-spac
   var members = {}, loaded = false, loadErr = "";
   var settings = { locked: false, mode: "school" };
   var me = null, mine = { mid: "", sn: "", state: "" }, snMap = {}, admin = false, priv = { met: {}, memo: {} }, privReady = false, logs = [], unsubAdmin = [];
-  var ui = { tab: "members", grade: "all", stage: "all", notMet: false, q: "", openId: null, edit: null, base: null, saving: false, err: "", syncText: "", busy: false, seedText: "", seedErr: "" };
+  var ui = { flash: null, lastId: null, tab: "board", grade: "all", stage: "all", notMet: false, q: "", openId: null, edit: null, base: null, saving: false, err: "", syncText: "", busy: false, seedText: "", seedErr: "" };
 
   /* ---------- 도우미 ---------- */
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -242,179 +328,211 @@ h1 { margin: 0; font-size: clamp(26px, 5vw, 36px); font-weight: 800; letter-spac
     if (settings.mode === "open") return true;
     return !!(mine.mid && m.id === mine.mid);
   }
-  function warnDup(m) {
-    var h = "", d = sameAs(m, list()), t = sameTitle(m, list());
-    if (d.length) h += '<div class="warnbox">⚠ ' + esc(josa(names(d), "이", "가")) + " 이미 선택한 게임입니다.</div>";
-    if (t.length) h += '<div class="warnbox">⚠ ' + esc(josa(names(t), "이", "가")) + " 같은 제목을 쓰고 있어요.</div>";
-    return h;
+  /* ---------- 그리기 (v4: 출품 게시판) ---------- */
+  var ORDER = { none: 0, picked: 1, making: 2, done: 3, submitted: 4, role: -1 };
+  var TRACK = [["picked", "형식"], ["making", "제작"], ["done", "완성"], ["submitted", "제출"]];
+  function stageCls(s) { return "s-" + (SNAME[s] ? s : "none"); }
+  function fmtShort(m) { return hasFormat(m) ? (m.format === "other" ? m.other : FNAME[m.format]) : ""; }
+
+  function trackHtml(m) {
+    if (m.stage === "role") return '<p class="track-role">게임 대신 다른 역할을 맡아요</p>';
+    var cur = ORDER[m.stage] || 0;
+    return '<ol class="track" aria-label="진행 단계">' + TRACK.map(function (t) {
+      var n = ORDER[t[0]];
+      return '<li class="' + (n < cur ? "done" : n === cur ? "now" : "") + '"><span></span>' + t[1] + "</li>";
+    }).join("") + "</ol>";
   }
 
-  /* ---------- 그리기 ---------- */
-  function statsHtml() {
-    var L = list(), n = L.length, picked = 0, making = 0, role = 0, dk = {};
-    L.forEach(function (m) { if (hasFormat(m)) picked++; if (m.stage === "making" || m.stage === "done" || m.stage === "submitted") making++; if (m.stage === "role") role++; if (sameAs(m, L).length) dk[keyOf(m)] = 1; });
-    var dups = Object.keys(dk).length;
-    function st(v, label, extra, cls) { return '<div class="stat' + (cls ? " " + cls : "") + '"><b>' + v + (extra ? " <small>" + extra + "</small>" : "") + "</b><span>" + label + "</span></div>"; }
-    var h = '<div class="stats">';
-    if (admin && privReady) h += st(L.filter(function (m) { return priv.met[m.id]; }).length, "물어봄", "/ " + n, "mine");
-    h += st(picked, "형식 정함", "/ " + n) + st(making, "제작 중 이상", "") + st(dups, "겹친 형식", "", dups ? "alert" : "") + st(role, "다른 역할", "") + '</div><div class="grades">';
-    [1, 2].forEach(function (g) {
-      var gl = L.filter(function (m) { return m.grade === g; }), gp = gl.filter(hasFormat).length, gm = gl.filter(function (m) { return m.stage === "making" || m.stage === "done" || m.stage === "submitted"; }).length, t = gl.length || 1;
-      h += '<div class="gbar"><div class="row"><span><b>' + g + "학년</b></span><span>형식 정함 " + gp + " / " + gl.length + '</span></div><div class="track" aria-hidden="true"><i class="t-make" style="width:' + (gm / t * 100) + '%"></i><i class="t-pick" style="width:' + (Math.max(0, gp - gm) / t * 100) + '%"></i></div></div>';
-    });
-    return h + '<div class="legend"><span><i class="t-make"></i>제작 중 이상</span><span><i class="t-pick"></i>형식 정함</span></div></div>';
+  /* 맨 위: 내 출품작 */
+  function heroHtml() {
+    if (admin) return "";
+    if (IN_APP) return '<section class="me note-warn"><div class="me-body"><h2 class="me-msg">앱 안 브라우저에서는 로그인이 안 돼요</h2><p class="me-help">오른쪽 위 메뉴에서 <b>다른 브라우저로 열기</b>(크롬·사파리)를 눌러 주세요.</p></div></section>';
+    if (!auth) return "";
+    var adminLink = '<button type="button" class="linkbtn" id="login-admin">관리자 로그인</button>';
+    var out = '<button type="button" class="linkbtn" id="logout">로그아웃</button>';
+    if (!me) {
+      if (settings.locked) return '<section class="me"><div class="me-body"><h2 class="me-msg">지금은 볼 수만 있어요</h2><p class="me-help">수정 기간이 끝났어요. 바꿀 내용이 있으면 기획자에게 알려 주세요.</p></div><div class="me-act">' + adminLink + "</div></section>";
+      if (settings.mode === "open") return '<section class="me"><div class="me-body"><h2 class="me-msg">로그인 없이 바로 고칠 수 있어요</h2><p class="me-help">아래 보드에서 내 이름 칸을 눌러 주세요.</p></div><div class="me-act">' + adminLink + "</div></section>";
+      return '<section class="me"><div class="me-body"><h2 class="me-msg">내 칸을 찾으려면 로그인하세요</h2><p class="me-help">학교 계정 <b>s26_학번@ssh.hs.kr</b>로 로그인하면 내 게임을 여기서 바로 정할 수 있어요.</p></div>' +
+        '<div class="me-act"><button type="button" class="btn primary big" id="login">학교 계정으로 로그인</button>' + adminLink + "</div></section>";
+    }
+    if (!isSchool()) return '<section class="me note-warn"><div class="me-body"><p class="me-acct">' + esc(me.email) + '</p><h2 class="me-msg">이 계정은 볼 수만 있어요</h2><p class="me-help">내 게임을 정하려면 학교 계정(s26_학번@ssh.hs.kr)으로 다시 로그인해 주세요.</p></div><div class="me-act"><button type="button" class="btn big" id="relogin">학교 계정으로 다시 로그인</button></div></section>';
+    if (mine.state === "loading") return '<section class="me"><div class="me-body"><p class="me-acct">' + esc(me.email) + '</p><h2 class="me-msg">내 칸을 찾는 중…</h2></div></section>';
+    var mm = myMember();
+    if (!mm) return '<section class="me note-warn"><div class="me-body"><p class="me-acct">' + esc(me.email) + '</p><h2 class="me-msg">학번 ' + esc(schoolSn()) + '이(가) 명단에 없어요</h2><p class="me-help">기획자에게 학번을 알려 주세요.</p></div><div class="me-act">' + out + "</div></section>";
+    var d = sameAs(mm, list());
+    return '<section class="me mine ' + stageCls(mm.stage) + '">' +
+      '<div class="me-id"><span class="me-sn">' + esc(mine.sn) + '</span><h2 class="me-name">' + esc(mm.name) + "</h2></div>" +
+      '<div class="me-body"><p class="me-title' + (mm.title ? "" : " empty") + '">' + esc(mm.title || "아직 게임 제목이 없어요") + "</p>" +
+      '<p class="me-meta">' + (hasFormat(mm) ? '<span class="pill">' + esc(fmtShort(mm)) + "</span>" : '<span class="pill ghost">형식 미정</span>') + (mm.topic ? "<span>" + esc(mm.topic) + "</span>" : "") + "</p>" +
+      trackHtml(mm) +
+      (d.length ? '<p class="me-dup">' + esc(josa(names(d), "과", "와")) + " 형식이 겹쳐요. 주제가 다르면 괜찮아요.</p>" : "") + "</div>" +
+      '<div class="me-act">' + (settings.locked ? '<span class="pill lock">수정 기간 끝</span>' : '<button type="button" class="btn primary big" data-edit="' + mm.id + '">' + (hasFormat(mm) ? "내 게임 수정" : "내 게임 정하기") + "</button>") + out + "</div></section>";
   }
-  function metCell(m) {
-    if (!privReady) return '<span class="muted">…</span>';
-    var on = !!priv.met[m.id];
-    return '<button type="button" class="check' + (on ? " on" : "") + '" data-toggle-met="' + m.id + '" aria-pressed="' + on + '" aria-label="' + esc(m.name) + ' 물어봄">✓</button><input type="date" class="mdate" data-met-date="' + m.id + '" value="' + esc(priv.met[m.id] || "") + '" aria-label="' + esc(m.name) + ' 물어본 날짜">';
+
+  /* 19칸 진행 막대 */
+  function progressHtml() {
+    var L = list(); if (!L.length) return "";
+    var by = { none: 0, picked: 0, making: 0, done: 0, submitted: 0, role: 0 }, dk = {};
+    L.forEach(function (m) { by[m.stage]++; if (sameAs(m, L).length) dk[keyOf(m)] = 1; });
+    var decided = L.length - by.none, dups = Object.keys(dk).length;
+    var segs = L.slice().sort(function (a, b) { return b.grade - a.grade || a.id.localeCompare(b.id); }).map(function (m) {
+      return '<i class="' + stageCls(m.stage) + (mine.mid === m.id ? " me-seg" : "") + '" title="' + esc(m.name + " " + SNAME[m.stage]) + '"></i>';
+    }).join("");
+    var legend = [["picked", "형식 정함"], ["making", "제작 중"], ["done", "완성"], ["submitted", "제출"], ["role", "다른 역할"], ["none", "아직"]].filter(function (x) { return by[x[0]]; })
+      .map(function (x) { return '<span><i class="' + stageCls(x[0]) + '"></i>' + x[1] + " " + by[x[0]] + "명</span>"; }).join("");
+    if (admin && privReady) { var met = L.filter(function (m) { return priv.met[m.id]; }).length; legend += '<span class="adm-only">물어봄 ' + met + "/" + L.length + "명</span>"; }
+    return '<section class="progress"><h2 class="sec-h">' + L.length + "명 중 " + decided + "명이 정했어요</h2>" +
+      '<div class="bar" role="img" aria-label="' + L.length + "명 중 " + decided + '명이 정함">' + segs + "</div>" +
+      '<p class="legend">' + legend + (dups ? '<span class="warn">형식 겹침 ' + dups + "건</span>" : "") + "</p></section>";
   }
-  function rowCells(m) {
-    var L = list(), d = sameAs(m, L);
-    var fmt = hasFormat(m) ? '<span class="fmt' + (m.format === "other" ? " other" : "") + '">' + esc(m.format === "other" ? m.other : FNAME[m.format]) + "</span>" + (d.length ? '<br><span class="dup">' + esc(josa(names(d), "과", "와")) + " 겹침</span>" : "") : '<span class="muted">미정</span>';
-    var tt = (m.title ? "<b>" + esc(m.title) + "</b>" : "") + (m.topic ? (m.title ? "<br>" : "") + esc(m.topic) : "") || '<span class="muted">-</span>';
-    if (admin && priv.memo[m.id]) tt += '<span class="memo">메모: ' + esc(priv.memo[m.id]) + "</span>";
-    var isMine = mine.mid === m.id;
-    var badge = (isMine ? ' <span class="tag mine">나</span>' : "") + (admin && snMap[m.id] ? ' <small class="sn">' + esc(snMap[m.id]) + "</small>" : "");
-    return '<div class="cell name"><b>' + esc(m.name) + badge + "</b><small>" + m.grade + "학년</small>" + (canEditRow(m) ? '<br><button type="button" class="btn small ' + (isMine ? "" : "ghost ") + 'editbtn" data-edit="' + m.id + '">' + (ui.openId === m.id ? "닫기" : "수정") + "</button>" : "") + "</div>" +
-      (admin ? '<div class="cell c-met">' + metCell(m) + "</div>" : "") +
-      '<div class="cell"><span class="lbl">형식</span>' + fmt + "</div>" +
-      '<div class="cell"><span class="lbl">제목·주제</span>' + tt + "</div>" +
-      '<div class="cell"><span class="lbl">제작 방식</span>' + (m.method ? esc(m.method) : '<span class="muted">-</span>') + "</div>" +
-      '<div class="cell"><span class="lbl">상태</span><span class="stage ' + m.stage + '">' + esc(SNAME[m.stage]) + "</span></div>";
+
+  /* 부원 타일 */
+  function tileHtml(m) {
+    var L = list(), d = sameAs(m, L), editable = canEditRow(m), isMine = mine.mid === m.id;
+    var cls = "tile " + stageCls(m.stage) + (isMine ? " mine" : "") + (editable ? " editable" : "") + (ui.flash === m.id ? " flash" : "");
+    var attrs = editable ? ' role="button" tabindex="0" data-edit="' + m.id + '" aria-label="' + esc(m.name) + ' 게임 수정"' : "";
+    var met = "";
+    if (admin && privReady) {
+      var on = !!priv.met[m.id];
+      met = '<div class="t-admin"><label class="t-met"><input type="checkbox" data-toggle-met="' + m.id + '"' + (on ? " checked" : "") + '> 물어봄</label><input type="date" class="mdate" data-met-date="' + m.id + '" value="' + esc(priv.met[m.id] || "") + '" aria-label="' + esc(m.name) + ' 물어본 날짜">' + (priv.memo[m.id] ? '<p class="t-memo">' + esc(priv.memo[m.id]) + "</p>" : "") + "</div>";
+    }
+    return '<article class="' + cls + '" data-tile="' + m.id + '"' + attrs + ">" +
+      '<header class="t-head"><b class="t-name">' + esc(m.name) + "</b>" + (isMine ? '<span class="t-me">나</span>' : "") + (admin && snMap[m.id] ? '<span class="t-sn">' + esc(snMap[m.id]) + "</span>" : "") + "</header>" +
+      '<p class="t-title' + (m.title ? "" : " empty") + '">' + esc(m.title || (m.stage === "role" ? "다른 역할을 맡아요" : hasFormat(m) ? "제목 없음" : "아직 안 정했어요")) + "</p>" +
+      (hasFormat(m) || m.topic ? '<p class="t-fmt">' + (hasFormat(m) ? esc(fmtShort(m)) : "") + (m.topic ? '<span class="t-topic">' + esc(m.topic) + "</span>" : "") + "</p>" : "") +
+      '<footer class="t-foot">' + (m.stage !== "none" && m.stage !== "role" ? '<span class="t-stage">' + esc(SNAME[m.stage]) + "</span>" : "") + (d.length ? '<span class="t-dup" title="' + esc(names(d)) + '">겹침</span>' : "") + (editable ? '<span class="t-edit">' + (isMine ? "내 칸 수정" : "수정") + "</span>" : "") + "</footer>" +
+      met + "</article>";
   }
-  function formatOptions(sel, exceptId) {
+  function boardHtml() {
     var L = list();
-    return '<option value="">미정</option>' + FORMATS.map(function (c) {
-      return '<optgroup label="' + esc(c.cat) + '">' + c.items.map(function (it) {
-        var who = L.filter(function (o) { return o.id !== exceptId && o.format === it[0]; });
-        return '<option value="' + it[0] + '"' + (sel === it[0] ? " selected" : "") + ">" + esc(it[1]) + (who.length ? " (" + esc(names(who)) + ")" : "") + "</option>";
-      }).join("") + "</optgroup>";
-    }).join("") + '<option value="other"' + (sel === "other" ? " selected" : "") + ">기타 (직접 입력)</option>";
-  }
-  function stageOptions(sel) { return STAGES.map(function (s) { return '<option value="' + s[0] + '"' + (sel === s[0] ? " selected" : "") + ">" + s[1] + "</option>"; }).join(""); }
-  function editorHtml(m) {
-    var e = ui.edit, p = "f-" + m.id + "-";
-    var changedByOther = ui.base && FIELDS.some(function (k) { return ui.base[k] !== members[m.id][k]; });
-    return '<form class="editor" data-form="' + m.id + '" autocomplete="off">' +
-      (changedByOther ? '<div class="field wide"><div class="warnbox">⚠ 다른 곳에서 방금 수정됐어요. <button type="button" class="btn small ghost" id="reload-edit">새로 불러오기</button></div></div>' : "") +
-      '<div class="field"><label for="' + p + 'format">형식</label><select id="' + p + 'format" data-f="format">' + formatOptions(e.format, m.id) + "</select></div>" +
-      '<div class="field" data-other-wrap' + (e.format === "other" ? "" : " hidden") + '><label for="' + p + 'other">기타 형식</label><input type="text" id="' + p + 'other" data-f="other" maxlength="' + LIMITS.other + '" value="' + esc(e.other) + '"></div>' +
-      '<div class="field"><label for="' + p + 'stage">상태</label><select id="' + p + 'stage" data-f="stage">' + stageOptions(e.stage) + "</select></div>" +
-      '<div class="field wide" data-warn>' + warnDup({ id: m.id, format: e.format, other: e.other, title: e.title }) + "</div>" +
-      '<div class="field"><label for="' + p + 'title">제목</label><input type="text" id="' + p + 'title" data-f="title" maxlength="' + LIMITS.title + '" value="' + esc(e.title) + '"></div>' +
-      '<div class="field"><label for="' + p + 'topic">주제</label><input type="text" id="' + p + 'topic" data-f="topic" maxlength="' + LIMITS.topic + '" value="' + esc(e.topic) + '"></div>' +
-      '<div class="field wide"><label for="' + p + 'method">제작 방식</label><textarea id="' + p + 'method" data-f="method" maxlength="' + LIMITS.method + '">' + esc(e.method) + "</textarea></div>" +
-      (admin ? '<div class="field wide"><label for="' + p + 'memo">메모 (관리자만)</label><input type="text" id="' + p + 'memo" data-f="memo" maxlength="' + LIMITS.memo + '" value="' + esc(e.memo) + '"></div>' : "") +
-      (ui.err ? '<div class="field wide"><div class="errbox">' + esc(ui.err) + "</div></div>" : "") +
-      '<div class="actions">' + 
-      '<button type="button" class="btn ghost" data-edit="' + m.id + '">취소</button><button type="button" class="btn" id="save-edit"' + (ui.saving ? " disabled" : "") + ">" + (ui.saving ? "저장 중…" : "저장") + "</button></div></form>";
-  }
-  function visible() {
-    var q = ui.q.trim();
-    return list().filter(function (m) {
-      if (ui.grade !== "all" && String(m.grade) !== ui.grade) return false;
-      if (ui.stage !== "all" && m.stage !== ui.stage) return false;
-      if (admin && ui.notMet && priv.met[m.id]) return false;
-      if (q && m.name.indexOf(q) < 0) return false;
-      return true;
+    if (!L.length) return '<p class="empty-msg">' + (admin ? "위의 명단 넣기에서 부원을 추가해 주세요." : "아직 명단이 없어요.") + "</p>";
+    var q = ui.q.trim(), out = "";
+    [2, 1].forEach(function (g) {
+      if (ui.grade !== "all" && String(g) !== ui.grade) return;
+      var gl = L.filter(function (m) { return m.grade === g && (!q || m.name.indexOf(q) >= 0) && !(admin && ui.notMet && priv.met[m.id]); });
+      if (!gl.length) return;
+      var dec = gl.filter(function (m) { return m.stage !== "none"; }).length;
+      out += '<section class="grade"><h3 class="grade-h">' + g + "학년 <small>" + gl.length + "명 중 " + dec + "명 정함</small></h3>" + '<div class="tiles">' + gl.map(tileHtml).join("") + "</div></section>";
     });
-  }
-  function membersHtml() {
-    var vis = visible();
-    var h = '<div class="filters"><div class="seg" role="group" aria-label="학년">' + [["all", "전체"], ["1", "1학년"], ["2", "2학년"]].map(function (g) { return '<button type="button" data-grade="' + g[0] + '" aria-pressed="' + (ui.grade === g[0]) + '">' + g[1] + "</button>"; }).join("") + "</div>" +
-      '<select id="f-stage" aria-label="상태"><option value="all">모든 상태</option>' + stageOptions(ui.stage) + "</select>" +
-      (admin ? '<label for="f-notmet"><input type="checkbox" id="f-notmet"' + (ui.notMet ? " checked" : "") + ">안 물어본 사람</label>" : "") +
-      '<input type="search" id="f-q" placeholder="이름" value="' + esc(ui.q) + '" aria-label="이름 검색"><span class="count">' + vis.length + "명</span></div>";
-    h += '<div class="list' + (admin ? " admin" : "") + '"><div class="head"><span>이름</span>' + (admin ? "<span>물어봄</span>" : "") + "<span>형식</span><span>제목·주제</span><span>제작 방식</span><span>상태</span></div>";
-    if (!vis.length) h += '<div class="mrow"><span class="muted">' + (list().length ? "해당하는 부원이 없어요." : "명단이 비어 있어요.") + "</span></div>";
-    vis.forEach(function (m) {
-      var open = ui.openId === m.id && ui.edit && !(m.id === mine.mid && !admin);
-      h += '<div class="member' + (open ? " open" : "") + '" data-member="' + m.id + '"><div class="mrow" data-row="' + m.id + '">' + rowCells(m) + "</div>" + (open ? editorHtml(m) : "") + "</div>";
-    });
-    return h + "</div>";
+    return out || '<p class="empty-msg">찾는 이름이 없어요.</p>';
   }
   function formatsHtml() {
     var L = list(), used = 0, h = "";
     FORMATS.forEach(function (c) {
-      h += '<div class="cat"><h3>' + esc(c.cat) + '</h3><div class="frows">' + c.items.map(function (it) {
+      var rows = c.items.map(function (it) {
         var who = L.filter(function (m) { return m.format === it[0]; }); if (who.length) used++;
-        return '<div class="frow' + (who.length > 1 ? " dupe" : who.length ? " taken" : "") + '"><div class="fname">' + esc(it[1]) + "<span>" + (who.length > 1 ? "겹침 " + who.length + "명" : who.length ? "1명" : "") + "</span></div>" + (who.length ? '<div class="chips">' + who.map(function (m) { return '<span class="chip">' + esc(m.name) + "</span>"; }).join("") + "</div>" : "") + "</div>";
-      }).join("") + "</div></div>";
+        return '<li class="' + (who.length > 1 ? "dupe" : who.length ? "taken" : "") + '"><span class="f-name">' + esc(it[1]) + '</span><span class="f-who">' + (who.length ? who.map(function (m) { return "<b>" + esc(m.name) + "</b>"; }).join("") : '<em>비어 있음</em>') + "</span></li>";
+      }).join("");
+      h += '<section class="fcat"><h3 class="grade-h">' + esc(c.cat) + '</h3><ul class="flist">' + rows + "</ul></section>";
     });
     var others = L.filter(function (m) { return m.format === "other" && m.other.trim(); });
-    if (others.length) h += '<div class="cat"><h3>기타</h3><div class="frows">' + others.map(function (m) { var d = sameAs(m, L); return '<div class="frow' + (d.length ? " dupe" : " taken") + '"><div class="fname">' + esc(m.other) + "<span>" + (d.length ? "겹침" : "") + '</span></div><div class="chips"><span class="chip">' + esc(m.name) + "</span></div></div>"; }).join("") + "</div></div>";
-    return '<p class="muted" style="margin:0 0 12px">38가지 중 ' + used + "가지 선택됨</p>" + h;
+    if (others.length) h += '<section class="fcat"><h3 class="grade-h">기타</h3><ul class="flist">' + others.map(function (m) { return '<li class="' + (sameAs(m, L).length ? "dupe" : "taken") + '"><span class="f-name">' + esc(m.other) + '</span><span class="f-who"><b>' + esc(m.name) + "</b></span></li>"; }).join("") + "</ul></section>";
+    return '<p class="sec-note">38가지 형식 중 ' + used + "가지를 골랐어요. 아무도 안 고른 형식은 \"비어 있음\"으로 보여요.</p>" + '<div class="fcats">' + h + "</div>";
   }
   function logsHtml() {
-    if (!logs.length) return '<p class="muted">기록이 없어요.</p>';
-    return '<ul class="logs">' + logs.map(function (l) { return "<li><time>" + esc(stamp(l.at)) + "</time><b>" + esc(l.name) + (l.by ? '<small class="muted"> · ' + esc(l.by) + "</small>" : "") + "</b><pre>" + esc(l.text) + "</pre></li>"; }).join("") + "</ul>";
+    if (!logs.length) return '<p class="empty-msg">아직 수정 기록이 없어요.</p>';
+    return '<ul class="logs">' + logs.map(function (l) { return "<li><time>" + esc(stamp(l.at)) + "</time><b>" + esc(l.name) + (l.by ? "<small>" + esc(l.by) + "</small>" : "") + "</b><pre>" + esc(l.text) + "</pre></li>"; }).join("") + "</ul>";
   }
-  /* 맨 위 큰 카드: 내 학번·이름 */
-  function heroHtml() {
-    if (admin) return "";
-    if (IN_APP) return '<div class="hero warnh"><b>앱 안 브라우저에서는 로그인이 안 돼요</b><span>오른쪽 위 메뉴에서 <b>다른 브라우저로 열기</b>(크롬·사파리)를 눌러 주세요.</span></div>';
-    if (!auth) return "";
-    var foot = '<button type="button" class="linkbtn" id="login-admin">관리자 로그인</button>';
-    if (!me) {
-      var note = settings.locked ? "지금은 수정이 잠겨 있어요. 보기만 할 수 있어요." : settings.mode === "open" ? "지금은 로그인 없이 누구나 고칠 수 있어요. 아래 표에서 내 줄의 [수정]을 누르세요." : "학교 계정으로 로그인하면 내 학번과 이름이 여기에 크게 나오고, 내 정보를 바로 고칠 수 있어요.";
-      return '<div class="hero"><div class="hero-main"><span class="hero-k">내 정보</span><b class="hero-big">로그인이 필요해요</b><span class="hero-sub">' + esc(note) + '</span></div>' +
-        (settings.locked || settings.mode === "open" ? "" : '<div class="hero-act"><button type="button" class="btn big" id="login">학교 계정으로 로그인</button><small>s26_학번@ssh.hs.kr</small></div>') + '<div class="hero-foot">' + foot + "</div></div>";
-    }
-    var out = '<button type="button" class="linkbtn" id="logout">로그아웃</button>';
-    if (!isSchool()) return '<div class="hero warnh"><div class="hero-main"><span class="hero-k">' + esc(me.email) + '</span><b class="hero-big">학교 계정이 아니에요</b><span class="hero-sub">보기만 할 수 있어요. 내 정보를 고치려면 s26_학번@ssh.hs.kr 계정으로 로그인해 주세요.</span></div><div class="hero-foot">' + out + "</div></div>";
-    if (mine.state === "loading") return '<div class="hero"><div class="hero-main"><span class="hero-k">' + esc(me.email) + '</span><b class="hero-big">내 정보를 찾는 중…</b></div></div>';
-    var mm = myMember();
-    if (!mm) return '<div class="hero warnh"><div class="hero-main"><span class="hero-k">' + esc(me.email) + '</span><b class="hero-big">' + esc(schoolSn()) + '</b><span class="hero-sub">명단에서 이 학번을 찾지 못했어요. 기획자에게 알려 주세요.</span></div><div class="hero-foot">' + out + "</div></div>";
-    var editing = ui.openId === mm.id && ui.edit;
-    var info = [hasFormat(mm) ? fmtText(mm.format, mm.other).replace(/^기타 - /, "기타 · ") : "형식 미정", mm.title || "제목 없음", SNAME[mm.stage]];
-    return '<div class="hero me"><div class="hero-main"><span class="hero-k">' + esc(me.email) + '</span><b class="hero-big">' + esc(mine.sn) + " " + esc(mm.name) + '</b><span class="hero-sub">' + info.map(esc).join(" · ") + "</span>" + (mm.topic ? '<span class="hero-sub">' + esc(mm.topic) + "</span>" : "") + "</div>" +
-      (settings.locked ? '<div class="hero-act"><span class="tag lock">수정 잠김</span></div>' : '<div class="hero-act"><button type="button" class="btn big' + (editing ? " ghost" : "") + '" data-edit="' + mm.id + '">' + (editing ? "닫기" : "내 정보 수정") + "</button></div>") +
-      (editing ? '<div class="hero-edit">' + editorHtml(mm) + "</div>" : "") + '<div class="hero-foot">' + out + "</div></div>";
+
+  /* 수정 창 */
+  function formatOptions(sel, exceptId) {
+    var L = list();
+    return '<option value="">아직 안 정했어요</option>' + FORMATS.map(function (c) {
+      return '<optgroup label="' + esc(c.cat) + '">' + c.items.map(function (it) {
+        var who = L.filter(function (o) { return o.id !== exceptId && o.format === it[0]; });
+        return '<option value="' + it[0] + '"' + (sel === it[0] ? " selected" : "") + ">" + esc(it[1]) + (who.length ? " (" + esc(names(who)) + ")" : "") + "</option>";
+      }).join("") + "</optgroup>";
+    }).join("") + '<option value="other"' + (sel === "other" ? " selected" : "") + ">메뉴판에 없는 형식 (직접 쓰기)</option>";
   }
+  function warnDup(m) {
+    var h = "", d = sameAs(m, list()), t = sameTitle(m, list());
+    if (d.length) h += '<p class="warnline">' + esc(josa(names(d), "이", "가")) + " 이미 선택한 게임입니다. 주제가 다르면 그대로 저장해도 괜찮아요.</p>";
+    if (t.length) h += '<p class="warnline">' + esc(josa(names(t), "이", "가")) + " 같은 제목을 쓰고 있어요.</p>";
+    return h;
+  }
+  function sheetHtml() {
+    if (!ui.openId || !ui.edit || !members[ui.openId]) return "";
+    var m = members[ui.openId], e = ui.edit;
+    var changedByOther = ui.base && FIELDS.some(function (k) { return ui.base[k] !== m[k]; });
+    var stages = STAGES.map(function (s) { return '<label class="seg-opt' + (e.stage === s[0] ? " on" : "") + '"><input type="radio" name="stage" value="' + s[0] + '" data-f="stage"' + (e.stage === s[0] ? " checked" : "") + ">" + s[1] + "</label>"; }).join("");
+    return '<div class="scrim" data-close></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-h"><form class="sheet-in" data-form="' + m.id + '" autocomplete="off">' +
+      '<header class="sheet-head"><h2 id="sheet-h">' + esc(m.name) + '의 게임</h2><button type="button" class="xbtn" data-close aria-label="닫기">×</button></header>' +
+      (changedByOther ? '<p class="warnline">다른 곳에서 방금 바뀌었어요. <button type="button" class="linkbtn" id="reload-edit">최신 내용 불러오기</button></p>' : "") +
+      '<label class="fld"><span>게임 형식</span><select data-f="format">' + formatOptions(e.format, m.id) + "</select></label>" +
+      '<label class="fld" data-other-wrap' + (e.format === "other" ? "" : " hidden") + '><span>직접 쓴 형식</span><input type="text" data-f="other" maxlength="' + LIMITS.other + '" value="' + esc(e.other) + '" placeholder="예: 리듬 없는 피아노 타일"></label>' +
+      '<div data-warn>' + warnDup({ id: m.id, format: e.format, other: e.other, title: e.title }) + "</div>" +
+      '<label class="fld"><span>게임 제목 <small>가제여도 괜찮아요</small></span><input type="text" data-f="title" maxlength="' + LIMITS.title + '" value="' + esc(e.title) + '" placeholder="예: 은행잎 대피 작전"></label>' +
+      '<label class="fld"><span>한 줄 소개</span><input type="text" data-f="topic" maxlength="' + LIMITS.topic + '" value="' + esc(e.topic) + '" placeholder="예: 떨어지는 은행잎을 피해 오래 버티기"></label>' +
+      '<label class="fld"><span>만드는 방법 <small>어떤 AI로, 어떤 조작으로</small></span><textarea data-f="method" maxlength="' + LIMITS.method + '" rows="2" placeholder="예: Gemini로 HTML 파일 하나, 방향키로 조작">' + esc(e.method) + "</textarea></label>" +
+      '<fieldset class="fld"><legend>진행 단계</legend><div class="seg">' + stages + "</div></fieldset>" +
+      (admin ? '<label class="fld"><span>메모 <small>관리자만 보여요</small></span><input type="text" data-f="memo" maxlength="' + LIMITS.memo + '" value="' + esc(e.memo) + '"></label>' : "") +
+      (ui.err ? '<p class="errline">' + esc(ui.err) + "</p>" : "") +
+      '<footer class="sheet-foot"><button type="button" class="btn" data-close>취소</button><button type="submit" class="btn primary" id="save-edit"' + (ui.saving ? " disabled" : "") + ">" + (ui.saving ? "저장하는 중…" : "저장") + "</button></footer>" +
+      "</form></div>";
+  }
+
   function adminBarHtml() {
     if (!admin) return "";
     var L = list();
-    var seedBox = L.length ? "" : '<div class="seedbox"><b>명단 넣기</b><span class="muted">한 줄에 "학번 이름"으로 붙여 넣으세요. 학번은 관리자와 본인만 볼 수 있게 따로 저장돼요.</span><textarea id="seed-in" rows="8" placeholder="10101 홍길동&#10;20101 김철수">' + esc(ui.seedText) + '</textarea>' + (ui.seedErr ? '<span class="errtxt">' + esc(ui.seedErr) + "</span>" : "") + '<div><button type="button" class="btn" id="seed"' + (ui.busy ? " disabled" : "") + ">명단 넣기</button></div></div>";
-    return '<div class="adminbar"><span class="tag">관리자</span>' +
-      (settings.locked ? '<button type="button" class="btn" id="unlock">수정 잠금 풀기</button>' : '<button type="button" class="btn danger" id="lock">수정 잠그기</button>') +
-      '<label class="inl">수정 방식 <select id="mode"><option value="school"' + (settings.mode === "school" ? " selected" : "") + '>학교 계정 본인만</option><option value="open"' + (settings.mode === "open" ? " selected" : "") + ">누구나 (비상용)</option></select></label>" +
-      '<button type="button" class="btn ghost" id="copy-sum">요약 복사</button><button type="button" class="linkbtn" id="logout">로그아웃</button><span class="toast" id="toast" hidden></span><span class="sync" id="sync">' + esc(ui.syncText) + "</span>" + seedBox + "</div>";
+    var seedBox = L.length ? "" : '<div class="seedbox"><b>명단 넣기</b><p>한 줄에 "학번 이름"으로 붙여 넣으세요. 학번은 관리자와 본인만 볼 수 있게 따로 저장돼요.</p><textarea id="seed-in" rows="8" placeholder="10101 홍길동&#10;20101 김철수">' + esc(ui.seedText) + "</textarea>" + (ui.seedErr ? '<p class="errline">' + esc(ui.seedErr) + "</p>" : "") + '<div><button type="button" class="btn primary" id="seed"' + (ui.busy ? " disabled" : "") + ">명단 넣기</button></div></div>";
+    return '<section class="adminbar"><b class="adm-tag">관리자</b>' +
+      (settings.locked ? '<button type="button" class="btn" id="unlock">수정 다시 열기</button>' : '<button type="button" class="btn danger" id="lock">수정 잠그기</button>') +
+      '<label class="inl">누가 고칠 수 있나 <select id="mode"><option value="school"' + (settings.mode === "school" ? " selected" : "") + '>학교 계정 본인만</option><option value="open"' + (settings.mode === "open" ? " selected" : "") + ">누구나 (비상용)</option></select></label>" +
+      '<button type="button" class="btn" id="copy-sum">선생님께 보낼 요약 복사</button>' +
+      '<label class="inl"><input type="checkbox" id="f-notmet"' + (ui.notMet ? " checked" : "") + "> 안 물어본 사람만</label>" +
+      '<span class="sync" id="sync">' + esc(ui.syncText) + '</span><button type="button" class="linkbtn" id="logout">로그아웃</button>' + seedBox + "</section>";
   }
+
   function render() {
-    if (loadErr) { root.innerHTML = '<div class="wrap"><header class="top"><h1>게임 포털 참여 현황</h1></header><div class="banner err">' + esc(loadErr) + "</div></div>"; return; }
+    if (loadErr) { root.innerHTML = '<div class="wrap">' + mastheadHtml() + '<p class="errline">' + esc(loadErr) + "</p></div>"; return; }
     if (!loaded) return;
-    var tabs = [["members", "부원별"], ["formats", "형식별"]]; if (admin) tabs.push(["logs", "수정 기록"]);
-    if (ui.tab === "logs" && !admin) ui.tab = "members";
-    root.innerHTML = '<div class="wrap"><header class="top"><h1>게임 포털 참여 현황</h1><div class="toplinks"><a href="' + MENU_URL + '" target="_blank" rel="noopener noreferrer">게임 형식 메뉴판 ↗</a>' + (settings.locked ? '<span class="tag lock">수정 잠김</span>' : "") + "</div></header>" +
-      adminBarHtml() + heroHtml() + statsHtml() +
-      '<div class="tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" class="tab" role="tab" data-tab="' + t[0] + '" aria-selected="' + (ui.tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" +
-      '<div id="panel">' + (ui.tab === "members" ? membersHtml() : ui.tab === "formats" ? formatsHtml() : logsHtml()) + "</div></div>";
+    var views = [["board", "부원 보드"], ["formats", "형식별로 보기"]]; if (admin) views.push(["logs", "수정 기록"]);
+    if (ui.tab === "logs" && !admin) ui.tab = "board";
+    if (ui.tab === "members") ui.tab = "board";
+    var controls = '<div class="controls"><div class="tabs" role="tablist">' + views.map(function (v) { return '<button type="button" role="tab" class="tab" data-tab="' + v[0] + '" aria-selected="' + (ui.tab === v[0]) + '">' + v[1] + "</button>"; }).join("") + "</div>" +
+      (ui.tab === "board" ? '<div class="filters"><div class="seg small" role="group" aria-label="학년">' + [["all", "전체"], ["2", "2학년"], ["1", "1학년"]].map(function (g) { return '<button type="button" data-grade="' + g[0] + '" aria-pressed="' + (ui.grade === g[0]) + '">' + g[1] + "</button>"; }).join("") + '</div><input type="search" id="f-q" placeholder="이름 찾기" value="' + esc(ui.q) + '" aria-label="이름 찾기"></div>' : "") + "</div>";
+    root.innerHTML = '<div class="wrap">' + mastheadHtml() + adminBarHtml() + heroHtml() + progressHtml() + controls +
+      '<div id="panel">' + (ui.tab === "board" ? boardHtml() : ui.tab === "formats" ? formatsHtml() : logsHtml()) + "</div></div>" +
+      sheetHtml() + '<div class="toast" id="toast" role="status" hidden></div>';
+    document.body.classList.toggle("sheet-open", !!(ui.openId && ui.edit));
+  }
+  function mastheadHtml() {
+    return '<header class="mast"><p class="mast-k">2026 하이브리드 동아리 발표회</p><h1 class="mast-h"><span>게임 포털</span></h1><p class="mast-sub">부원들이 만들 게임을 모아 보는 출품 게시판이에요. <a href="' + MENU_URL + '" target="_blank" rel="noopener noreferrer">게임 형식 메뉴판 열기</a></p>' + (settings.locked ? '<p class="pill lock">수정 기간 끝</p>' : "") + "</header>";
   }
   function softRefresh() {
-    if (!ui.edit || ui.tab !== "members") { render(); return; }
-    list().forEach(function (m) { var r = root.querySelector('[data-row="' + m.id + '"]'); if (r) r.innerHTML = rowCells(m); });
-    var s = root.querySelector(".stats"), g = root.querySelector(".grades");
-    if (s && g) { var t = document.createElement("div"); t.innerHTML = statsHtml(); s.replaceWith(t.children[0]); g.replaceWith(t.children[0]); }
-    var form = root.querySelector('[data-form="' + ui.openId + '"]');
-    if (form && ui.base && members[ui.openId] && FIELDS.some(function (k) { return ui.base[k] !== members[ui.openId][k]; }) && !form.querySelector("#reload-edit")) {
-      var w = document.createElement("div"); w.className = "field wide"; w.innerHTML = '<div class="warnbox">⚠ 다른 곳에서 방금 수정됐어요. <button type="button" class="btn small ghost" id="reload-edit">새로 불러오기</button></div>'; form.insertBefore(w, form.firstChild);
+    if (ui.openId && ui.edit) {
+      var m = members[ui.openId];
+      var panel = document.getElementById("panel"); if (panel && ui.tab === "board") panel.innerHTML = boardHtml();
+      var pr = root.querySelector(".progress"); if (pr) { var t = document.createElement("div"); t.innerHTML = progressHtml(); if (t.firstChild) pr.replaceWith(t.firstChild); }
+      var form = root.querySelector("[data-form]");
+      if (form && m && ui.base && FIELDS.some(function (k) { return ui.base[k] !== m[k]; }) && !form.querySelector("#reload-edit")) {
+        var w = document.createElement("p"); w.className = "warnline"; w.innerHTML = '다른 곳에서 방금 바뀌었어요. <button type="button" class="linkbtn" id="reload-edit">최신 내용 불러오기</button>';
+        form.insertBefore(w, form.children[1]);
+      }
+      return;
     }
+    render();
   }
   function setSync(t) { ui.syncText = t; var s = document.getElementById("sync"); if (s) s.textContent = t; }
-  function toast(msg) { var t = document.getElementById("toast"); if (!t) { alertLine(msg); return; } t.textContent = msg; t.hidden = false; setTimeout(function () { t.hidden = true; }, 2600); }
-  function alertLine(msg) { var a = root.querySelector(".hero-foot") || root.querySelector(".adminbar"); if (!a) return; var s = document.createElement("span"); s.className = "toast"; s.textContent = msg; a.appendChild(s); setTimeout(function () { s.remove(); }, 2600); }
+  var toastTimer = null;
+  function toast(msg) { var t = document.getElementById("toast"); if (!t) return; t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 2600); }
+  function alertLine(msg) { toast(msg); }
   function TS() { return firebase.firestore.FieldValue.serverTimestamp(); }
   function byLabel() { if (admin) return "관리자"; var mm = myMember(); if (mm) return mm.name + " 본인"; return settings.mode === "open" ? "익명" : ""; }
-
   /* ---------- 수정 ---------- */
   function openEdit(id) {
-    if (ui.openId === id) { ui.openId = null; ui.edit = null; ui.base = null; ui.err = ""; render(); return; }
+    if (ui.openId === id) { closeEdit(); return; }
     var m = members[id]; if (!m || !canEditRow(m)) return;
     ui.openId = id; ui.err = ""; ui.base = JSON.parse(JSON.stringify(m));
     ui.edit = { stage: m.stage, format: m.format, other: m.other, title: m.title, topic: m.topic, method: m.method, memo: priv.memo[id] || "" };
-    render(); var f = root.querySelector('[data-form="' + id + '"] select'); if (f) { f.focus({ preventScroll: true }); f.closest("[data-form]").scrollIntoView({ block: "center", behavior: "smooth" }); }
+    ui.lastId = id; render(); var f = root.querySelector('[data-form="' + id + '"] select'); if (f) f.focus({ preventScroll: true });
   }
+  function closeEdit() {
+    if (!ui.openId) return; var id = ui.lastId; ui.openId = null; ui.edit = null; ui.base = null; ui.err = ""; render();
+    var back = root.querySelector('[data-tile="' + id + '"].editable') || root.querySelector('.me [data-edit="' + id + '"]'); if (back) back.focus({ preventScroll: true });
+  }
+  function flash(id) { ui.flash = id; clearTimeout(flash.t); flash.t = setTimeout(function () { ui.flash = null; var el = root.querySelector(".tile.flash"); if (el) el.classList.remove("flash"); }, 1300); }
   function saveEdit() {
     var id = ui.openId, m = members[id], e = ui.edit; if (!m || !e || ui.saving) return;
     var next = { stage: SNAME[e.stage] ? e.stage : "none", format: (e.format === "other" || FNAME[e.format]) ? e.format : "", other: e.format === "other" ? e.other.trim().slice(0, LIMITS.other) : "", title: e.title.trim().slice(0, LIMITS.title), topic: e.topic.trim().slice(0, LIMITS.topic), method: e.method.trim().slice(0, LIMITS.method) };
@@ -432,7 +550,7 @@ h1 { margin: 0; font-size: clamp(26px, 5vw, 36px); font-weight: 800; letter-spac
       ops.push(batch.commit());
     }
     if (memoChanged) { var mv = e.memo.trim().slice(0, LIMITS.memo); if (mv) priv.memo[id] = mv; else delete priv.memo[id]; ops.push(writePriv()); }
-    Promise.all(ops).then(function () { ui.saving = false; ui.openId = null; ui.edit = null; ui.base = null; render(); toast("저장됨"); },
+    Promise.all(ops).then(function () { ui.saving = false; ui.openId = null; ui.edit = null; ui.base = null; flash(id); render(); toast("저장했어요"); },
       function (err) { ui.saving = false; ui.err = err && err.code === "permission-denied" ? "저장할 권한이 없어요. 잠겨 있거나 내 줄이 아닐 수 있어요." : "저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요."; render(); });
   }
   /* ---------- 관리자 ---------- */
@@ -513,39 +631,60 @@ h1 { margin: 0; font-size: clamp(26px, 5vw, 36px); font-weight: 800; letter-spac
 
   /* ---------- 이벤트 ---------- */
   root.addEventListener("click", function (ev) {
-    var t = ev.target.closest("button"); if (!t) return;
+    var tgt = ev.target;
+    if (tgt.closest("[data-close]")) { closeEdit(); return; }
+    if (tgt.closest(".t-admin")) return;
+    var t = tgt.closest("button");
+    if (!t) { var tile = tgt.closest(".tile[data-edit]"); if (tile) openEdit(tile.dataset.edit); return; }
     if (t.dataset.tab) { ui.tab = t.dataset.tab; render(); return; }
     if (t.dataset.grade) { ui.grade = t.dataset.grade; render(); return; }
     if (t.dataset.edit) { openEdit(t.dataset.edit); return; }
-    if (t.id === "save-edit") { saveEdit(); return; }
     if (t.id === "reload-edit") { var id = ui.openId; ui.openId = null; openEdit(id); return; }
-    if (t.dataset.toggleMet) { setMet(t.dataset.toggleMet, !priv.met[t.dataset.toggleMet]); return; }
-    if (t.id === "login" || t.id === "login-admin") { login(); return; }
+    if (t.id === "login" || t.id === "login-admin" || t.id === "relogin") { login(); return; }
     if (t.id === "logout") { auth.signOut(); return; }
     if (t.id === "lock" || t.id === "unlock") { setSetting({ locked: t.id === "lock" }, t.id === "lock" ? "잠갔어요" : "잠금을 풀었어요"); return; }
     if (t.id === "seed") { seed(); return; }
     if (t.id === "copy-sum") { copySummary(); return; }
   });
+  root.addEventListener("submit", function (ev) { if (ev.target.closest("[data-form]")) { ev.preventDefault(); saveEdit(); } });
+  root.addEventListener("keydown", function (ev) {
+    var tile = ev.target.closest && ev.target.closest(".tile[data-edit]");
+    if (tile && ev.target === tile && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); openEdit(tile.dataset.edit); }
+  });
+  document.addEventListener("keydown", function (ev) {
+    if (!ui.openId) return;
+    if (ev.key === "Escape") { closeEdit(); return; }
+    if (ev.key === "Tab") { // 수정 창 안에서만 이동
+      var f = root.querySelectorAll('.sheet button:not([disabled]), .sheet input, .sheet select, .sheet textarea');
+      var vis = Array.prototype.filter.call(f, function (el) { return el.offsetParent !== null || el.type === "radio"; }); if (!vis.length) return;
+      var first = vis[0], last = vis[vis.length - 1];
+      if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+      else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+    }
+  });
+  function setStageUI(form, v) {
+    Array.prototype.forEach.call(form.querySelectorAll('[data-f="stage"]'), function (r) { r.checked = r.value === v; r.parentNode.classList.toggle("on", r.checked); });
+  }
   root.addEventListener("input", function (ev) {
     var el = ev.target;
-    if (el.id === "f-q") { ui.q = el.value; var pos = el.selectionStart; render(); var q = document.getElementById("f-q"); q.focus(); try { q.setSelectionRange(pos, pos); } catch (e) {} return; }
+    if (el.id === "f-q") { ui.q = el.value; var p = document.getElementById("panel"); if (p) p.innerHTML = boardHtml(); return; }
     if (el.id === "seed-in") { ui.seedText = el.value; return; }
     if (el.type === "date") return;
     var form = el.closest("[data-form]"); if (!form || !el.dataset.f || !ui.edit) return;
     var k = el.dataset.f, e = ui.edit;
-    if (k === "format") { e.format = el.value; if (e.format && e.stage === "none") { e.stage = "picked"; var s = form.querySelector('[data-f="stage"]'); if (s) s.value = "picked"; } }
-    else if (k === "stage") e.stage = el.value;
+    if (k === "format") { e.format = el.value; if (e.format && e.stage === "none") { e.stage = "picked"; setStageUI(form, "picked"); } }
+    else if (k === "stage") { if (!el.checked) return; e.stage = el.value; setStageUI(form, el.value); }
     else e[k] = el.value.slice(0, LIMITS[k] || 200);
     var ow = form.querySelector("[data-other-wrap]"); if (ow) ow.hidden = e.format !== "other";
     var w = form.querySelector("[data-warn]"); if (w) w.innerHTML = warnDup({ id: ui.openId, format: e.format, other: e.other, title: e.title });
   });
   root.addEventListener("change", function (ev) {
     var el = ev.target;
-    if (el.id === "f-stage") { ui.stage = el.value; render(); }
-    else if (el.id === "f-notmet") { ui.notMet = el.checked; render(); }
+    if (el.id === "f-notmet") { ui.notMet = el.checked; render(); }
     else if (el.id === "mode") { setSetting({ mode: el.value === "open" ? "open" : "school" }, el.value === "open" ? "누구나 수정 모드로 바꿨어요" : "학교 계정 본인만 모드로 바꿨어요"); }
+    else if (el.dataset.toggleMet) { setMet(el.dataset.toggleMet, el.checked); }
     else if (el.dataset.metDate) { setMet(el.dataset.metDate, !!el.value, el.value); }
-    else if (el.closest("[data-form]") && el.tagName === "SELECT") el.dispatchEvent(new Event("input", { bubbles: true }));
+    else if (el.closest("[data-form]") && (el.tagName === "SELECT" || el.type === "radio")) el.dispatchEvent(new Event("input", { bubbles: true }));
   });
 
   /* ---------- 시작 ---------- */
@@ -559,7 +698,7 @@ h1 { margin: 0; font-size: clamp(26px, 5vw, 36px); font-weight: 800; letter-spac
   db.doc("settings/app").onSnapshot(function (s) {
     var d = s.exists ? s.data() : {};
     settings = { locked: !!d.locked, mode: d.mode === "open" ? "open" : "school" };
-    if (!admin && ui.openId && members[ui.openId] && !canEditRow(members[ui.openId])) { ui.openId = null; ui.edit = null; }
+    if (!admin && ui.openId && members[ui.openId] && !canEditRow(members[ui.openId])) { ui.openId = null; ui.edit = null; ui.base = null; }
     if (loaded) render();
   }, function () {});
   auth.onAuthStateChanged(function (user) {
@@ -576,6 +715,7 @@ h1 { margin: 0; font-size: clamp(26px, 5vw, 36px); font-weight: 800; letter-spac
     db.doc("admin/private").get().then(function () { becomeAdmin(); }, function () { if (admin) leaveAdmin(); if (loaded) render(); });
   });
 })();
+
 </script>
 </body>
 </html>
