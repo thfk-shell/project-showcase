@@ -28,6 +28,11 @@ index.html
 - [3D 배선 가이드](2026/void9/3d-guide/)
 - 하드웨어 및 앱 소스 저장소는 현재 비공개로 유지하며, **소개 웹페이지만 공개**합니다.
 
+### 2026 — 하이브리드 동아리 발표회 준비: 게임 포털 참여 현황
+
+- [참여 현황 페이지](2026/game-portal/) — 부원들이 학교 계정으로 로그인해 자기 게임 주제를 적는 운영 도구
+- 이름·학번은 페이지 소스에 없고, 접근 권한이 있는 Firebase 데이터베이스에서만 불러옵니다.
+
 ## 배포
 
 GitHub 저장소 → Settings → Pages → Build and deployment → Deploy from a branch → main / (root) 설정.
