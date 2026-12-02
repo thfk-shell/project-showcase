@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>게임 포털</title>
-<meta name="description" content="2026 하이브리드 동아리 발표회 게임 포털 출품 게시판">
+<title>주제 선정 게시판</title>
+<meta name="description" content="2026 하이브리드 동아리 발표회(게임 포털) 게임 주제 선정 게시판">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
-/* 게임 포털 출품 게시판 (v4)
+/* 주제 선정 게시판 (v4) — 발표회 '게임 포털'에 낼 게임의 형식·주제를 정하는 곳
    방향: 동아리 포스터처럼 '리소 인쇄' 두 가지 잉크(파랑 + 형광 분홍). 과감한 요소는 맨 위 제목 하나.
    단계 색: 형식 정함=노랑, 제작 중=하늘, 완성=초록, 제출=파랑, 다른 역할=빗금, 아직=빈칸.
    데이터: Firebase Firestore (members 누구나 보기 / 본인 학교 계정만 수정). 화면만 바꿨고 데이터·로그인 코드는 v3와 같음. */
@@ -252,7 +252,7 @@ input[type="search"] { min-height: 42px; padding: 0 14px; border-radius: 999px; 
 </style>
 </head>
 <body>
-<div id="root"><div class="wrap"><header class="mast"><p class="mast-k">2026 하이브리드 동아리 발표회</p><h1 class="mast-h"><span>게임 포털</span></h1></header><p class="empty-msg">불러오는 중…</p></div></div>
+<div id="root"><div class="wrap"><header class="mast"><p class="mast-k">2026 하이브리드 동아리 발표회</p><h1 class="mast-h"><span>주제 선정 게시판</span></h1></header><p class="empty-msg">불러오는 중…</p></div></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -328,7 +328,7 @@ input[type="search"] { min-height: 42px; padding: 0 14px; border-radius: 999px; 
     if (settings.mode === "open") return true;
     return !!(mine.mid && m.id === mine.mid);
   }
-  /* ---------- 그리기 (v4: 출품 게시판) ---------- */
+  /* ---------- 그리기 (v4: 주제 선정 게시판) ---------- */
   var ORDER = { none: 0, picked: 1, making: 2, done: 3, submitted: 4, role: -1 };
   var TRACK = [["picked", "형식"], ["making", "제작"], ["done", "완성"], ["submitted", "제출"]];
   function stageCls(s) { return "s-" + (SNAME[s] ? s : "none"); }
@@ -498,7 +498,7 @@ input[type="search"] { min-height: 42px; padding: 0 14px; border-radius: 999px; 
     document.body.classList.toggle("sheet-open", !!(ui.openId && ui.edit));
   }
   function mastheadHtml() {
-    return '<header class="mast"><p class="mast-k">2026 하이브리드 동아리 발표회</p><h1 class="mast-h"><span>게임 포털</span></h1><p class="mast-sub">부원들이 만들 게임을 모아 보는 출품 게시판이에요. <a href="' + MENU_URL + '" target="_blank" rel="noopener noreferrer">게임 형식 메뉴판 열기</a></p>' + (settings.locked ? '<p class="pill lock">수정 기간 끝</p>' : "") + "</header>";
+    return '<header class="mast"><p class="mast-k">2026 하이브리드 동아리 발표회</p><h1 class="mast-h"><span>주제 선정 게시판</span></h1><p class="mast-sub">발표회 ‘게임 포털’에 낼 게임의 형식과 주제를 정하는 게시판이에요. <a href="' + MENU_URL + '" target="_blank" rel="noopener noreferrer">게임 형식 메뉴판 열기</a></p>' + (settings.locked ? '<p class="pill lock">수정 기간 끝</p>' : "") + "</header>";
   }
   function softRefresh() {
     if (ui.openId && ui.edit) {
@@ -603,7 +603,7 @@ input[type="search"] { min-height: 42px; padding: 0 14px; border-radius: 999px; 
   }
   function setSetting(patch, okMsg) { db.doc("settings/app").set(patch, { merge: true }).then(function () { toast(okMsg); }, function () { toast("바꾸지 못했어요"); }); }
   function copySummary() {
-    var L = list(), lines = ["[게임 포털 참여 현황]", "형식 정함 " + L.filter(hasFormat).length + "/" + L.length + "명" + (privReady ? " · 물어봄 " + L.filter(function (m) { return priv.met[m.id]; }).length + "/" + L.length + "명" : "")];
+    var L = list(), lines = ["[게임 포털 주제 선정 현황]", "형식 정함 " + L.filter(hasFormat).length + "/" + L.length + "명" + (privReady ? " · 물어봄 " + L.filter(function (m) { return priv.met[m.id]; }).length + "/" + L.length + "명" : "")];
     [1, 2].forEach(function (g) {
       lines.push("", g + "학년");
       L.filter(function (m) { return m.grade === g; }).forEach(function (m) {
