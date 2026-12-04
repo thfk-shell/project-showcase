@@ -39,7 +39,7 @@ api.watchConfig(async (cfg) => {
   if (first) route();
   else if (inConsole) { if (S.onCfg) S.onCfg(cfg); }
   else if (!S.play && !S.detail && parse().a !== "after") { lastRoute = ""; route(); }
-}, () => { S.cfg = null; route(); });
+}, (err) => { S.cfg = null; S.cfgErr = (err && err.code) || "error"; route(); });
 window.addEventListener("hashchange", () => route(true));
 window.addEventListener("scroll", () => { const t = $(".top"); if (t) t.classList.toggle("scrolled", scrollY > 8); }, { passive: true });
 
@@ -138,7 +138,15 @@ function loginErr(err) {
 function gateShell(inner) { return `<main class="gate" id="main"><div class="gate-card card">${inner}</div></main>`; }
 function showPrep() {
   stopBoard(); lastRoute = "prep";
-  app.innerHTML = gateShell(`<div class="logo">${LOGO_MARK}<span>하이브리드 게임 포털</span></div><div class="maint-art">${icon("wrench")}</div><h1>포털을 준비하고 있어요</h1><p>곧 문을 열어요. 조금만 기다려 주세요.</p><div class="gate-foot"><button class="linkbtn" data-act="login">관리자 로그인</button></div>`);
+  // 관리자가 로그인하면 기본 설정을 만들 수 있는 관리자 화면으로 바로 보낸다
+  if (isAdmin()) { location.hash = "#/admin/ops"; return; }
+  const signed = S.user && !S.user.isAnonymous;
+  let extra;
+  if (S.cfgErr === "permission-denied") extra = `<p class="note warn">${icon("alert")}<span>Firebase 보안 규칙이 아직 적용되지 않은 것 같아요. 콘솔의 Firestore → 규칙에 새 규칙을 붙여 넣고 '게시'했는지 확인해 주세요.</span></p>`;
+  else if (signed) extra = `<p class="note warn">${icon("alert")}<span>지금 로그인한 계정(${esc(S.user.email || "")})은 관리자 계정이 아니에요. 관리자 계정으로 다시 로그인해 주세요.</span></p>`;
+  else extra = "";
+  app.innerHTML = gateShell(`<div class="logo">${LOGO_MARK}<span>하이브리드 게임 포털</span></div><div class="maint-art">${icon("wrench")}</div><h1>포털을 준비하고 있어요</h1><p>곧 문을 열어요. 조금만 기다려 주세요.</p>${extra}
+    <div class="gate-foot">${signed ? `<button class="linkbtn" data-act="logout">로그아웃</button><button class="linkbtn" data-act="login">다른 계정으로 로그인</button>` : `<button class="linkbtn" data-act="login">관리자 로그인</button>`}</div>`);
 }
 function showMaint() {
   stopBoard(); disarmIdle(); lastRoute = "maint";
