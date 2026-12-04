@@ -1,0 +1,350 @@
+/* 게임 포털 공용 도구: 설정값 · 아이콘 · 화면 도우미 · Firebase 데이터 · 이미지 처리 · 게임 실행 칸 */
+
+export const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDYmxDbV_gnjuF41plOT4C2rFoviNsJhQI",
+  authDomain: "hybrid-club-2026.firebaseapp.com",
+  projectId: "hybrid-club-2026",
+  storageBucket: "hybrid-club-2026.firebasestorage.app",
+  messagingSenderId: "755280039525",
+  appId: "1:755280039525:web:40680d9334edd904ef008c"
+};
+export const SCHOOL_RE = /^s26_(\d{5})@ssh\.hs\.kr$/i;
+export const MENU_URL = "https://claude.ai/artifact/ENNq4MeHZkCMjbH8D9xNTt";
+export const AD_SECONDS = 3;
+export const IDLE_MS = 3 * 60 * 1000;
+export const LIMITS = { title: 30, tagline: 60, desc: 400, howto: 400, caption: 40, devName: 12, review: 100, nick: 12, lockMessage: 200, rulesText: 400 };
+export const BUDGET = { icon: 40000, cover: 300000, shot: 160000, ad: 150000, html: 900 * 1024 };
+export const CATS = [
+  { key: "dodge", label: "피하기·버티기", color: "#ff5c8d" },
+  { key: "reflex", label: "반사신경·타이밍", color: "#f5b10b" },
+  { key: "shoot", label: "슈팅·던지기", color: "#2f8ff5" },
+  { key: "puzzle", label: "퍼즐·두뇌", color: "#6a4cf0" },
+  { key: "catch", label: "받기·쌓기·키우기", color: "#19a983" },
+  { key: "quiz", label: "지식·타자", color: "#f47634" }
+];
+export const CAT = Object.fromEntries(CATS.map((c) => [c.key, c]));
+export const DEFAULT_RULES = "한 자리에서 한 게임씩 플레이해요\n다 하면 별점을 남기고 자리를 비워 주세요\n도장판 1·3·5칸마다 간식을 받아요";
+
+/* ---------- 화면 도우미 ---------- */
+export const $ = (s, r = document) => r.querySelector(s);
+export const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+export function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+export function safeImg(src) { return typeof src === "string" && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(src) ? src : ""; }
+export const nf = new Intl.NumberFormat("ko-KR");
+const nf1 = new Intl.NumberFormat("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+export function avg(st) { return st && st.count ? nf1.format(Math.round((st.sum / st.count) * 10) / 10) : ""; }
+export function scoreText(v, rule) { return v == null ? "" : nf.format(v) + (rule && rule.unit ? rule.unit : "점"); }
+export const TZ = "Asia/Seoul"; // 학교 컴퓨터의 시간대 설정과 상관없이 항상 한국 시간
+const dtf = new Intl.DateTimeFormat("ko-KR", { timeZone: TZ, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+/* 한국 시간 "YYYY-MM-DDTHH:mm" ↔ Date */
+export function toKstInput(d) { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d).map((x) => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; }
+export function fromKstInput(v) { return new Date(v + ":00+09:00"); }
+export function when(ts) { const d = ts && ts.toDate ? ts.toDate() : ts instanceof Date ? ts : null; return d ? dtf.format(d) : ""; }
+export function shuffle(arr) {
+  const a = arr.slice(), r = new Uint32Array(a.length);
+  crypto.getRandomValues(r);
+  for (let i = a.length - 1; i > 0; i--) { const j = r[i] % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+export function reduced() { return matchMedia("(prefers-reduced-motion: reduce)").matches; }
+export function coarse() { return matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 820; }
+export function uid() { const a = new Uint8Array(10); crypto.getRandomValues(a); return Array.from(a, (b) => b.toString(36).padStart(2, "0")).join("").slice(0, 16); }
+
+/* ---------- 아이콘 (직접 그린 선 아이콘) ---------- */
+const P = {
+  home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/>',
+  grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>',
+  pad: '<path d="M7 7h10a5 5 0 0 1 4.9 6l-.6 3a3 3 0 0 1-5.2 1.4L14.5 16h-5l-1.6 1.4a3 3 0 0 1-5.2-1.4l-.6-3A5 5 0 0 1 7 7Z"/><path d="M8 10.5v3M6.5 12h3"/><circle cx="15.5" cy="11" r=".6" fill="currentColor"/><circle cx="17.5" cy="13" r=".6" fill="currentColor"/>',
+  code: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
+  shield: '<path d="M12 3 5 6v5c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  play: '<path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor"/>',
+  back: '<path d="M15 5 8 12l7 7"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  star: '<path d="m12 3.6 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 17l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8L12 3.6Z" fill="currentColor" stroke="none"/>',
+  trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5v1.5A3.5 3.5 0 0 0 8.5 11M16 6h3v1.5A3.5 3.5 0 0 1 15.5 11M12 13v4M8.5 20h7M10 17h4"/>',
+  book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+  alert: '<path d="M12 4 2.8 19.5h18.4L12 4Z"/><path d="M12 10v4.5M12 17.5v.3"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  upload: '<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+  image: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17 5-4.5 4 3.5 2.5-2 4.5 3.5"/>',
+  copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
+  trash: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff: '<path d="M3 3l18 18M10.6 6.1A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-2.6 3.3M6.4 7.6C3.9 9.3 2.5 12 2.5 12S6 18 12 18c1.6 0 3-.4 4.2-1"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  resume: '<path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor" stroke="none"/>',
+  logout: '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/>',
+  login: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 8l4 4-4 4M13 12H3"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  pin: '<path d="M12 21s7-6.1 7-11.5A7 7 0 0 0 5 9.5C5 14.9 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  wrench: '<path d="M14.5 5.5a4 4 0 0 0 4.9 5.2L21 12.3l-8.4 8.4a2.4 2.4 0 0 1-3.4-3.4l8.4-8.4"/><path d="M14.5 5.5 12 3a4 4 0 0 0-5 5l2.5 2.5"/>',
+  download: '<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 17v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1"/>',
+  monitor: '<rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8 20h8M12 16v4"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 13.6a6.5 6.5 0 0 1 3.5 6.4"/>',
+  message: '<path d="M4 5h16v11H9l-5 4V5Z"/>',
+  sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>',
+  refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4.5h-4.5"/>',
+  megaphone: '<path d="M4 10v4h3l7 4V6l-7 4H4Z"/><path d="M18 9a4 4 0 0 1 0 6"/>'
+};
+export function icon(name, cls = "") { return `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[name] || ""}</svg>`; }
+export const LOGO_MARK = '<span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10a5 5 0 0 1 4.9 6l-.6 3a3 3 0 0 1-5.2 1.4L14.5 16h-5l-1.6 1.4a3 3 0 0 1-5.2-1.4l-.6-3A5 5 0 0 1 7 7Z" fill="rgba(255,255,255,.18)"/><path d="M8 10.5v3M6.5 12h3"/><circle cx="15.5" cy="11" r=".9" fill="#fff" stroke="none"/><circle cx="17.6" cy="13.1" r=".9" fill="#fff" stroke="none"/></svg></span>';
+
+/* ---------- 알림·확인 창 ---------- */
+export function toast(msg, bad = false) {
+  let box = $(".toasts");
+  if (!box) { box = document.createElement("div"); box.className = "toasts"; box.setAttribute("role", "status"); box.setAttribute("aria-live", "polite"); document.body.appendChild(box); }
+  const t = document.createElement("div");
+  t.className = "toast" + (bad ? " bad" : "");
+  t.innerHTML = icon(bad ? "alert" : "check") + "<span>" + esc(msg) + "</span>";
+  box.appendChild(t);
+  setTimeout(() => { t.style.transition = "opacity 200ms"; t.style.opacity = "0"; setTimeout(() => t.remove(), 220); }, bad ? 4200 : 2400);
+}
+
+/* 창 하나를 띄우고 닫는 기본기: 포커스 가두기, Esc, 바깥 누르기, 닫힐 때 원래 자리로 포커스 */
+export function openDialog(html, { cls = "", label = "", onClose } = {}) {
+  const prev = document.activeElement;
+  const scrim = document.createElement("div"); scrim.className = "scrim";
+  const dlg = document.createElement("div");
+  dlg.className = "dialog " + cls; dlg.setAttribute("role", "dialog"); dlg.setAttribute("aria-modal", "true"); if (label) dlg.setAttribute("aria-label", label);
+  dlg.tabIndex = -1; dlg.innerHTML = html;
+  document.body.append(scrim, dlg); document.body.classList.add("no-scroll");
+  let closed = false;
+  const close = (why) => {
+    if (closed) return; closed = true;
+    document.removeEventListener("keydown", onKey, true);
+    scrim.classList.add("closing"); dlg.classList.add("closing");
+    const done = () => { scrim.remove(); dlg.remove(); if (!$(".dialog")) document.body.classList.remove("no-scroll"); if (prev && prev.focus && document.contains(prev)) prev.focus({ preventScroll: true }); };
+    if (reduced()) done(); else setTimeout(done, 170);
+    if (onClose) onClose(why);
+  };
+  const onKey = (e) => {
+    if (e.key === "Escape") { e.preventDefault(); close("esc"); return; }
+    if (e.key !== "Tab") return;
+    const f = $$('button:not([disabled]), a[href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])', dlg).filter((x) => x.offsetParent !== null);
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  };
+  document.addEventListener("keydown", onKey, true);
+  scrim.addEventListener("click", () => close("scrim"));
+  dlg.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) close("button"); });
+  requestAnimationFrame(() => { const first = dlg.querySelector("[autofocus]") || dlg; first.focus({ preventScroll: true }); });
+  return { el: dlg, close };
+}
+export function confirmBox(title, body, { ok = "확인", cancel = "취소", danger = false } = {}) {
+  return new Promise((resolve) => {
+    let answer = false;
+    const d = openDialog(`<div class="confirm"><h3>${esc(title)}</h3>${body ? `<p>${body}</p>` : ""}<div class="acts">${cancel ? `<button class="btn ghost" data-close>${esc(cancel)}</button>` : ""}<button class="btn ${danger ? "danger" : "primary"}" data-ok autofocus>${esc(ok)}</button></div></div>`,
+      { cls: "sm", label: title, onClose: () => resolve(answer) });
+    d.el.querySelector("[data-ok]").addEventListener("click", () => { answer = true; d.close("ok"); });
+  });
+}
+export async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch (e) {
+    const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch (_) {} ta.remove(); return ok;
+  }
+}
+export function busy(btn, on, label) {
+  if (!btn) return;
+  if (on) { btn.dataset.label = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin" aria-hidden="true"></span>' + esc(label || "처리 중…"); }
+  else { btn.disabled = false; if (btn.dataset.label) btn.innerHTML = btn.dataset.label; }
+}
+
+/* ---------- Firebase 데이터 ---------- */
+export const Q = new URLSearchParams(location.search);
+export const EMU = Q.get("emu") === "1";
+export let db = null, auth = null;
+export function initFirebase() {
+  if (!window.firebase) throw new Error("no-firebase");
+  const cfg = EMU ? { ...FIREBASE_CONFIG, projectId: "demo-portal" } : FIREBASE_CONFIG;
+  firebase.initializeApp(cfg);
+  db = firebase.firestore(); auth = firebase.auth();
+  if (EMU) {
+    db.useEmulator("127.0.0.1", 8085); auth.useEmulator("http://127.0.0.1:9099");
+    window.__emuSignIn = (email) => auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({ sub: email.replace(/\W/g, ""), email, email_verified: true })));
+  }
+}
+export const TS = () => firebase.firestore.FieldValue.serverTimestamp();
+export const DEL = () => firebase.firestore.FieldValue.delete();
+const d = (p) => db.doc(p);
+export const api = {
+  watchConfig(cb, onErr) { return d("portal/config").onSnapshot((s) => cb(s.exists ? s.data() : null), onErr); },
+  async catalog() { const s = await d("portal/catalog").get(); return (s.exists && s.data().games) || {}; },
+  async stats() { const s = await d("portal/stats").get(); return s.exists ? s.data() : {}; },
+  async ads() { const s = await d("portal/ads").get(); return (s.exists && s.data().items) || []; },
+  async media(gid) { const s = await d("portal_media/" + gid).get(); return s.exists ? s.data() : {}; },
+  async file(gid) { const s = await d("portal_files/" + gid).get(); return s.exists ? s.data().html : ""; },
+  async reviews(gid) {
+    const qs = await db.collection("portal_reviews").where("gid", "==", gid).where("hidden", "==", false).limit(40).get();
+    return qs.docs.map((x) => x.data()).sort((a, b) => ((b.at && b.at.toMillis()) || 0) - ((a.at && a.at.toMillis()) || 0)).slice(0, 8);
+  },
+  async ensureAnon() { if (!auth.currentUser) await auth.signInAnonymously(); return auth.currentUser.uid; },
+  async enter({ sn, name, code, guest }) {
+    if (auth.currentUser) await auth.signOut();
+    const cred = await auth.signInAnonymously();
+    await d("portal_sessions/" + cred.user.uid).set({ sn, name, guest, code, at: TS() });
+  },
+  async startPlay(gid) {
+    const u = await api.ensureAnon(), pid = uid();
+    await d("portal_plays/" + pid).set({ gid, uid: u, at: TS(), score: null, ended: false, endedAt: null });
+    return pid;
+  },
+  endPlay(pid, score) { return d("portal_plays/" + pid).update({ score: score == null ? null : score, ended: true, endedAt: TS() }); },
+  /* 별점 + 통계: 트랜잭션으로 동시에 올려도 합계가 어긋나지 않게 */
+  async review({ pid, gid, stars, text, nick, score, rule }) {
+    const u = auth.currentUser.uid, sRef = d("portal/stats"), rRef = d("portal_reviews/" + pid);
+    let isRecord = false;
+    await db.runTransaction(async (tx) => {
+      const s = await tx.get(sRef), all = s.exists ? s.data() : {};
+      const o = all[gid] || { sum: 0, count: 0, best: null, bestNick: "" };
+      const better = score != null && (o.best == null || (rule && rule.better === "low" ? score < o.best : score > o.best));
+      isRecord = better;
+      const n = { sum: o.sum + stars, count: o.count + 1, best: better ? score : o.best, bestNick: better ? nick : o.bestNick };
+      tx.set(rRef, { gid, uid: u, stars, text, nick, hidden: false, at: TS() });
+      tx.update(sRef, { [gid]: n, last: pid });
+    });
+    return { isRecord };
+  },
+  signOut() { return auth.signOut(); },
+  async google() {
+    const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" });
+    try { await auth.signInWithPopup(p); }
+    catch (e) {
+      const c = e && e.code;
+      if (c === "auth/popup-blocked" || c === "auth/operation-not-supported-in-this-environment") return auth.signInWithRedirect(p);
+      if (c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request") return;
+      throw e;
+    }
+  },
+  /* 로그인한 구글 계정이 관리자·개발자인지 확인 */
+  async role(user) {
+    if (!user || user.isAnonymous) return { kind: "visitor" };
+    const m = SCHOOL_RE.exec((user.email || "").trim());
+    if (m) {
+      try { const s = await d("portal_devs/" + m[1]).get(); if (s.exists) return { kind: "dev", sn: m[1], name: s.data().displayName || "" }; } catch (e) {}
+      return { kind: "school", sn: m[1] };
+    }
+    try { await d("portal/private").get(); return { kind: "admin", email: user.email }; } catch (e) { return { kind: "other", email: user.email }; }
+  }
+};
+
+/* ---------- 이미지 처리: 해상도를 먼저 줄이고, 그래도 크면 화질을 조금씩 ---------- */
+let webpOK = null;
+function canWebp() {
+  if (webpOK == null) { const c = document.createElement("canvas"); c.width = c.height = 2; webpOK = c.toDataURL("image/webp").startsWith("data:image/webp"); }
+  return webpOK;
+}
+async function bitmap(file) {
+  if (!file || !/^image\/(png|jpe?g|webp|gif|bmp)$/i.test(file.type)) throw new Error("이미지 파일(PNG, JPG, WEBP)만 올릴 수 있어요.");
+  if (file.size > 25 * 1024 * 1024) throw new Error("이미지가 너무 커요 (25MB 이하).");
+  try { return await createImageBitmap(file, { imageOrientation: "from-image" }); }
+  catch (e) { throw new Error("이미지를 읽지 못했어요. 다른 파일로 다시 해 주세요."); }
+}
+function draw(bmp, sx, sy, sw, sh, w, h) {
+  const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
+  const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return c;
+}
+function encode(c, maxChars) {
+  const type = canWebp() ? "image/webp" : "image/jpeg";
+  for (let q = 0.86; q >= 0.5; q -= 0.08) { const u = c.toDataURL(type, q); if (u.length <= maxChars) return u; }
+  return null;
+}
+/* aspect: 'square' | '16:9' | null(비율 유지). long: 긴 쪽 최대 길이 */
+async function process(file, { aspect, long, maxChars, noAlpha }) {
+  const bmp = await bitmap(file);
+  let sx = 0, sy = 0, sw = bmp.width, sh = bmp.height;
+  if (aspect === "square") { const s = Math.min(sw, sh); sx = (sw - s) / 2; sy = (sh - s) / 2; sw = sh = s; }
+  if (aspect === "16:9") { const r = 16 / 9; if (sw / sh > r) { const nw = sh * r; sx = (sw - nw) / 2; sw = nw; } else { const nh = sw / r; sy = (sh - nh) / 2; sh = nh; } }
+  if (noAlpha) {
+    const t = draw(bmp, sx, sy, sw, sh, Math.min(256, sw), Math.min(256, sh)), px = t.getContext("2d").getImageData(0, 0, t.width, t.height).data;
+    for (let i = 3; i < px.length; i += 4) if (px[i] < 250) { bmp.close && bmp.close(); throw new Error("투명한 부분이 있는 이미지는 안 돼요. 배경을 색으로 꽉 채운 그림으로 올려 주세요."); }
+  }
+  let scale = Math.min(1, long / Math.max(sw, sh));
+  for (let tries = 0; tries < 6; tries++) {
+    const c = draw(bmp, sx, sy, sw, sh, sw * scale, sh * scale), u = encode(c, maxChars);
+    if (u) { bmp.close && bmp.close(); return { url: u, w: c.width, h: c.height }; }
+    scale *= 0.82;
+  }
+  bmp.close && bmp.close();
+  throw new Error("이미지를 충분히 줄이지 못했어요. 더 단순한 이미지로 해 주세요.");
+}
+export const media = {
+  icon: (f) => process(f, { aspect: "square", long: 256, maxChars: BUDGET.icon, noAlpha: true }),
+  cover: (f) => process(f, { aspect: "16:9", long: 1600, maxChars: BUDGET.cover }),
+  shot: (f) => process(f, { aspect: null, long: 1280, maxChars: BUDGET.shot }),
+  ad: (f) => process(f, { aspect: "16:9", long: 1280, maxChars: BUDGET.ad })
+};
+
+/* ---------- 게임 파일 검사 ---------- */
+export async function readGameFile(file) {
+  if (!file) throw new Error("파일을 골라 주세요.");
+  if (!/\.html?$/i.test(file.name)) throw new Error(".html 파일만 올릴 수 있어요.");
+  if (file.size > BUDGET.html) throw new Error(`파일이 너무 커요 (${Math.round(file.size / 1024)}KB). 900KB 이하로 줄여 주세요. 그림을 코드 안에 통째로 넣었다면 빼 보세요.`);
+  const html = await file.text();
+  return { html, size: file.size, ...scanHtml(html) };
+}
+export function scanHtml(html) {
+  const hosts = new Set();
+  const pats = [/(?:src|href|action)\s*=\s*["']?\s*(?:https?:)?\/\/([^/"'\s>?#]+)/gi, /(?:fetch|import|open)\s*\(\s*["'`]\s*https?:\/\/([^/"'`\s?#]+)/gi, /url\(\s*["']?\s*https?:\/\/([^/)"'\s?#]+)/gi, /from\s+["']https?:\/\/([^/"'\s]+)/gi, /new\s+(?:WebSocket|EventSource)\s*\(\s*["'`]\s*wss?:\/\/([^/"'`\s?#]+)/gi];
+  for (const re of pats) { let m; while ((m = re.exec(html))) hosts.add(m[1].toLowerCase()); }
+  const hasDef = /function\s+sendScoreToClub\s*\(/.test(html) || /sendScoreToClub\s*=\s*(?:function|\()/.test(html);
+  const calls = (html.match(/sendScoreToClub\s*\(/g) || []).length - (hasDef ? 1 : 0);
+  const warns = [];
+  if (!hasDef) warns.push("점수 전송 함수(sendScoreToClub)가 없어요. 점수가 기록되지 않아요.");
+  else if (calls < 1) warns.push("점수 전송 함수가 있지만 부르지 않아요. 게임이 끝날 때 한 번 불러야 해요.");
+  if (/\b(new\s+Audio|AudioContext|<audio)/i.test(html)) warns.push("소리 코드가 있어요. 발표회 규칙상 소리는 넣지 않아요.");
+  return { hosts: Array.from(hosts).slice(0, 30), warns };
+}
+
+/* ---------- 게임 실행 칸 (격리) ---------- */
+/* 게임은 sandbox iframe(allow-same-origin 없음)에서만 실행된다: 포털의 로그인 정보·저장소·다른 창에 손댈 수 없다.
+   게임 안의 sendScoreToClub()은 부모 창으로 {type:"club-game-over", score} 메시지를 보낸다(메뉴판 프롬프트와 같은 약속). */
+const SHIM = `<script>(function(){function mem(){var s={};return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(s,k)?s[k]:null},setItem:function(k,v){s[String(k)]=String(v)},removeItem:function(k){delete s[String(k)]},clear:function(){s={}},key:function(i){return Object.keys(s)[i]||null},get length(){return Object.keys(s).length}}}
+["localStorage","sessionStorage"].forEach(function(n){var ok=true;try{window[n].length}catch(e){ok=false}if(!ok){try{Object.defineProperty(window,n,{value:mem(),configurable:true})}catch(e){}}});
+window.alert=function(){};window.confirm=function(){return true};window.prompt=function(){return null};window.open=function(){return null};
+window.addEventListener("error",function(e){try{parent.postMessage({type:"club-error",message:String(e.message||"오류")},"*")}catch(_){}});})();<\/script>`;
+export function srcdoc(html) {
+  const s = String(html || "");
+  const m = /<head[^>]*>/i.exec(s);
+  if (m) return s.slice(0, m.index + m[0].length) + SHIM + s.slice(m.index + m[0].length);
+  const h = /<html[^>]*>/i.exec(s);
+  if (h) return s.slice(0, h.index + h[0].length) + "<head>" + SHIM + "</head>" + s.slice(h.index + h[0].length);
+  return "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" + SHIM + "</head><body>" + s + "</body></html>";
+}
+export function mountGame(container, html, { onScore, onError } = {}) {
+  const fr = document.createElement("iframe");
+  fr.setAttribute("sandbox", "allow-scripts allow-pointer-lock");
+  fr.setAttribute("referrerpolicy", "no-referrer");
+  fr.setAttribute("title", "게임 화면");
+  fr.setAttribute("allow", "autoplay 'none'; camera 'none'; microphone 'none'; geolocation 'none'");
+  let score = null;
+  const onMsg = (e) => {
+    if (e.source !== fr.contentWindow || !e.data || typeof e.data !== "object") return;
+    if (e.data.type === "club-game-over") {
+      const v = Math.max(0, Math.floor(Number(e.data.score) || 0));
+      if (score == null) { score = v; onScore && onScore(v); }
+    } else if (e.data.type === "club-error" && onError) onError(String(e.data.message || "").slice(0, 200));
+  };
+  window.addEventListener("message", onMsg);
+  fr.srcdoc = srcdoc(html);
+  fr.addEventListener("load", () => { try { fr.focus(); } catch (e) {} });
+  container.appendChild(fr);
+  return { frame: fr, get score() { return score; }, destroy() { window.removeEventListener("message", onMsg); fr.srcdoc = ""; fr.remove(); } };
+}
+
+/* ---------- CSV ---------- */
+export function downloadCSV(name, rows) {
+  const csv = "﻿" + rows.map((r) => r.map((v) => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(",")).join("\r\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
