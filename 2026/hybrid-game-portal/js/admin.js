@@ -1,7 +1,16 @@
-/* 관리자: 운영 스위치 · 검토 · 게임 · 개발자 · 광고판 · 한줄평 · 데이터 */
+/* 관리자: 홈(상태·단계·할 일·입장 코드) · 검토 · 게임 · 개발자 · 홍보판 · 한줄평 · 데이터 */
 import { $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV } from "./lib.js";
 
-const TABS = [["ops", "운영", "monitor"], ["review", "검토", "check"], ["games", "게임", "pad"], ["devs", "개발자", "users"], ["ads", "광고판", "megaphone"], ["reviews", "한줄평", "message"], ["data", "데이터", "download"]];
+const TABS = [["ops", "홈", "home"], ["review", "검토", "check"], ["games", "게임", "pad"], ["devs", "개발자", "users"], ["ads", "홍보판", "megaphone"], ["reviews", "한줄평", "message"], ["data", "데이터", "download"]];
+const TAB_HINT = {
+  ops: "지금 상태를 확인하고, 발표회 단계를 바꾸고, 입장 코드와 문구를 관리해요.",
+  review: "개발자가 검토를 요청한 게임이에요. 직접 해 보고 공개하거나, 메모와 함께 돌려보내요.",
+  games: "모든 게임을 관리해요. 공개 중지·다시 공개·대신 고치기·삭제를 할 수 있어요.",
+  devs: "누가 개발자 스튜디오를 쓸 수 있는지 관리해요. 주제 선정 명단 학생은 자동이에요.",
+  ads: "홈 화면 홍보판에 게임 홍보 카드와 함께 나올 이미지예요.",
+  reviews: "최근 한줄평이에요. 심한 말은 '숨기기'로 가릴 수 있어요.",
+  data: "발표회가 끝나면 선생님께 드릴 평가 데이터를 내려받아요."
+};
 const FP = (...a) => new firebase.firestore.FieldPath(...a);
 const LOCK_DEFAULT = new Date("2026-12-29T00:00:00+09:00");
 let C = null;
@@ -16,7 +25,7 @@ export function render(app, ctx) {
   const tab = TABS.some((t) => t[0] === r.b) ? r.b : "ops";
   C = { S, ctx, tab };
   app.innerHTML = header() + `<main class="console" id="main"><div class="wrap">
-    <div class="console-head"><div><h1>관리자</h1><p>포털 공개 범위와 게임, 데이터를 관리해요. 이 화면의 설정은 학교 컴퓨터가 아니라 사이트에 저장돼요.</p></div></div>
+    <div class="console-head"><div><h1>관리자</h1><p>${esc(TAB_HINT[tab])}</p></div></div>
     <nav class="tabs" aria-label="관리 메뉴">${TABS.map(([k, l, ic]) => `<a href="#/admin/${k}" ${k === tab ? 'aria-current="page"' : ""}>${icon(ic)}${l}${k === "review" ? '<span class="cnt" data-rq hidden></span>' : ""}</a>`).join("")}</nav>
     <div data-tab></div></div></main>` + footer();
   reviewCount();
@@ -28,7 +37,21 @@ async function reviewCount() {
 const fail = (box, e) => { box.innerHTML = `<p class="note danger">${icon("alert")}<span>불러오지 못했어요 (${esc((e && e.code) || "오류")}). 보안 규칙이 게시됐는지, 인터넷이 연결됐는지 확인해 주세요.</span></p>`; };
 function code4() { const a = new Uint32Array(1); crypto.getRandomValues(a); return String(1000 + (a[0] % 9000)); }
 
-/* ---------- 운영 ---------- */
+/* ---------- 홈: 지금 상태 · 발표회 단계 · 할 일 · 입장 코드 · 문구 설정 ---------- */
+const PHASES = [
+  { k: "prep", n: 1, t: "준비 중", when: "공개 전", ic: "wrench", cfg: { siteOpen: false, playMode: "dev" }, see: ["모두에게 '서버 점검 중' 화면이 보여요", "관리자만 들어올 수 있어요"] },
+  { k: "promo", n: 2, t: "홍보 기간", when: "지금 ~ 12월 29일", ic: "megaphone", cfg: { siteOpen: true, playMode: "dev" }, see: ["누구나 게임을 구경해요", "플레이는 개발자만 (방문자는 안내 문구)"] },
+  { k: "day", n: 3, t: "발표회 당일", when: "12월 30일", ic: "monitor", cfg: { siteOpen: true, playMode: "lab" }, see: ["학번·이름·입장 코드로 입장해요", "별점을 남기면 다음 사람 차례"] },
+  { k: "open", n: 4, t: "모두에게 공개", when: "발표회 뒤", ic: "users", cfg: { siteOpen: true, playMode: "all" }, see: ["입장 없이 누구나 플레이해요", "별점·한줄평도 누구나 남겨요"] }
+];
+const phaseOf = (c) => (!c.siteOpen ? "prep" : c.playMode === "lab" ? "day" : c.playMode === "all" ? "open" : "promo");
+function recommendedPhase() { const d = toKstInput(new Date()).slice(0, 10); return d < "2026-12-30" ? "promo" : d === "2026-12-30" ? "day" : "open"; }
+function dday(dt) {
+  const ms = dt.getTime() - Date.now();
+  if (ms <= 0) return "마감됨";
+  const days = Math.floor(ms / 86400000);
+  return days >= 1 ? `D-${days}` : `${Math.max(1, Math.floor(ms / 3600000))}시간 남음`;
+}
 async function ops(box) {
   box.innerHTML = `<div class="card panel"><p>불러오는 중…</p></div>`;
   let cfg, priv, docs;
@@ -55,51 +78,113 @@ async function ops(box) {
     return;
   }
   const lock = cfg.devLockAt && cfg.devLockAt.toDate ? cfg.devLockAt.toDate() : LOCK_DEFAULT;
-  const st = { siteOpen: !!cfg.siteOpen, playMode: cfg.playMode || "dev" };
-  box.innerHTML = `<form data-f novalidate>
-    <div class="card panel"><h2>${icon("eye")}지금 방문자에게 보이는 모습</h2><div data-summary></div></div>
-    <div class="card panel"><h2>${icon("monitor")}공개 스위치</h2>
-      <div class="switch"><div><h3>사이트 공개</h3><p>끄면 모두에게 '서버 점검 중' 화면이 보이고 관리자만 들어올 수 있어요. 게임은 지워지지 않아요.</p></div><button type="button" class="toggle" role="switch" aria-checked="${st.siteOpen}" aria-label="사이트 공개" data-site></button></div>
-      <div class="switch"><div><h3>누가 플레이할 수 있나요?</h3><p>모두: 누구나 · 컴퓨터실: 학번·이름·입장 코드로 입장한 사람 · 개발자만: 방문자는 구경만</p></div>
-        <div class="seg" role="group" aria-label="플레이 범위" data-mode>${[["all", "모두"], ["lab", "컴퓨터실"], ["dev", "개발자만"]].map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${st.playMode === k}">${l}</button>`).join("")}</div></div>
-      <div class="cols">
-        <label class="field"><span>입장 코드 <small>컴퓨터실 대형 화면에만 띄우세요</small></span><div class="row-acts"><input class="input num" name="labCode" value="${esc(priv.labCode || "")}" maxlength="12" inputmode="numeric" autocomplete="off" style="flex:1"><button type="button" class="btn sm" data-newcode>${icon("refresh")}새로 만들기</button></div></label>
-        <label class="field"><span>선생님 게스트 코드 <small>학번 칸에 넣는 번호</small></span><input class="input num" name="guestCode" value="${esc(priv.guestCode || "01010")}" maxlength="5" inputmode="numeric" pattern="0[0-9]{4}" autocomplete="off"></label>
+  box.innerHTML = `<div data-top></div>
+    <div class="ad-grid">
+      <div class="card panel"><h2>${icon("check")}할 일</h2><ul class="todo-list" data-todo><li class="skel" style="height:56px"></li><li class="skel" style="height:56px"></li></ul></div>
+      <div class="card panel code-card"><h2>${icon("shield")}입장 코드 <small>발표회 당일에 써요</small></h2>
+        <p>컴퓨터실 큰 화면에만 띄워 주세요. 학생은 학번·이름과 이 코드를 넣고 입장해요.</p>
+        <div class="code-big num" data-code>${esc(priv.labCode || "----")}</div>
+        <div class="row-acts"><button type="button" class="btn primary" data-show-code>${icon("expand")}크게 띄우기</button><button type="button" class="btn" data-newcode>${icon("refresh")}새 코드로 바꾸기</button></div>
+        <details class="mini-set"><summary>선생님 게스트 코드 <b class="num" data-guest-now>${esc(priv.guestCode || "01010")}</b> <span>바꾸기</span></summary>
+          <form class="row-acts" data-guest novalidate><input class="input num" name="guestCode" value="${esc(priv.guestCode || "01010")}" maxlength="5" inputmode="numeric" autocomplete="off" aria-label="게스트 코드" style="max-width:140px"><button class="btn sm" type="submit">${icon("check")}저장</button></form>
+          <p class="mini-hint">선생님은 입장 화면의 학번 칸에 이 번호를 넣어요. 선생님 별점은 평가 데이터에서 빠져요.</p></details>
       </div>
-      <label class="field"><span>플레이가 막혔을 때 보여 줄 문구</span><input class="input" name="lockMessage" maxlength="${LIMITS.lockMessage}" value="${esc(cfg.lockMessage || "")}" autocomplete="off"></label>
     </div>
-    <div class="card panel"><h2>${icon("sparkle")}첫 화면 환영 문구</h2><p>홈 화면 맨 위 큰 글씨예요. 비워 두면 기본 문구가 보여요.</p>
-      <label class="field"><span>큰 제목 <small>최대 ${LIMITS.welcome}자</small></span><input class="input" name="welcome" maxlength="${LIMITS.welcome}" value="${esc(cfg.welcome || "")}" placeholder="예: 우리가 직접 만든 게임, 지금 플레이해 보세요" autocomplete="off"></label>
-      <label class="field"><span>작은 설명 <small>최대 ${LIMITS.welcomeSub}자</small></span><input class="input" name="welcomeSub" maxlength="${LIMITS.welcomeSub}" value="${esc(cfg.welcomeSub || "")}" placeholder="예: 하이브리드 동아리 부원들이 AI와 함께 만든 웹 게임 모음이에요" autocomplete="off"></label></div>
-    <div class="card panel"><h2>${icon("book")}컴퓨터실 이용 규칙</h2><p>'컴퓨터실' 모드일 때 화면 아래쪽 알림창으로 떠요. 방문자가 닫으면 그 창을 닫을 때까지 다시 뜨지 않아요.</p><label class="field"><span>한 줄에 하나씩 (최대 5줄)</span><textarea class="textarea" name="rulesText" maxlength="${LIMITS.rulesText}" rows="4">${esc(cfg.rulesText || DEFAULT_RULES)}</textarea></label></div>
-    <div class="card panel"><h2>${icon("clock")}개발자 수정 마감</h2><p>이 시간부터 개발자는 게임을 고칠 수 없어요. 관리자는 영향받지 않아요.</p>
-      <label class="field" style="max-width:320px"><span>마감 시각 (한국 시간)</span><input class="input" type="datetime-local" name="devLockAt" value="${toKstInput(lock)}"></label></div>
-    <div class="row-acts" style="justify-content:flex-end;margin-top:16px"><button class="btn primary big" type="submit">${icon("check")}설정 저장</button></div>
-  </form>`;
-  const f = $("[data-f]", box);
-  const summary = () => {
-    const lines = !st.siteOpen ? ["모두에게 '서버 점검 중' 화면이 보여요. 관리자만 로그인할 수 있어요."]
-      : st.playMode === "all" ? ["누구나 게임을 구경하고 플레이할 수 있어요.", "입장 화면 없이 바로 들어와요."]
-      : st.playMode === "lab" ? ["처음에 학번·이름·입장 코드 입장 화면이 떠요.", "입장 코드를 아는 사람(컴퓨터실)만 플레이할 수 있어요. 나머지는 '구경만 할게요'로 구경해요.", "별점까지 남기면 입장 화면으로 돌아가요. 3분 동안 아무 동작이 없어도 돌아가요."]
-      : ["누구나 구경할 수 있어요.", "[플레이]를 누르면 위 '막혔을 때 문구'가 떠요. 개발자와 관리자만 플레이할 수 있어요."];
-    $("[data-summary]", box).innerHTML = `<ul style="margin:0;padding-left:20px;display:grid;gap:4px;color:var(--ink-2)">${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`;
+    <form class="card panel set-form" data-f novalidate>
+      <h2>${icon("edit")}문구와 마감</h2><p>고친 뒤 화면 아래 <b>저장</b>을 눌러야 반영돼요.</p>
+      <fieldset class="set-sec"><legend>첫 화면 환영 문구</legend>
+        <label class="field"><span>큰 제목 <small>비워 두면 기본 문구 · 최대 ${LIMITS.welcome}자</small></span><input class="input" name="welcome" maxlength="${LIMITS.welcome}" value="${esc(cfg.welcome || "")}" placeholder="우리가 만든 게임, 지금 플레이!" autocomplete="off"></label>
+        <label class="field"><span>작은 설명 <small>최대 ${LIMITS.welcomeSub}자</small></span><input class="input" name="welcomeSub" maxlength="${LIMITS.welcomeSub}" value="${esc(cfg.welcomeSub || "")}" placeholder="동아리 부원들이 AI와 함께 직접 만든 웹게임을 한곳에 모았어요." autocomplete="off"></label></fieldset>
+      <fieldset class="set-sec"><legend>안내 문구</legend>
+        <label class="field"><span>플레이가 막혔을 때 문구 <small>'홍보 기간'에 방문자가 플레이를 누르면 보여요</small></span><input class="input" name="lockMessage" maxlength="${LIMITS.lockMessage}" value="${esc(cfg.lockMessage || "")}" autocomplete="off"></label>
+        <label class="field"><span>컴퓨터실 이용 규칙 <small>'발표회 당일'에 화면 아래 알림창으로 떠요 · 한 줄에 하나씩, 최대 5줄</small></span><textarea class="textarea" name="rulesText" maxlength="${LIMITS.rulesText}" rows="4">${esc(cfg.rulesText || DEFAULT_RULES)}</textarea></label></fieldset>
+      <fieldset class="set-sec" id="deadline"><legend>개발자 수정 마감 <span class="chip" data-dday>${esc(dday(lock))}</span></legend>
+        <label class="field" style="max-width:320px"><span>이 시각부터 개발자는 게임을 고칠 수 없어요 (한국 시간)</span><input class="input" type="datetime-local" name="devLockAt" value="${toKstInput(lock)}"></label></fieldset>
+      <div class="savebar" data-savebar hidden><span>${icon("alert")}저장하지 않은 변경이 있어요</span><span class="grow"></span><button type="button" class="btn ghost" data-undo>되돌리기</button><button class="btn primary" type="submit">${icon("check")}저장</button></div>
+    </form>
+    <details class="card panel guide"><summary>${icon("book")}처음이라면: 관리자 화면 쓰는 순서</summary>
+      <ol>
+        <li><b>개발자 등록</b>은 따로 안 해도 돼요. 주제 선정 명단 학생은 자동이에요. 명단에 없는 학생만 '개발자' 탭에서 붙여 넣어요.</li>
+        <li>개발자가 검토를 요청하면 '할 일'에 숫자가 떠요. <b>검토</b> 탭에서 직접 해 보고 '공개하기'를 눌러요.</li>
+        <li>사이트를 열 때는 위 <b>발표회 단계</b>에서 '홍보 기간'을 눌러요. 누구나 구경만 할 수 있어요.</li>
+        <li>발표회 날 아침 '발표회 당일'을 누르고, <b>입장 코드 → 크게 띄우기</b>로 컴퓨터실 화면에 띄워요.</li>
+        <li>끝나면 <b>데이터</b> 탭에서 평가 데이터를 내려받아 선생님께 드리고, 원하면 '모두에게 공개'로 바꿔요.</li>
+      </ol></details>`;
+  const top = $("[data-top]", box), f = $("[data-f]", box);
+  let cur = { siteOpen: !!cfg.siteOpen, playMode: cfg.playMode || "dev" };
+  const drawTop = () => {
+    const ph = phaseOf(cur), rec = recommendedPhase(), P = PHASES.find((p) => p.k === ph);
+    top.innerHTML = `<section class="ad-now card t-${ph}"><span class="ad-now-ic">${icon(P.ic)}</span>
+        <div><span class="ad-k">지금 방문자에게 보이는 모습</span><h2>${P.n}단계 · ${esc(P.t)}</h2><p>${P.see.map(esc).join(" · ")}</p></div>
+        <a class="btn" href="#/" target="_blank" rel="noopener">${icon("eye")}방문자 화면 열기</a></section>
+      <h2 class="st-h">${icon("bolt")}발표회 단계 <small>누르면 바로 바뀌어요</small></h2>
+      <div class="phases" role="group" aria-label="발표회 단계">${PHASES.map((p) => `<button type="button" class="pz${p.k === ph ? " on" : ""}" data-phase="${p.k}" aria-pressed="${p.k === ph}">
+        <span class="pz-top"><span class="pz-n num">${p.n}</span><span class="pz-ic">${icon(p.ic)}</span>${p.k === ph ? '<span class="pz-tag now">지금</span>' : p.k === rec ? '<span class="pz-tag rec">오늘 추천</span>' : ""}</span>
+        <b>${esc(p.t)}</b><span class="pz-when">${esc(p.when)}</span><ul>${p.see.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></button>`).join("")}</div>`;
   };
-  summary();
-  $("[data-site]", box).addEventListener("click", (e) => { st.siteOpen = !st.siteOpen; e.currentTarget.setAttribute("aria-checked", st.siteOpen); summary(); });
-  $("[data-mode]", box).addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (!b) return; st.playMode = b.dataset.v; $$("[data-mode] [data-v]", box).forEach((x) => x.setAttribute("aria-pressed", x === b)); summary(); });
-  $("[data-newcode]", box).addEventListener("click", () => { f.labCode.value = code4(); });
+  drawTop();
+  C.S.onCfg = (c) => { if (!c || !document.contains(top)) return; cur = { siteOpen: !!c.siteOpen, playMode: c.playMode || "dev" }; drawTop(); };
+  top.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-phase]"); if (!b) return;
+    const P = PHASES.find((p) => p.k === b.dataset.phase);
+    if (P.k === phaseOf(cur)) { toast(`이미 '${P.t}' 단계예요`); return; }
+    const warn = P.k === "prep" ? "방문자는 아무도 들어올 수 없게 돼요." : P.k === "day" ? "방문자는 입장 코드가 있어야 플레이할 수 있어요. 입장 코드를 컴퓨터실 화면에 띄워 주세요." : P.k === "open" ? "누구나 입장 없이 플레이하고 별점을 남길 수 있어요." : "누구나 구경할 수 있고, 플레이는 개발자만 할 수 있어요.";
+    if (!(await confirmBox(`'${P.t}' 단계로 바꿀까요?`, esc(warn), { ok: "바꾸기", danger: P.k === "prep" }))) return;
+    busy(b, true, "바꾸는 중…");
+    try { await db.doc("portal/config").update({ ...P.cfg, updatedAt: TS() }); cur = { ...P.cfg }; drawTop(); toast(`'${P.t}' 단계로 바꿨어요. 방문자 화면에 바로 반영돼요.`); }
+    catch (err) { busy(b, false); toast("바꾸지 못했어요", true); }
+  });
+  // 할 일 (숫자를 못 불러와도 나머지 화면은 그대로)
+  (async () => {
+    const [gs, dv, im] = await Promise.allSettled([allGames(), db.collection("portal_devs").get(), db.collection("idmap").get()]);
+    const list = gs.status === "fulfilled" ? gs.value : [];
+    const rq = list.filter((g) => g.status === "review").length, live = Object.keys(C.S.catalog || {}).length;
+    const nDev = (dv.status === "fulfilled" ? dv.value.size : 0), nRoster = (im.status === "fulfilled" ? im.value.size : 0);
+    const nRev = Object.values(C.S.stats || {}).reduce((n, x) => n + ((x && x.count) || 0), 0), nAds = (C.S.ads || []).length;
+    const item = (href, ic, b, small, hot) => `<li><a class="todo${hot ? " hot" : ""}" href="${href}"><span class="todo-ic">${icon(ic)}</span><span class="todo-t"><b>${b}</b><small>${small}</small></span><span class="todo-go" aria-hidden="true">${icon("right")}</span></a></li>`;
+    $("[data-todo]", box).innerHTML = [
+      item("#/admin/review", "check", rq ? `검토 대기 ${rq}개` : "검토할 게임 없음", rq ? "개발자가 공개를 기다리고 있어요" : "새 요청이 오면 여기에 숫자가 떠요", rq > 0),
+      item("#/admin/games", "pad", `공개 중인 게임 ${nf.format(live)}개`, `전체 ${nf.format(list.length)}개 중`),
+      item("#/admin/devs", "users", `개발자 ${nf.format(nRoster + nDev)}명`, `주제 선정 명단 자동 ${nRoster}명 + 직접 등록 ${nDev}명`),
+      item("#/admin/reviews", "message", `별점·한줄평 ${nf.format(nRev)}개`, "심한 말은 숨길 수 있어요"),
+      item("#/admin/ads", "megaphone", `홍보판 이미지 ${nAds}장`, nAds ? "홈 화면 홍보판에 나와요" : "없어도 게임 홍보 카드가 자동으로 나와요")
+    ].join("");
+  })();
+  // 입장 코드
+  const savePriv = (patch) => db.doc("portal/private").set({ labCode: priv.labCode, guestCode: priv.guestCode || "01010", ...patch });
+  $("[data-newcode]", box).addEventListener("click", async (e) => {
+    if (!(await confirmBox("입장 코드를 새로 만들까요?", "이미 입장한 사람은 그대로이고, 새로 입장하는 사람은 새 코드를 넣어야 해요.", { ok: "새로 만들기" }))) return;
+    const code = code4(), btn = e.currentTarget; busy(btn, true, "바꾸는 중…");
+    try { await savePriv({ labCode: code }); priv.labCode = code; $("[data-code]", box).textContent = code; busy(btn, false); toast("새 입장 코드: " + code); }
+    catch (err) { busy(btn, false); toast("바꾸지 못했어요", true); }
+  });
+  $("[data-show-code]", box).addEventListener("click", () => {
+    const d = openDialog(`<div class="code-show"><p class="cs-k">컴퓨터실 입장 코드</p><div class="code-huge num">${esc(priv.labCode || "----")}</div><p>입장 화면에 학번 · 이름 · 이 코드를 넣어 주세요</p>
+      <div class="acts"><button class="btn" data-fs>${icon("expand")}전체 화면</button><button class="btn primary" data-close>닫기</button></div></div>`, { cls: "code-dlg", label: "입장 코드" });
+    $("[data-fs]", d.el).addEventListener("click", () => { try { const p = d.el.requestFullscreen && d.el.requestFullscreen(); if (p && p.catch) p.catch(() => toast("이 기기에서는 전체 화면을 쓸 수 없어요", true)); } catch (err) { toast("이 기기에서는 전체 화면을 쓸 수 없어요", true); } });
+  });
+  $("[data-guest]", box).addEventListener("submit", async (e) => {
+    e.preventDefault(); const v = e.currentTarget.guestCode.value.trim();
+    if (!/^0\d{4}$/.test(v)) return toast("게스트 코드는 0으로 시작하는 5자리 숫자예요 (학번과 겹치지 않게)", true);
+    try { await savePriv({ guestCode: v }); priv.guestCode = v; $("[data-guest-now]", box).textContent = v; toast("게스트 코드를 바꿨어요"); } catch (err) { toast("저장하지 못했어요", true); }
+  });
+  // 문구·마감: 고치면 아래에 저장 막대
+  const snapshot = () => JSON.stringify(["welcome", "welcomeSub", "lockMessage", "rulesText", "devLockAt"].map((k) => f[k].value));
+  let saved = snapshot();
+  const bar = $("[data-savebar]", f);
+  const sync = () => { bar.hidden = snapshot() === saved; f.classList.toggle("dirty", !bar.hidden); const w = fromKstInput(f.devLockAt.value); if (!isNaN(w.getTime())) $("[data-dday]", f).textContent = dday(w); };
+  f.addEventListener("input", sync);
+  const guard = (e) => { if (!bar.hidden && document.contains(bar)) { e.preventDefault(); e.returnValue = ""; } };
+  window.addEventListener("beforeunload", guard);
+  $("[data-undo]", f).addEventListener("click", () => { const v = JSON.parse(saved); ["welcome", "welcomeSub", "lockMessage", "rulesText", "devLockAt"].forEach((k, i) => { f[k].value = v[i]; }); sync(); });
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const labCode = f.labCode.value.trim(), guestCode = f.guestCode.value.trim(), when = fromKstInput(f.devLockAt.value);
-    if (!labCode) return toast("입장 코드를 넣어 주세요", true);
-    if (!/^0\d{4}$/.test(guestCode)) return toast("게스트 코드는 0으로 시작하는 5자리 숫자예요", true);
-    if (isNaN(when.getTime())) return toast("마감 시각을 확인해 주세요", true);
+    const w = fromKstInput(f.devLockAt.value);
+    if (isNaN(w.getTime())) return toast("마감 시각을 확인해 주세요", true);
     const btn = $("button[type=submit]", f); busy(btn, true, "저장하는 중…");
     try {
-      const b = db.batch();
-      b.set(db.doc("portal/config"), { siteOpen: st.siteOpen, playMode: st.playMode, lockMessage: f.lockMessage.value.trim().slice(0, LIMITS.lockMessage), devLockAt: firebase.firestore.Timestamp.fromDate(when), rulesText: f.rulesText.value.trim().slice(0, LIMITS.rulesText), welcome: f.welcome.value.trim().slice(0, LIMITS.welcome), welcomeSub: f.welcomeSub.value.trim().slice(0, LIMITS.welcomeSub), updatedAt: TS() });
-      b.set(db.doc("portal/private"), { labCode, guestCode });
-      await b.commit(); busy(btn, false); toast("저장했어요. 방문자 화면에 바로 반영돼요.");
+      await db.doc("portal/config").update({ welcome: f.welcome.value.trim().slice(0, LIMITS.welcome), welcomeSub: f.welcomeSub.value.trim().slice(0, LIMITS.welcomeSub), lockMessage: f.lockMessage.value.trim().slice(0, LIMITS.lockMessage), rulesText: f.rulesText.value.trim().slice(0, LIMITS.rulesText), devLockAt: firebase.firestore.Timestamp.fromDate(w), updatedAt: TS() });
+      busy(btn, false); saved = snapshot(); sync(); toast("저장했어요. 방문자 화면에 바로 반영돼요.");
     } catch (err) { busy(btn, false); toast("저장하지 못했어요", true); }
   });
 }
@@ -315,11 +400,11 @@ async function ads(box) {
   try { const s = await db.doc("portal/ads").get(); items = (s.exists && s.data().items) || []; } catch (e) { return fail(box, e); }
   const live = Object.entries(C.S.catalog).map(([id, g]) => ({ id, title: g.title }));
   const draw = () => {
-    box.innerHTML = `<div class="card panel"><h2>${icon("megaphone")}광고판 이미지</h2><p>홈 화면 홍보판에 공개 게임 홍보 카드와 함께 나와요. 컴퓨터에서는 2장씩 천천히 흐르고, 휴대폰에서는 1장씩 3초마다 넘어가요. 16:9로 잘리고, 최대 6장이에요.</p>
+    box.innerHTML = `<div class="card panel"><h2>${icon("megaphone")}홍보판 이미지</h2><p>홈 화면 홍보판에 공개 게임 홍보 카드와 함께 나와요. 컴퓨터에서는 2장씩 천천히 흐르고, 휴대폰에서는 1장씩 3초마다 넘어가요. 16:9로 잘리고, 최대 6장이에요.</p>
       <div class="howto-list">${items.map((it, i) => `<div class="howto-item"><img src="${safeImg(it.img)}" alt="광고 ${i + 1}" width="320" height="180"><label class="field"><span>누르면 열릴 게임</span><select class="select" data-game="${i}"><option value="">없음</option>${live.map((g) => `<option value="${esc(g.id)}" ${it.gameId === g.id ? "selected" : ""}>${esc(g.title)}</option>`).join("")}</select></label>
         <div class="row-acts"><button class="btn sm icon" data-up="${i}" aria-label="앞으로" ${i === 0 ? "disabled" : ""}>${icon("back")}</button><button class="btn sm danger" data-rm="${i}">${icon("trash")}빼기</button></div></div>`).join("")}</div>
       ${items.length < 6 ? `<label class="drop">${icon("upload")}<span><b>광고 이미지 추가</b><br>글자는 크고 짧게 넣어 주세요 (3초만 보여요)</span><input type="file" accept="image/png,image/jpeg,image/webp" data-file></label>` : ""}
-      <div class="row-acts" style="justify-content:flex-end"><button class="btn primary" data-save>${icon("check")}광고판 저장</button></div></div>`;
+      <div class="row-acts" style="justify-content:flex-end"><button class="btn primary" data-save>${icon("check")}홍보판 저장</button></div></div>`;
   };
   draw();
   box.addEventListener("change", async (e) => {
@@ -334,7 +419,7 @@ async function ads(box) {
     const size = items.reduce((n, it) => n + it.img.length, 0);
     if (size > 980000) return toast("광고 이미지 용량이 너무 커요. 한 장을 빼 주세요.", true);
     busy(sv, true, "저장하는 중…");
-    try { await db.doc("portal/ads").set({ items }); C.S.ads = items; busy(sv, false); toast("광고판을 저장했어요"); } catch (err) { busy(sv, false); toast("저장하지 못했어요", true); }
+    try { await db.doc("portal/ads").set({ items }); C.S.ads = items; busy(sv, false); toast("홍보판을 저장했어요"); } catch (err) { busy(sv, false); toast("저장하지 못했어요", true); }
   });
 }
 
