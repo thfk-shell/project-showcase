@@ -1,5 +1,8 @@
-/* 개발자 스튜디오: 내 게임 목록 · 편집기 · 도움 프롬프트 · 미리 해 보기 · 검토 요청 */
-import { $, $$, esc, safeImg, icon, CATS, CAT, LIMITS, MENU_URL, nf, when, toast, openDialog, confirmBox, copyText, busy, db, TS, media, readGameFile, scanHtml, mountGame, scoreText } from "./lib.js";
+/* 개발자 스튜디오: 내 게임 현황 · 한줄평 답글 · 프로필 꾸미기 · 편집기 · 도움 프롬프트 · 미리 해 보기 · 검토 요청 */
+import {
+  $, $$, esc, safeImg, icon, LIMITS, MENU_URL, PLAY_TIMES, AVATARS, nf, when, relTime, starRow, avatarHtml, avg, ms, countUp, toKstInput,
+  toast, openDialog, confirmBox, copyText, busy, db, auth, TS, media, readGameFile, scanHtml, mountGame, scoreText
+} from "./lib.js";
 
 const ADMIN_SN = "00000";
 let E = null; // 편집 중인 게임
@@ -8,6 +11,7 @@ let leaveGuard = null;
 export function render(app, ctx) {
   const { S, r, header, footer } = ctx;
   if (leaveGuard) { window.removeEventListener("beforeunload", leaveGuard); leaveGuard = null; }
+  S.onMyReviews = null;
   const signed = S.user && !S.user.isAnonymous, kind = S.role.kind;
   const shell = (inner) => { app.innerHTML = header() + `<main class="console" id="main"><div class="wrap">${inner}</div></main>` + footer(); };
   if (!signed || (kind !== "dev" && kind !== "admin")) {
@@ -18,15 +22,24 @@ export function render(app, ctx) {
       <div class="row-acts" style="justify-content:center">${signed ? `<button class="btn" data-act="logout">${icon("logout")}로그아웃</button>` : ""}<button class="btn primary" data-act="login">${icon("login")}${signed ? "다른 계정으로 로그인" : "학교 계정으로 로그인"}</button></div></div>`);
     return;
   }
-  const isAdmin = kind === "admin", mySn = isAdmin ? ADMIN_SN : S.role.sn;
+  const isAdmin = kind === "admin", mySn = isAdmin ? ADMIN_SN : S.role.sn, uid = S.user.uid;
   const lockAt = S.cfg && S.cfg.devLockAt && S.cfg.devLockAt.toDate ? S.cfg.devLockAt.toDate() : null;
   const locked = !isAdmin && (!lockAt || Date.now() >= lockAt.getTime());
   const closed = !isAdmin && !(S.cfg && S.cfg.siteOpen);
-  const ctxx = { S, isAdmin, mySn, locked: locked || closed, lockAt, closed, shell, ctx };
-  if (!r.b) return listView(ctxx);
-  return editorView(ctxx, r.b === "new" ? null : r.b);
+  const c = { S, isAdmin, mySn, uid, locked: locked || closed, lockAt, closed, shell, ctx };
+  if (!r.b) return listView(c);
+  if (r.b === "comments") return commentsView(c);
+  if (r.b === "profile") return profileEdit(c);
+  return editorView(c, r.b === "new" ? null : r.b);
 }
 
+function tabs(cur, c) {
+  const n = c.S.my.reviews.filter((x) => !c.S.my.read[x.id]).length;
+  return `<nav class="tabs" aria-label="스튜디오 메뉴">
+    <a href="#/studio" ${cur === "list" ? 'aria-current="page"' : ""}>${icon("pad")}내 게임</a>
+    <a href="#/studio/comments" ${cur === "comments" ? 'aria-current="page"' : ""}>${icon("message")}한줄평·답글${n ? `<span class="cnt">${n > 99 ? "99+" : n}</span>` : ""}</a>
+    <a href="#/studio/profile" ${cur === "profile" ? 'aria-current="page"' : ""}>${icon("user")}내 프로필</a></nav>`;
+}
 function lockText(c) {
   if (c.closed) return "지금은 서버 점검 중이라 저장할 수 없어요.";
   if (!c.lockAt) return "수정 마감 시간이 아직 정해지지 않았어요. 관리자에게 알려 주세요.";
@@ -41,28 +54,41 @@ function statusBadge(g) {
   if (g.status === "hidden") return '<span class="badge hidden">공개 중지</span>';
   return `<span class="badge draft">${live ? "공개 중 · 고치는 중" : "작업 중"}</span>`;
 }
+async function myProfile(c) {
+  if (!(c.uid in c.S.profiles)) { try { c.S.profiles[c.uid] = await c.ctx.api.profile(c.uid); } catch (e) { c.S.profiles[c.uid] = null; } }
+  return c.S.profiles[c.uid];
+}
 
-/* ---------- 목록 ---------- */
+/* ---------- 내 게임 (현황판) ---------- */
 async function listView(c) {
-  c.shell(`<div class="console-head"><div><h1>개발자 스튜디오</h1><p>${c.isAdmin ? "관리자 테스트 게임과 대신 올리는 게임을 관리해요." : "내 게임을 올리고 고쳐요. 공개는 기획자가 확인한 뒤에 돼요."}</p></div><span class="grow"></span>
+  const p = await myProfile(c);
+  c.shell(`<div class="console-head"><div><h1>개발자 스튜디오</h1><p>${c.isAdmin ? "관리자 테스트 게임과 대신 올리는 게임을 관리해요." : "내 게임을 올리고, 받은 별점과 한줄평을 확인해요. 공개는 기획자가 확인한 뒤에 돼요."}</p></div><span class="grow"></span>
     ${c.locked ? "" : `<a class="btn primary" href="#/studio/new">${icon("plus")}새 게임 만들기</a>`}</div>
+    ${tabs("list", c)}
+    <a class="me-card card" href="#/studio/profile">${avatarHtml(p ? p.avatar : c.uid, { size: 64 })}<div><span class="me-k">내 프로필</span><b>${esc((p && p.nick) || "아직 프로필이 없어요")}</b><span>${esc((p && p.bio) || "프로필 그림과 닉네임을 정하면 게임 카드와 '만든 사람들'에 보여요.")}</span></div><span class="btn sm soft">${icon("edit")}${p ? "꾸미기" : "만들기"}</span></a>
     <p class="note ${c.locked ? "warn" : ""}">${icon(c.locked ? "alert" : "clock")}<span>${esc(lockText(c))}</span></p>
-    <div style="height:16px"></div>
-    <ul class="list" data-list><li class="item skel" style="height:86px"></li></ul>
-    <div class="cols" style="margin-top:22px">
+    <h2 class="st-h">${icon("pad")}내 게임</h2>
+    <ul class="dash" data-list><li class="dash-card card skel" style="height:180px"></li></ul>
+    <div class="cols" style="margin-top:26px">
       <div class="card panel"><h2>${icon("book")}처음이라면</h2><ol style="margin:0;padding-left:20px;display:grid;gap:6px;color:var(--ink-2)"><li><a href="${MENU_URL}" target="_blank" rel="noopener noreferrer">게임 형식 메뉴판</a>에서 프롬프트를 만들어 AI로 게임을 만들어요.</li><li>"새 게임 만들기"에서 아이콘, 대표 이미지, 게임 파일을 올려요.</li><li>"미리 해 보기"로 점수가 잘 기록되는지 확인해요.</li><li>"검토 요청"을 누르면 기획자가 확인하고 공개해요.</li></ol></div>
-      <div class="card panel"><h2>${icon("shield")}지켜 주세요</h2><ul style="margin:0;padding-left:20px;display:grid;gap:6px;color:var(--ink-2)"><li>소리는 넣지 않아요.</li><li>한 판은 1~3분, 길어도 5분.</li><li>게임이 끝나면 sendScoreToClub(점수)를 한 번 불러요.</li><li>이름·학번 같은 개인정보는 게임에 넣지 않아요.</li></ul></div>
+      <div class="card panel"><h2>${icon("shield")}지켜 주세요</h2><ul style="margin:0;padding-left:20px;display:grid;gap:6px;color:var(--ink-2)"><li>소리는 넣지 않아요.</li><li>한 판은 1~3분, 길어도 5분.</li><li>게임이 끝나면 sendScoreToClub(점수)를 한 번 불러요.</li><li>이름·학번 같은 개인정보는 게임과 답글에 넣지 않아요.</li></ul></div>
     </div>`);
   try {
     const qs = c.isAdmin ? await db.collection("portal_games").get() : await db.collection("portal_games").where("devSn", "==", c.mySn).get();
     let list = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
     if (c.isAdmin) list = list.filter((g) => g.devSn === ADMIN_SN || g.isTest);
-    list.sort((a, b) => ((b.updatedAt && b.updatedAt.toMillis()) || 0) - ((a.updatedAt && a.updatedAt.toMillis()) || 0));
+    list.sort((a, b) => ms(b.updatedAt) - ms(a.updatedAt));
     const ul = $("[data-list]");
-    if (!list.length) { ul.innerHTML = `<li class="empty" style="padding:30px"><div class="em-art">${icon("pad")}</div><h3>아직 만든 게임이 없어요</h3><p>${c.locked ? "수정 기간이 끝났어요." : "\"새 게임 만들기\"로 시작해 보세요."}</p></li>`; return; }
-    ul.innerHTML = list.map((g) => `<li class="item">${safeImg(g.icon) ? `<img class="ii" src="${safeImg(g.icon)}" alt="" width="56" height="56">` : `<span class="ii-ph">${icon("image")}</span>`}
-      <div><h3>${esc(g.title)} ${statusBadge(g)}${g.isTest ? ' <span class="badge test">테스트</span>' : ""}</h3><p>${esc(CAT[g.category] ? CAT[g.category].label : "")} · ${esc(when(g.updatedAt))} 저장${g.reviewNote ? ` · 기획자 메모: ${esc(g.reviewNote)}` : ""}</p></div>
-      <div class="row-acts"><a class="btn sm" href="#/studio/${esc(g.id)}">${icon(c.locked ? "eye" : "edit")}${c.locked ? "보기" : "고치기"}</a>${!c.locked && g.status !== "live" && !g.publishedAt ? `<button class="btn sm icon danger" data-del="${esc(g.id)}" aria-label="${esc(g.title)} 삭제">${icon("trash")}</button>` : ""}</div></li>`).join("");
+    if (!list.length) { ul.innerHTML = `<li class="empty" style="padding:30px;grid-column:1/-1"><div class="em-art">${icon("pad")}</div><h3>아직 만든 게임이 없어요</h3><p>${c.locked ? "수정 기간이 끝났어요." : "\"새 게임 만들기\"로 시작해 보세요."}</p></li>`; return; }
+    const drawList = () => {
+      ul.innerHTML = list.map((g) => dashCard(c, g)).join("");
+      list.forEach(async (g) => {
+        if (!c.S.catalog[g.id]) return;
+        try { const n = await c.ctx.api.count(g.id); countUp($(`[data-plays="${CSS.escape(g.id)}"]`), n); } catch (e) { const el = $(`[data-plays="${CSS.escape(g.id)}"]`); if (el) el.textContent = "–"; }
+      });
+    };
+    drawList();
+    c.S.onMyReviews = () => { if (document.contains(ul)) drawList(); };
     ul.addEventListener("click", async (e) => {
       const b = e.target.closest("[data-del]"); if (!b) return;
       if (!(await confirmBox("이 게임을 지울까요?", "작업한 이미지와 파일도 함께 지워져요. 되돌릴 수 없어요.", { ok: "지우기", danger: true }))) return;
@@ -74,24 +100,142 @@ async function listView(c) {
     });
   } catch (e) { $("[data-list]").innerHTML = `<li class="note danger">${icon("alert")}<span>목록을 불러오지 못했어요. ${e && e.code === "permission-denied" ? "권한이 없거나 점검 중이에요." : "인터넷 연결을 확인해 주세요."}</span></li>`; }
 }
+function dashCard(c, g) {
+  const live = !!c.S.catalog[g.id], st = c.S.stats[g.id] || {}, a = avg(st);
+  const revs = c.S.my.reviews.filter((r) => r.gid === g.id), unanswered = revs.filter((r) => !r.reply).length, unread = revs.filter((r) => !c.S.my.read[r.id]).length;
+  const dist = [5, 4, 3, 2, 1].map((k) => { const v = st["s" + k] || 0, pct = st.count ? Math.round((v / st.count) * 100) : 0; return `<li><span class="num">${k}</span><span class="bar"><i style="--w:${pct}%"></i></span></li>`; }).join("");
+  return `<li class="dash-card card">
+    <div class="dc-top">${safeImg(g.icon) ? `<img class="ii" src="${safeImg(g.icon)}" alt="" width="56" height="56">` : `<span class="ii-ph">${icon("image")}</span>`}
+      <div class="dc-t"><h3>${esc(g.title)}</h3><p>${statusBadge(g)}${g.isTest ? ' <span class="badge test">테스트</span>' : ""} <span>${esc(when(g.updatedAt))} 저장</span></p></div></div>
+    ${g.reviewNote ? `<p class="note warn">${icon("message")}<span>기획자 메모: ${esc(g.reviewNote)}</span></p>` : ""}
+    ${live ? `<dl class="dc-stats"><div><dt>플레이</dt><dd class="num" data-plays="${esc(g.id)}">…</dd></div><div><dt>별점</dt><dd class="num">${a || "–"}</dd></div><div><dt>평가 수</dt><dd class="num">${nf.format(st.count || 0)}</dd></div><div><dt>답글 기다림</dt><dd class="num ${unanswered ? "hot" : ""}">${nf.format(unanswered)}</dd></div></dl>
+      ${st.count ? `<ol class="rs-bars mini-bars" aria-label="별점 분포">${dist}</ol>` : ""}` : `<p class="dc-hint">${icon("info")}<span>공개되면 플레이 수, 별점, 한줄평이 여기에 모여요.</span></p>`}
+    <div class="row-acts">
+      <a class="btn sm" href="#/studio/${esc(g.id)}">${icon(c.locked ? "eye" : "edit")}${c.locked ? "보기" : "고치기"}</a>
+      ${live ? `<a class="btn sm ghost" href="#/g/${encodeURIComponent(g.id)}">${icon("eye")}방문자 화면으로 보기</a>` : ""}
+      ${live && revs.length ? `<a class="btn sm soft" href="#/studio/comments?g=${encodeURIComponent(g.id)}">${icon("message")}한줄평 ${nf.format(revs.length)}${unread ? ` <span class="cnt">${unread}</span>` : ""}</a>` : ""}
+      ${!c.locked && g.status !== "live" && !g.publishedAt ? `<button class="btn sm icon danger" data-del="${esc(g.id)}" aria-label="${esc(g.title)} 삭제">${icon("trash")}</button>` : ""}
+    </div></li>`;
+}
+
+/* ---------- 한줄평·답글 (받은 편지함처럼) ---------- */
+function commentsView(c) {
+  const want = new URLSearchParams(location.hash.split("?")[1] || "").get("g") || "";
+  let filter = "all", gsel = want;
+  c.shell(`<div class="console-head"><div><h1>한줄평·답글</h1><p>내 게임에 달린 한줄평이에요. 별점이 낮거나 오류를 알려 준 한줄평부터 답하면 좋아요.</p></div></div>
+    ${tabs("comments", c)}
+    <div class="inbox-tools"><div class="seg" role="group" aria-label="보기" data-f>${[["all", "전체"], ["unread", "안 읽음"], ["todo", "답글 안 단 것"], ["low", "별점 1~2"]].map(([k, l], i) => `<button type="button" data-v="${k}" aria-pressed="${i === 0}">${l}</button>`).join("")}</div>
+      <label class="field inline"><span class="sr">게임</span><select class="select" data-g><option value="">모든 게임</option>${c.S.my.gids.map((id) => `<option value="${esc(id)}" ${id === want ? "selected" : ""}>${esc((c.S.catalog[id] || {}).title || id)}</option>`).join("")}</select></label>
+      <span class="grow"></span><button class="btn sm ghost" data-allread>${icon("check")}모두 읽음</button></div>
+    <ul class="inbox" data-l></ul>`);
+  const ul = $("[data-l]");
+  const draw = () => {
+    if (!document.contains(ul)) return;
+    let list = c.S.my.reviews.filter((r) => !gsel || r.gid === gsel);
+    if (filter === "unread") list = list.filter((r) => !c.S.my.read[r.id]);
+    if (filter === "todo") list = list.filter((r) => !r.reply);
+    if (filter === "low") list = list.filter((r) => r.stars <= 2);
+    ul.innerHTML = list.length ? list.map((r) => { const g = c.S.catalog[r.gid] || {}, read = !!c.S.my.read[r.id];
+      return `<li class="ib-item card${read ? " read" : ""}" data-rid="${esc(r.id)}">
+        <div class="ib-top"><img src="${safeImg(g.icon)}" alt="" width="36" height="36"><div><b>${esc(r.nick || "익명")}</b> · ${esc(g.title || "")}<span class="ib-meta">${starRow(r.stars)} <span>${esc(relTime(r.at))}</span>${read ? "" : ' <span class="badge review">새 한줄평</span>'}</span></div>
+          <a class="btn sm ghost" href="#/g/${encodeURIComponent(r.gid)}/${encodeURIComponent(r.id)}">${icon("eye")}<span>게임 화면에서 보기</span></a></div>
+        ${r.text ? `<p class="ib-text">${esc(r.text)}</p>` : `<p class="ib-text muted">별점만 남겼어요</p>`}
+        ${r.reply ? `<div class="rv-reply">${avatarHtml((c.S.profiles[c.uid] || {}).avatar || c.uid, { size: 26 })}<div><span class="rv-dev">내 답글<span class="rv-time">${esc(relTime(r.reply.at))}</span></span><p>${esc(r.reply.text)}</p></div></div>` : ""}
+        <div class="row-acts"><button class="btn sm ${r.reply ? "" : "primary"}" data-reply>${icon("reply")}${r.reply ? "답글 고치기" : "답글 달기"}</button>${read ? "" : `<button class="btn sm ghost" data-read>${icon("check")}읽음</button>`}</div>
+      </li>`; }).join("")
+      : `<li class="empty"><div class="em-art">${icon("message")}</div><h3>${c.S.my.gids.length ? "여기에 보여 줄 한줄평이 없어요" : "아직 공개된 내 게임이 없어요"}</h3><p>${c.S.my.gids.length ? "다른 보기를 골라 보세요." : "게임이 공개되고 한줄평이 달리면 여기에 모여요."}</p></li>`;
+  };
+  draw();
+  c.S.onMyReviews = draw;
+  $("[data-f]").addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (!b) return; filter = b.dataset.v; $$("[data-f] [data-v]").forEach((x) => x.setAttribute("aria-pressed", x === b)); draw(); });
+  $("[data-g]").addEventListener("change", (e) => { gsel = e.target.value; draw(); });
+  $("[data-allread]").addEventListener("click", async () => { await c.S.markRead(c.S.my.reviews.map((r) => r.id)); draw(); toast("모두 읽음으로 표시했어요"); });
+  ul.addEventListener("click", async (e) => {
+    const li = e.target.closest("[data-rid]"); if (!li) return;
+    const r = c.S.my.reviews.find((x) => x.id === li.dataset.rid); if (!r) return;
+    if (e.target.closest("[data-read]")) { await c.S.markRead([r.id]); draw(); return; }
+    if (e.target.closest("[data-reply]")) {
+      if ($(".reply-form", li)) return;
+      const f = document.createElement("form"); f.className = "reply-form"; f.noValidate = true;
+      f.innerHTML = `<label class="field"><span>답글 <small>정중하게, 짧게. 개인정보와 홍보 문구는 쓰지 않아요</small></span><textarea class="textarea" maxlength="${LIMITS.reply}" rows="2" placeholder="예: 플레이해 줘서 고마워요! 말한 부분 고쳐 볼게요">${esc((r.reply && r.reply.text) || "")}</textarea><span class="counter num" data-cnt>0 / ${LIMITS.reply}</span></label>
+        <div class="row-acts">${r.reply ? `<button type="button" class="btn sm danger" data-rm>${icon("trash")}답글 지우기</button>` : ""}<span class="grow"></span><button type="button" class="btn sm ghost" data-cancel>취소</button><button class="btn sm primary">${icon("reply")}올리기</button></div>`;
+      li.appendChild(f);
+      const ta = $("textarea", f), cnt = $("[data-cnt]", f); ta.focus();
+      const sync = () => { cnt.textContent = ta.value.length + " / " + LIMITS.reply; }; sync(); ta.addEventListener("input", sync);
+      const send = async (text, btn) => {
+        busy(btn, true, "올리는 중…");
+        try { await c.ctx.api.reply(r.id, text); await c.S.markRead([r.id]); toast(text ? "답글을 올렸어요" : "답글을 지웠어요"); }
+        catch (err) { busy(btn, false); toast(err && err.code === "permission-denied" ? "답글을 쓸 수 없어요 (점검 중이거나 권한 없음)" : "올리지 못했어요", true); }
+      };
+      f.addEventListener("click", (ev) => { if (ev.target.closest("[data-cancel]")) f.remove(); const rm = ev.target.closest("[data-rm]"); if (rm) send("", rm); });
+      f.addEventListener("submit", (ev) => { ev.preventDefault(); const t = ta.value.trim().slice(0, LIMITS.reply); if (!t) return ta.focus(); send(t, $("button.primary", f)); });
+    }
+  });
+}
+
+/* ---------- 내 프로필 꾸미기 ---------- */
+async function profileEdit(c) {
+  const p = (await myProfile(c)) || {};
+  let av = p.avatar || AVATARS[0].key;
+  c.shell(`<div class="console-head"><div><h1>내 프로필</h1><p>게임 카드, 상세 화면, '만든 사람들'에 보이는 내 모습이에요. 학번은 어디에도 보이지 않아요.</p></div></div>
+    ${tabs("profile", c)}
+    <form class="prof-grid" novalidate data-f>
+      <div class="card panel"><h2>${icon("user")}프로필 그림</h2><p>기본 캐릭터를 고르거나 그림을 올려요. 얼굴 사진보다 캐릭터·그림을 추천해요.</p>
+        <div class="av-pick" role="radiogroup" aria-label="기본 캐릭터">${AVATARS.map((a, i) => `<button type="button" role="radio" class="av-opt" data-av="${a.key}" aria-checked="${av === a.key}" aria-label="캐릭터 ${i + 1}">${avatarHtml(a.key, { size: 56 })}</button>`).join("")}</div>
+        <label class="drop" style="min-height:96px">${icon("upload")}<span><b>내 그림 올리기</b><br>정사각형으로 잘라서 작게 저장해요 (PNG·JPG·WEBP)</span><input type="file" accept="image/png,image/jpeg,image/webp" data-up></label>
+      </div>
+      <div style="display:grid;gap:16px;align-content:start">
+        <div class="card panel"><h2>${icon("edit")}소개</h2>
+          <label class="field"><span>닉네임 *</span><input class="input" name="nick" maxlength="${LIMITS.devName}" value="${esc(p.nick || c.S.role.name || "")}" placeholder="예: 동아" autocomplete="off" required></label>
+          <label class="field"><span>한 줄 소개 <small>선택</small></span><input class="input" name="bio" maxlength="${LIMITS.bio}" value="${esc(p.bio || "")}" placeholder="예: 피하기 게임을 좋아하는 개발자" autocomplete="off"></label>
+          <button class="btn primary" type="submit">${icon("check")}저장</button>
+        </div>
+        <div class="card panel"><h2>${icon("eye")}미리 보기</h2><div class="prof-prev" data-prev></div></div>
+      </div>
+    </form>`);
+  const f = $("[data-f]");
+  const prev = () => {
+    const nick = f.nick.value.trim() || "닉네임", bio = f.bio.value.trim();
+    $("[data-prev]").innerHTML = `<div class="maker-card">${avatarHtml(av, { size: 64 })}<div><b>${esc(nick)}</b><p>${esc(bio || "한 줄 소개가 여기에 보여요")}</p></div></div>
+      <span class="gc-dev">${avatarHtml(av, { size: 22 })}<span>${esc(nick)}</span></span>`;
+    $$(".av-opt", f).forEach((b) => b.setAttribute("aria-checked", b.dataset.av === av));
+  };
+  prev();
+  f.addEventListener("input", prev);
+  $(".av-pick", f).addEventListener("click", (e) => { const b = e.target.closest("[data-av]"); if (!b) return; av = b.dataset.av; prev(); const s = $(".av", b); if (s) s.animate([{ transform: "scale(.85)" }, { transform: "scale(1.08)" }, { transform: "none" }], { duration: 360, easing: "cubic-bezier(.16,1,.3,1)" }); });
+  f.addEventListener("change", async (e) => {
+    const inp = e.target.closest("[data-up]"); if (!inp || !inp.files.length) return;
+    try { const r = await media.avatar(inp.files[0]); av = r.url; prev(); } catch (err) { toast(err.message || "그림을 처리하지 못했어요", true); }
+    inp.value = "";
+  });
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const nick = f.nick.value.trim().slice(0, LIMITS.devName), bio = f.bio.value.trim().slice(0, LIMITS.bio);
+    if (!nick) { toast("닉네임을 넣어 주세요", true); f.nick.focus(); return; }
+    const btn = $("button[type=submit]", f); busy(btn, true, "저장하는 중…");
+    try { await c.ctx.api.saveProfile(c.uid, { nick, bio, avatar: av }); c.S.profiles[c.uid] = { nick, bio, avatar: av }; busy(btn, false); toast("프로필을 저장했어요"); }
+    catch (err) { busy(btn, false); toast(err && err.code === "permission-denied" ? "저장할 수 없어요 (개발자 계정인지 확인해 주세요)" : "저장하지 못했어요", true); }
+  });
+}
 
 /* ---------- 편집기 ---------- */
 async function editorView(c, gid) {
   c.shell(`<div class="console-head"><div><h1>${gid ? "게임 고치기" : "새 게임 만들기"}</h1><p>필수 항목을 채우고 "검토 요청"을 누르면 기획자가 확인한 뒤 공개해요.</p></div></div><div class="card panel"><p>불러오는 중…</p></div>`);
   const isNew = !gid;
-  E = { gid: gid || db.collection("portal_games").doc().id, isNew, g: null, iconUrl: "", cover: "", shots: [], html: "", hosts: [], warns: [], size: 0, dirty: false, publishedAt: null, status: "draft" };
+  E = { gid: gid || db.collection("portal_games").doc().id, isNew, g: null, iconUrl: "", cover: "", shots: [], html: "", hosts: [], warns: [], size: 0, dirty: false, publishedAt: null, status: "draft", notes: [] };
   if (!isNew) {
     try {
-      const [gs, ms, fs] = await Promise.all([db.doc("portal_games/" + gid).get(), db.doc("portal_draftMedia/" + gid).get(), db.doc("portal_draftFiles/" + gid).get()]);
+      const [gs, msn, fs] = await Promise.all([db.doc("portal_games/" + gid).get(), db.doc("portal_draftMedia/" + gid).get(), db.doc("portal_draftFiles/" + gid).get()]);
       if (!gs.exists) { toast("게임을 찾지 못했어요", true); location.hash = "#/studio"; return; }
-      const g = gs.data(), m = ms.exists ? ms.data() : {};
-      E.g = g; E.iconUrl = g.icon || ""; E.cover = m.cover || ""; E.status = g.status; E.publishedAt = g.publishedAt || null;
+      const g = gs.data(), m = msn.exists ? msn.data() : {};
+      E.g = g; E.iconUrl = g.icon || ""; E.cover = m.cover || ""; E.status = g.status; E.publishedAt = g.publishedAt || null; E.notes = (g.notes || []).slice(0, LIMITS.notes);
       E.shots = (m.howto || []).map((img, i) => ({ img, caption: (g.captions || [])[i] || "" }));
       E.html = fs.exists ? fs.data().html || "" : ""; E.size = g.htmlSize || 0; E.hosts = g.hosts || [];
       if (E.html) E.warns = scanHtml(E.html).warns;
     } catch (e) { toast("게임을 불러오지 못했어요", true); location.hash = "#/studio"; return; }
   }
-  const g = E.g || { title: "", tagline: "", desc: "", category: "", howto: "", devName: c.isAdmin ? "관리자" : (c.S.role.name || ""), scoreRule: { better: "high", unit: "점", max: 0 }, consent: false, isTest: c.isAdmin };
+  const prof = await myProfile(c);
+  const g = E.g || { title: "", tagline: "", desc: "", howto: "", playTime: "", devName: c.isAdmin ? "관리자" : ((prof && prof.nick) || c.S.role.name || ""), scoreRule: { better: "high", unit: "점", max: 0 }, consent: false, isTest: c.isAdmin };
   const ro = c.locked ? "disabled" : "";
   c.shell(`<div class="console-head"><div><a class="linkbtn" href="#/studio">${icon("back")} 내 게임 목록</a><h1>${isNew ? "새 게임 만들기" : esc(g.title)}</h1><p>${isNew ? "필수(*) 항목을 채우고 검토 요청을 눌러 주세요." : statusBadge({ status: E.status, publishedAt: E.publishedAt })}</p></div></div>
   ${c.locked ? `<p class="note warn">${icon("alert")}<span>${esc(lockText(c))}</span></p><div style="height:14px"></div>` : ""}
@@ -100,26 +244,32 @@ async function editorView(c, gid) {
     <div style="display:grid;gap:16px">
       <section class="card panel"><h2>${icon("info")}기본 정보</h2>
         <label class="field"><span>게임 제목 *</span><input class="input" name="title" maxlength="${LIMITS.title}" value="${esc(g.title)}" placeholder="예: 은행잎 대피 작전" autocomplete="off" ${ro} required></label>
-        <label class="field"><span>한 줄 소개</span><input class="input" name="tagline" maxlength="${LIMITS.tagline}" value="${esc(g.tagline)}" placeholder="예: 떨어지는 은행잎을 피해 오래 버티기" autocomplete="off" ${ro}></label>
-        <div class="cols"><label class="field"><span>분류 *</span><select class="select" name="category" ${ro} required><option value="">고르기</option>${CATS.map((k) => `<option value="${k.key}" ${g.category === k.key ? "selected" : ""}>${esc(k.label)}</option>`).join("")}</select></label>
-          <label class="field"><span>만든 사람 표시 이름 * <small>이름만 또는 닉네임</small></span><input class="input" name="devName" maxlength="${LIMITS.devName}" value="${esc(g.devName)}" placeholder="예: 동아" autocomplete="off" ${ro} required></label></div>
-        <label class="field"><span>게임 소개</span><textarea class="textarea" name="desc" maxlength="${LIMITS.desc}" rows="3" placeholder="어떤 게임인지 자유롭게 소개해 주세요" ${ro}>${esc(g.desc)}</textarea></label>
+        <label class="field"><span>한 줄 소개 <small>카드에 보여요. 짧고 재밌게</small></span><input class="input" name="tagline" maxlength="${LIMITS.tagline}" value="${esc(g.tagline)}" placeholder="예: 떨어지는 은행잎을 피해 오래 버티기" autocomplete="off" ${ro}></label>
+        <div class="cols"><label class="field"><span>만든 사람 표시 이름 * <small>닉네임 또는 팀 이름</small></span><input class="input" name="devName" maxlength="${LIMITS.devName}" value="${esc(g.devName)}" placeholder="예: 동아" autocomplete="off" ${ro} required></label>
+          <fieldset class="field" style="border:0;margin:0;padding:0"><legend>한 판에 걸리는 시간</legend><div class="seg wrap-seg" role="group" data-time>${PLAY_TIMES.map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${g.playTime === k}" ${ro}>${l}</button>`).join("")}</div></fieldset></div>
+        <label class="field"><span>자세한 게임 소개 <small>상세 화면에 보여요 (최대 ${nf.format(LIMITS.desc)}자)</small></span><textarea class="textarea" name="desc" maxlength="${LIMITS.desc}" rows="5" placeholder="어떤 게임인지, 만들면서 신경 쓴 점, 숨은 재미를 자유롭게 소개해 주세요" ${ro}>${esc(g.desc)}</textarea><span class="counter num" data-desc-cnt>${(g.desc || "").length} / ${LIMITS.desc}</span></label>
       </section>
       <section class="card panel"><h2>${icon("image")}아이콘 *</h2><p>앱 아이콘처럼 꽉 찬 정사각형 그림이에요. 투명한 배경은 안 돼요.</p>
         <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><div data-icon-prev>${E.iconUrl ? `<img class="prev-icon" src="${safeImg(E.iconUrl)}" alt="아이콘 미리보기" width="120" height="120">` : ""}</div>
           <label class="drop" style="flex:1;min-width:220px">${icon("upload")}<span><b>아이콘 이미지 올리기</b><br>PNG·JPG·WEBP, 가운데를 정사각형으로 잘라요</span><input type="file" accept="image/png,image/jpeg,image/webp" data-up="icon" ${ro}></label></div>
         <button type="button" class="help" data-help="icon">${icon("sparkle")}아이콘을 어떻게 만들어야 할지 모르겠어요</button>
       </section>
-      <section class="card panel"><h2>${icon("monitor")}대표 이미지 *</h2><p>게임 설명 창 맨 위에 크게 보여요. 실제 게임 화면을 캡처해 주세요 (16:9로 잘려요).</p>
+      <section class="card panel"><h2>${icon("monitor")}대표 이미지 *</h2><p>홈 화면 카드와 상세 화면 맨 위에 크게 보여요. 실제 게임 화면을 캡처해 주세요 (16:9로 잘려요).</p>
+        <p class="note">${icon("info")}<span><b>대표 이미지에는 글자를 넣지 마세요.</b> 게임 제목은 카드에 따로 표시돼요. 큰 게임 사이트(Poki) 조사에서도 글자 없는 그림이 더 많이 눌렸어요.</span></p>
         <div data-cover-prev>${E.cover ? `<img class="prev-cover" src="${safeImg(E.cover)}" alt="대표 이미지 미리보기" width="1600" height="900">` : ""}</div>
         <label class="drop">${icon("upload")}<span><b>대표 이미지 올리기</b><br>게임을 켜고 Win+Shift+S로 캡처한 화면</span><input type="file" accept="image/png,image/jpeg,image/webp" data-up="cover" ${ro}></label>
         <button type="button" class="help" data-help="capture">${icon("info")}게임 화면을 어떻게 캡처하나요?</button>
       </section>
-      <section class="card panel"><h2>${icon("pad")}플레이 방법</h2>
-        <label class="field"><span>설명</span><textarea class="textarea" name="howto" maxlength="${LIMITS.howto}" rows="4" placeholder="목표, 조작법(키보드·마우스), 점수 얻는 법을 적어 주세요" ${ro}>${esc(g.howto)}</textarea></label>
+      <section class="card panel"><h2>${icon("pad")}플레이 방법과 플레이 화면</h2>
+        <label class="field"><span>플레이 방법</span><textarea class="textarea" name="howto" maxlength="${LIMITS.howto}" rows="4" placeholder="목표, 조작법(키보드·마우스), 점수 얻는 법을 적어 주세요" ${ro}>${esc(g.howto)}</textarea></label>
         <button type="button" class="help" data-help="howto">${icon("sparkle")}플레이 방법을 어떻게 써야 할지 모르겠어요</button>
+        <p class="note">${icon("image")}<span>플레이 화면은 3장 이상 추천해요. 홈 화면 카드에 마우스를 올리면 이 화면들이 차례로 보여요.</span></p>
         <div class="howto-list" data-shots></div>
         <label class="drop" data-shot-drop>${icon("upload")}<span><b>플레이 화면 추가</b> (최대 4장)<br>각 화면 아래에 짧은 설명을 붙일 수 있어요</span><input type="file" accept="image/png,image/jpeg,image/webp" data-up="shot" multiple ${ro}></label>
+      </section>
+      <section class="card panel"><h2>${icon("history")}업데이트 내역 <small style="font-weight:600;color:var(--muted);font-size:var(--fs-14)">선택</small></h2><p>게임을 고쳤다면 무엇이 바뀌었는지 적어요. 상세 화면에 최신 것부터 보여요 (최대 ${LIMITS.notes}개).</p>
+        <ol class="notes" data-notes></ol>
+        ${c.locked ? "" : `<div class="row-acts"><input class="input" data-note-in maxlength="${LIMITS.note}" placeholder="예: 은행잎 속도를 조금 느리게 바꿨어요" autocomplete="off" style="flex:1;min-width:220px"><button type="button" class="btn sm" data-note-add>${icon("plus")}추가</button></div>`}
       </section>
       <section class="card panel"><h2>${icon("code")}게임 파일 *</h2><p>AI가 만들어 준 .html 파일 하나 (900KB 이하)</p>
         <label class="drop">${icon("upload")}<span><b>게임 파일(.html) 올리기</b></span><input type="file" accept=".html,.htm,text/html" data-up="html" ${ro}></label>
@@ -144,12 +294,14 @@ async function editorView(c, gid) {
     </aside>
   </form>`);
   const f = $("[data-form]");
-  drawShots(c); drawFile(); drawCheck(f);
+  drawShots(c); drawFile(); drawNotes(c); drawCheck(f);
   const markDirty = () => { E.dirty = true; drawCheck(f); };
   f.addEventListener("input", markDirty);
+  f.desc.addEventListener("input", () => { $("[data-desc-cnt]", f).textContent = f.desc.value.length + " / " + LIMITS.desc; });
   leaveGuard = (e) => { if (E && E.dirty) { e.preventDefault(); e.returnValue = ""; } };
   window.addEventListener("beforeunload", leaveGuard);
-  $("[data-better]", f).addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (!b || b.disabled) return; $$("[data-v]", f).forEach((x) => x.setAttribute("aria-pressed", x === b)); markDirty(); });
+  const segPick = (sel, toggle) => $(sel, f).addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (!b || b.disabled) return; const on = toggle && b.getAttribute("aria-pressed") === "true"; $$(sel + " [data-v]", f).forEach((x) => x.setAttribute("aria-pressed", !on && x === b)); markDirty(); });
+  segPick("[data-better]", false); segPick("[data-time]", true);
   f.addEventListener("change", async (e) => {
     const inp = e.target.closest("[data-up]"); if (!inp || !inp.files || !inp.files.length) return;
     const kind = inp.dataset.up, files = Array.from(inp.files); inp.value = "";
@@ -170,9 +322,23 @@ async function editorView(c, gid) {
     const h = e.target.closest("[data-help]"); if (h) return helpDialog(h.dataset.help, f);
     if (e.target.closest("[data-preview]")) return previewDialog(f);
     const sv = e.target.closest("[data-save]"); if (sv) return save(c, f, sv.dataset.save, sv);
-    const rm = e.target.closest("[data-rm-shot]"); if (rm) { E.shots.splice(Number(rm.dataset.rmShot), 1); drawShots(c); markDirty(); }
+    const rmS = e.target.closest("[data-rm-shot]"); if (rmS) { E.shots.splice(Number(rmS.dataset.rmShot), 1); drawShots(c); markDirty(); return; }
+    const rmN = e.target.closest("[data-rm-note]"); if (rmN) { E.notes.splice(Number(rmN.dataset.rmNote), 1); drawNotes(c); markDirty(); return; }
+    if (e.target.closest("[data-note-add]")) addNote(c, f, markDirty);
   });
+  const ni = $("[data-note-in]", f); if (ni) ni.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addNote(c, f, markDirty); } });
   f.addEventListener("input", (e) => { const cap = e.target.closest("[data-cap]"); if (cap) E.shots[Number(cap.dataset.cap)].caption = cap.value.slice(0, LIMITS.caption); });
+}
+function addNote(c, f, markDirty) {
+  const inp = $("[data-note-in]", f); const text = inp.value.trim().slice(0, LIMITS.note);
+  if (!text) { inp.focus(); return; }
+  E.notes.unshift({ at: toKstInput(new Date()).slice(0, 10), text });
+  if (E.notes.length > LIMITS.notes) { E.notes.length = LIMITS.notes; toast(`업데이트 내역은 최근 ${LIMITS.notes}개까지만 남아요`); }
+  inp.value = ""; drawNotes(c); markDirty();
+}
+function drawNotes(c) {
+  const box = $("[data-notes]"); if (!box) return;
+  box.innerHTML = E.notes.length ? E.notes.map((n, i) => `<li class="${i === 0 ? "latest" : ""}"><span class="num">${esc(n.at)}</span><p>${esc(n.text)}</p>${c.locked ? "" : `<button type="button" class="linkbtn" data-rm-note="${i}">지우기</button>`}</li>`).join("") : `<li class="muted-li">아직 업데이트 내역이 없어요.</li>`;
 }
 function drawShots(c) {
   const box = $("[data-shots]"); if (!box) return;
@@ -187,30 +353,32 @@ function drawFile() {
     ${E.hosts.length ? `<div style="margin-top:10px;display:grid;gap:8px"><span style="font-weight:700;font-size:var(--fs-14)">인터넷에서 불러오는 주소 (기획자가 확인해요)</span><div class="hosts">${E.hosts.map((h) => `<code>${esc(h)}</code>`).join("")}</div></div>` : ""}`;
 }
 function collect(f) {
-  const better = ($('[data-better] [aria-pressed="true"]', f) || {}).dataset ? $('[data-better] [aria-pressed="true"]', f).dataset.v : "high";
+  const pick = (sel, def) => { const b = $(sel + ' [aria-pressed="true"]', f); return b ? b.dataset.v : def; };
   return {
     title: f.title.value.trim().slice(0, LIMITS.title), tagline: f.tagline.value.trim().slice(0, LIMITS.tagline), desc: f.desc.value.trim().slice(0, LIMITS.desc),
-    category: f.category.value, devName: f.devName.value.trim().slice(0, LIMITS.devName), howto: f.howto.value.trim().slice(0, LIMITS.howto),
-    scoreRule: { better, unit: f.unit.value, max: Math.max(0, Math.floor(Number(f.max.value) || 0)) }, consent: f.consent.checked
+    devName: f.devName.value.trim().slice(0, LIMITS.devName), howto: f.howto.value.trim().slice(0, LIMITS.howto), playTime: pick("[data-time]", ""),
+    scoreRule: { better: pick("[data-better]", "high"), unit: f.unit.value, max: Math.max(0, Math.floor(Number(f.max.value) || 0)) }, consent: f.consent.checked
   };
 }
 function missing(v) {
   const m = [];
-  if (!v.title) m.push("게임 제목"); if (!v.category) m.push("분류"); if (!v.devName) m.push("표시 이름");
+  if (!v.title) m.push("게임 제목"); if (!v.devName) m.push("표시 이름");
   if (!E.iconUrl) m.push("아이콘"); if (!E.cover) m.push("대표 이미지"); if (!E.html) m.push("게임 파일");
   return m;
 }
 function drawCheck(f) {
   const box = $("[data-check]", f); if (!box) return;
-  const m = missing(collect(f));
-  box.innerHTML = m.length ? `<p class="note warn">${icon("alert")}<span>검토 요청 전에 채워 주세요: ${esc(m.join(", "))}</span></p>` : `<p class="note">${icon("check")}<span>필수 항목을 모두 채웠어요.</span></p>`;
+  const v = collect(f), m = missing(v), tips = [];
+  if (!v.playTime) tips.push("한 판 시간"); if (E.shots.length < 3) tips.push("플레이 화면 3장"); if (!v.tagline) tips.push("한 줄 소개");
+  box.innerHTML = (m.length ? `<p class="note warn">${icon("alert")}<span>검토 요청 전에 채워 주세요: ${esc(m.join(", "))}</span></p>` : `<p class="note">${icon("check")}<span>필수 항목을 모두 채웠어요.</span></p>`)
+    + (tips.length ? `<p class="note" style="margin-top:8px">${icon("sparkle")}<span>채우면 더 눈에 띄어요: ${esc(tips.join(", "))}</span></p>` : "");
 }
 async function save(c, f, kind, btn) {
   const v = collect(f), m = missing(v);
   if (kind === "review" && m.length) { toast("먼저 채워 주세요: " + m.join(", "), true); return; }
-  if (kind === "draft" && (!v.title || !v.category || !v.devName)) {
-    toast("임시 저장에도 게임 제목, 분류, 표시 이름은 필요해요", true);
-    (!v.title ? f.title : !v.category ? f.category : f.devName).focus(); return;
+  if (kind === "draft" && (!v.title || !v.devName)) {
+    toast("임시 저장에도 게임 제목과 표시 이름은 필요해요", true);
+    (!v.title ? f.title : f.devName).focus(); return;
   }
   if (kind === "review" && !v.consent && !(await confirmBox("외부 공개에 동의하지 않았어요", "그래도 검토 요청할까요? 발표회 뒤 전체 공개 때 이 게임은 목록에서 빠져요.", { ok: "그대로 요청" }))) return;
   const total = (E.cover || "").length + E.shots.reduce((n, s) => n + s.img.length, 0);
@@ -219,7 +387,10 @@ async function save(c, f, kind, btn) {
   try {
     const status = kind === "review" ? "review" : "draft";
     const isTest = c.isAdmin ? !!(f.isTest && f.isTest.checked) : (E.g ? !!E.g.isTest : false);
-    const doc = { ...v, devSn: E.g ? E.g.devSn : c.mySn, captions: E.shots.map((s) => s.caption.slice(0, LIMITS.caption)), status, reviewNote: E.g ? (E.g.reviewNote || "") : "",
+    const ownerSn = E.g ? E.g.devSn : c.mySn;
+    // 게임 주인 계정(uid): 개발자는 늘 자기 계정. 관리자가 대신 고칠 때는 원래 주인을 그대로 둔다
+    const devUid = !c.isAdmin ? c.uid : (E.g ? (E.g.devUid || (ownerSn === c.mySn ? c.uid : "")) : c.uid);
+    const doc = { ...v, devSn: ownerSn, devUid, captions: E.shots.map((s) => s.caption.slice(0, LIMITS.caption)), notes: E.notes.slice(0, LIMITS.notes), status, reviewNote: E.g ? (E.g.reviewNote || "") : "",
       icon: E.iconUrl, isTest, hosts: E.hosts.slice(0, 30), htmlSize: E.size || 0, updatedAt: TS() };
     if (E.isNew) doc.createdAt = TS(); else if (E.g && E.g.createdAt) doc.createdAt = E.g.createdAt;
     if (status === "review") doc.submittedAt = TS(); else if (E.g && E.g.submittedAt) doc.submittedAt = E.g.submittedAt;
@@ -247,11 +418,11 @@ function helpDialog(kind, f) {
   const P = {
     icon: { h: "아이콘 만들기 프롬프트", p: "아래 문장을 복사해서 Gemini, ChatGPT 같은 이미지 AI에 붙여 넣으세요.", text: `게임 앱 아이콘 이미지를 만들어 줘.\n게임 제목: ${t}\n게임 내용: ${tag}\n조건:\n- 1024×1024 정사각형\n- 배경을 가장자리까지 꽉 채운 색 (투명 배경 금지)\n- 가운데에 게임을 상징하는 그림 하나, 크고 단순하게\n- 글자 넣지 않기\n- 테두리와 둥근 모서리 넣지 않기\n- 밝고 선명한 색` },
     howto: { h: "플레이 방법 쓰기 프롬프트", p: "게임을 만든 AI 대화창에 붙여 넣고, 아래에 게임 코드를 함께 보내세요.", text: `아래는 내가 만든 HTML 게임 코드야. 처음 하는 사람을 위한 플레이 방법을 써 줘.\n형식: 목표 1줄, 조작법(키보드·마우스) 3줄 이내, 점수 얻는 법 1줄, 팁 1줄.\n누구나 알아듣게 쉬운 말로, 전체 300자 이내로.\n[여기에 게임 코드 붙여 넣기]` },
-    capture: { h: "게임 화면 캡처하는 법", p: "플레이 화면은 AI로 만들지 말고, 실제 게임 화면을 찍어 주세요. AI 그림은 실제 게임과 달라서 헷갈려요.", text: `1. 게임 파일을 크롬으로 열고 플레이해요.\n2. 보여 주고 싶은 순간에 Win + Shift + S 를 눌러요.\n3. 게임 부분을 드래그해서 캡처해요.\n4. 오른쪽 아래 알림을 눌러 저장(PNG)해요.\n5. 그 파일을 여기에 올려요.\n\n대표 이미지: 게임이 가장 재밌어 보이는 장면\n플레이 방법: 시작 화면, 조작하는 장면, 점수가 나오는 장면` }
+    capture: { h: "게임 화면 캡처하는 법", p: "플레이 화면은 AI로 만들지 말고, 실제 게임 화면을 찍어 주세요. AI 그림은 실제 게임과 달라서 헷갈려요.", text: `1. 게임 파일을 크롬으로 열고 플레이해요.\n2. 보여 주고 싶은 순간에 Win + Shift + S 를 눌러요.\n3. 게임 부분을 드래그해서 캡처해요.\n4. 오른쪽 아래 알림을 눌러 저장(PNG)해요.\n5. 그 파일을 여기에 올려요.\n\n대표 이미지: 게임이 가장 재밌어 보이는 장면 (글자 없이)\n플레이 화면: 시작 화면, 조작하는 장면, 점수가 나오는 장면` }
   }[kind];
   const d = openDialog(`<div class="confirm"><h3>${esc(P.h)}</h3><p>${esc(P.p)}</p><pre class="prompt-box">${esc(P.text)}</pre><div class="acts"><button class="btn ghost" data-close>닫기</button>${kind === "capture" ? "" : `<button class="btn primary" data-copy autofocus>${icon("copy")}복사하기</button>`}</div></div>`, { label: P.h });
-  const c = $("[data-copy]", d.el);
-  if (c) c.addEventListener("click", async () => { toast((await copyText(P.text)) ? "복사했어요" : "복사하지 못했어요. 직접 선택해서 복사해 주세요", false); });
+  const cp = $("[data-copy]", d.el);
+  if (cp) cp.addEventListener("click", async () => { toast((await copyText(P.text)) ? "복사했어요" : "복사하지 못했어요. 직접 선택해서 복사해 주세요", false); });
 }
 
 /* ---------- 미리 해 보기 ---------- */

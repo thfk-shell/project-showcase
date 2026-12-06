@@ -1,5 +1,5 @@
 /* 관리자: 운영 스위치 · 검토 · 게임 · 개발자 · 광고판 · 한줄평 · 데이터 */
-import { $, $$, esc, safeImg, icon, CAT, LIMITS, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, scanHtml, mountGame, downloadCSV } from "./lib.js";
+import { $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV } from "./lib.js";
 
 const TABS = [["ops", "운영", "monitor"], ["review", "검토", "check"], ["games", "게임", "pad"], ["devs", "개발자", "users"], ["ads", "광고판", "megaphone"], ["reviews", "한줄평", "message"], ["data", "데이터", "download"]];
 const FP = (...a) => new firebase.firestore.FieldPath(...a);
@@ -68,7 +68,10 @@ async function ops(box) {
       </div>
       <label class="field"><span>플레이가 막혔을 때 보여 줄 문구</span><input class="input" name="lockMessage" maxlength="${LIMITS.lockMessage}" value="${esc(cfg.lockMessage || "")}" autocomplete="off"></label>
     </div>
-    <div class="card panel"><h2>${icon("book")}광고판 첫 장: 컴퓨터실 이용 규칙</h2><label class="field"><span>한 줄에 하나씩 (최대 5줄)</span><textarea class="textarea" name="rulesText" maxlength="${LIMITS.rulesText}" rows="4">${esc(cfg.rulesText || DEFAULT_RULES)}</textarea></label></div>
+    <div class="card panel"><h2>${icon("sparkle")}첫 화면 환영 문구</h2><p>홈 화면 맨 위 큰 글씨예요. 비워 두면 기본 문구가 보여요.</p>
+      <label class="field"><span>큰 제목 <small>최대 ${LIMITS.welcome}자</small></span><input class="input" name="welcome" maxlength="${LIMITS.welcome}" value="${esc(cfg.welcome || "")}" placeholder="예: 우리가 직접 만든 게임, 지금 플레이해 보세요" autocomplete="off"></label>
+      <label class="field"><span>작은 설명 <small>최대 ${LIMITS.welcomeSub}자</small></span><input class="input" name="welcomeSub" maxlength="${LIMITS.welcomeSub}" value="${esc(cfg.welcomeSub || "")}" placeholder="예: 하이브리드 동아리 부원들이 AI와 함께 만든 웹 게임 모음이에요" autocomplete="off"></label></div>
+    <div class="card panel"><h2>${icon("book")}컴퓨터실 이용 규칙</h2><p>'컴퓨터실' 모드일 때 화면 아래쪽 알림창으로 떠요. 방문자가 닫으면 그 창을 닫을 때까지 다시 뜨지 않아요.</p><label class="field"><span>한 줄에 하나씩 (최대 5줄)</span><textarea class="textarea" name="rulesText" maxlength="${LIMITS.rulesText}" rows="4">${esc(cfg.rulesText || DEFAULT_RULES)}</textarea></label></div>
     <div class="card panel"><h2>${icon("clock")}개발자 수정 마감</h2><p>이 시간부터 개발자는 게임을 고칠 수 없어요. 관리자는 영향받지 않아요.</p>
       <label class="field" style="max-width:320px"><span>마감 시각 (한국 시간)</span><input class="input" type="datetime-local" name="devLockAt" value="${toKstInput(lock)}"></label></div>
     <div class="row-acts" style="justify-content:flex-end;margin-top:16px"><button class="btn primary big" type="submit">${icon("check")}설정 저장</button></div>
@@ -94,7 +97,7 @@ async function ops(box) {
     const btn = $("button[type=submit]", f); busy(btn, true, "저장하는 중…");
     try {
       const b = db.batch();
-      b.set(db.doc("portal/config"), { siteOpen: st.siteOpen, playMode: st.playMode, lockMessage: f.lockMessage.value.trim().slice(0, LIMITS.lockMessage), devLockAt: firebase.firestore.Timestamp.fromDate(when), rulesText: f.rulesText.value.trim().slice(0, LIMITS.rulesText), updatedAt: TS() });
+      b.set(db.doc("portal/config"), { siteOpen: st.siteOpen, playMode: st.playMode, lockMessage: f.lockMessage.value.trim().slice(0, LIMITS.lockMessage), devLockAt: firebase.firestore.Timestamp.fromDate(when), rulesText: f.rulesText.value.trim().slice(0, LIMITS.rulesText), welcome: f.welcome.value.trim().slice(0, LIMITS.welcome), welcomeSub: f.welcomeSub.value.trim().slice(0, LIMITS.welcomeSub), updatedAt: TS() });
       b.set(db.doc("portal/private"), { labCode, guestCode });
       await b.commit(); busy(btn, false); toast("저장했어요. 방문자 화면에 바로 반영돼요.");
     } catch (err) { busy(btn, false); toast("저장하지 못했어요", true); }
@@ -103,13 +106,26 @@ async function ops(box) {
 
 /* ---------- 게임 데이터 공용 ---------- */
 async function allGames() { const qs = await db.collection("portal_games").get(); return qs.docs.map((d) => ({ id: d.id, ...d.data() })); }
-function entry(g) { return { title: g.title, tagline: g.tagline || "", desc: g.desc || "", category: g.category, howto: g.howto || "", captions: g.captions || [], scoreRule: g.scoreRule, icon: g.icon, devName: g.devName, isTest: !!g.isTest }; }
+function entry(g) { return { title: g.title, tagline: g.tagline || "", desc: g.desc || "", howto: g.howto || "", captions: g.captions || [], scoreRule: g.scoreRule, icon: g.icon, devName: g.devName, devUid: g.devUid || "", playTime: g.playTime || "", notes: (g.notes || []).slice(0, LIMITS.notes), isTest: !!g.isTest }; }
+// 홈 카드용 작은 그림(대표 이미지 640×360)과 마우스를 올렸을 때 보이는 플레이 화면(480px, 최대 4장)을 만든다
+async function makeCardMedia(gid, md) {
+  const thumb = md.cover ? await shrinkUrl(md.cover, { w: 640, h: 360, maxChars: BUDGET.thumb }) : "";
+  const shots = [];
+  for (const s of (md.howto || []).slice(0, 4)) { const u = await shrinkUrl(s, { w: 480, h: 300, maxChars: BUDGET.peek }).catch(() => ""); if (u) shots.push(u); }
+  return { thumb, shots };
+}
+function putCardMedia(b, gid, cm) {
+  b.set(db.doc("portal_thumbs/" + gid), { img: cm.thumb });
+  b.set(db.doc("portal_peeks/" + gid), { shots: cm.shots });
+}
 async function publish(g) {
   const [m, fl] = await Promise.all([db.doc("portal_draftMedia/" + g.id).get(), db.doc("portal_draftFiles/" + g.id).get()]);
   const md = m.exists ? m.data() : {}, html = fl.exists ? fl.data().html : "";
   if (!g.icon || !md.cover || !html) throw new Error("아이콘·대표 이미지·게임 파일 중 빠진 것이 있어요.");
+  const cm = await makeCardMedia(g.id, md);
   const b = db.batch();
   b.set(db.doc("portal_media/" + g.id), { cover: md.cover, howto: md.howto || [] });
+  putCardMedia(b, g.id, cm);
   b.set(db.doc("portal_files/" + g.id), { html });
   b.update(db.doc("portal/catalog"), FP("games", g.id), entry(g));
   b.update(db.doc("portal_games/" + g.id), { status: "live", publishedAt: TS(), reviewNote: "" });
@@ -124,7 +140,9 @@ async function unpublish(g) {
 async function republish(g) {
   const m = await db.doc("portal_media/" + g.id).get();
   if (!m.exists) return publish(g);
+  const cm = await makeCardMedia(g.id, m.data());
   const b = db.batch();
+  putCardMedia(b, g.id, cm);
   b.update(db.doc("portal/catalog"), FP("games", g.id), entry(g));
   b.update(db.doc("portal_games/" + g.id), { status: "live" });
   await b.commit();
@@ -133,7 +151,7 @@ function gameItem(g, acts) {
   const st = C.S.stats[g.id], a = avg(st);
   const badge = g.status === "live" ? '<span class="badge live">공개 중</span>' : g.status === "review" ? '<span class="badge review">검토 대기</span>' : g.status === "hidden" ? '<span class="badge hidden">공개 중지</span>' : g.status === "rejected" ? '<span class="badge rejected">돌려보냄</span>' : `<span class="badge draft">${g.publishedAt ? "공개 중 · 수정 중" : "작업 중"}</span>`;
   return `<li class="item">${safeImg(g.icon) ? `<img class="ii" src="${safeImg(g.icon)}" alt="" width="56" height="56">` : `<span class="ii-ph">${icon("image")}</span>`}
-    <div><h3>${esc(g.title)} ${badge}${g.isTest ? ' <span class="badge test">테스트</span>' : ""}</h3><p>${esc(g.devName)} (${esc(g.devSn)}) · ${esc(CAT[g.category] ? CAT[g.category].label : "")} · ${esc(when(g.updatedAt))}${a ? ` · ★${a} (${st.count}명)` : ""}${g.hosts && g.hosts.length ? ` · 외부 주소 ${g.hosts.length}개` : ""}</p></div>
+    <div><h3>${esc(g.title)} ${badge}${g.isTest ? ' <span class="badge test">테스트</span>' : ""}</h3><p>${esc(g.devName)} (${esc(g.devSn)})${g.playTime ? " · " + esc(PLAY_TIME[g.playTime] || "") : ""} · ${esc(when(g.updatedAt))}${a ? ` · ★${a} (${st.count}명)` : ""}${g.hosts && g.hosts.length ? ` · 외부 주소 ${g.hosts.length}개` : ""}</p></div>
     <div class="row-acts">${acts}</div></li>`;
 }
 
@@ -154,9 +172,10 @@ async function reviewDialog(g, done) {
   const [m, fl] = await Promise.all([db.doc("portal_draftMedia/" + g.id).get(), db.doc("portal_draftFiles/" + g.id).get()]).catch(() => [null, null]);
   const md = m && m.exists ? m.data() : {}, html = fl && fl.exists ? fl.data().html : "", scan = scanHtml(html);
   $(".gd-body", d.el).innerHTML = `
-    <div class="after-head"><img src="${safeImg(g.icon)}" alt="" width="64" height="64"><div><h2>${esc(g.title)}</h2><p>${esc(g.devName)} (${esc(g.devSn)}) · ${esc(CAT[g.category] ? CAT[g.category].label : "")} · 외부 공개 ${g.consent ? "동의" : "동의 안 함"}</p></div></div>
+    <div class="after-head"><img src="${safeImg(g.icon)}" alt="" width="64" height="64"><div><h2>${esc(g.title)}</h2><p>${esc(g.devName)} (${esc(g.devSn)})${g.playTime ? " · " + esc(PLAY_TIME[g.playTime] || "") : ""} · 외부 공개 ${g.consent ? "동의" : "동의 안 함"}</p></div></div>
     ${md.cover ? `<img class="prev-cover" src="${safeImg(md.cover)}" alt="대표 이미지" width="1600" height="900">` : `<p class="note warn">${icon("alert")}<span>대표 이미지가 없어요.</span></p>`}
     ${g.tagline ? `<p class="gd-tagline">${esc(g.tagline)}</p>` : ""}${g.desc ? `<p class="gd-text">${esc(g.desc)}</p>` : ""}
+    ${(g.notes || []).length ? `<section class="gd-sec"><h3>${icon("history")}업데이트 내역</h3><ol class="notes">${g.notes.map((n, i) => `<li class="${i === 0 ? "latest" : ""}"><span class="num">${esc(n.at)}</span><p>${esc(n.text)}</p></li>`).join("")}</ol></section>` : ""}
     <section class="gd-sec"><h3>${icon("pad")}플레이 방법</h3><p class="gd-text">${esc(g.howto || "(설명 없음)")}</p><div class="shots">${(md.howto || []).map((s, i) => `<figure class="shot"><img src="${safeImg(s)}" alt="" width="640" height="400">${(g.captions || [])[i] ? `<figcaption>${esc(g.captions[i])}</figcaption>` : ""}</figure>`).join("")}</div></section>
     <section class="gd-sec"><h3>${icon("code")}게임 파일 점검</h3>
       <dl class="kv"><dt>크기</dt><dd class="num">${nf.format(Math.round((g.htmlSize || html.length) / 1024))}KB</dd><dt>점수 규칙</dt><dd>${g.scoreRule.better === "low" ? "낮을수록 1등" : "높을수록 1등"} · 단위 ${esc(g.scoreRule.unit)} · 최고 ${g.scoreRule.max ? nf.format(g.scoreRule.max) : "제한 없음"}</dd></dl>
@@ -194,6 +213,7 @@ async function games(box) {
   ul.innerHTML = list.map((g) => gameItem(g, [
     `<a class="btn sm" href="#/studio/${esc(g.id)}">${icon("edit")}대신 고치기</a>`,
     g.status === "live" ? `<button class="btn sm" data-a="hide" data-id="${esc(g.id)}">${icon("eyeoff")}공개 중지</button>` : (g.publishedAt || g.status === "hidden") ? `<button class="btn sm" data-a="show" data-id="${esc(g.id)}">${icon("eye")}다시 공개</button>` : "",
+    g.status === "live" ? `<button class="btn sm" data-a="thumb" data-id="${esc(g.id)}">${icon("image")}카드 그림 다시 만들기</button>` : "",
     (g.status === "draft" || g.status === "rejected") && g.icon ? `<button class="btn sm soft" data-a="pub" data-id="${esc(g.id)}">${icon("upload")}지금 작업본 공개</button>` : "",
     `<button class="btn sm" data-a="test" data-id="${esc(g.id)}">${icon("wrench")}${g.isTest ? "테스트 해제" : "테스트 표시"}</button>`,
     `<button class="btn sm icon danger" data-a="del" data-id="${esc(g.id)}" aria-label="${esc(g.title)} 삭제">${icon("trash")}</button>`
@@ -203,8 +223,15 @@ async function games(box) {
     const g = list.find((x) => x.id === b.dataset.id), a = b.dataset.a;
     try {
       if (a === "hide") { await unpublish(g); toast("공개를 멈췄어요"); }
-      if (a === "show") { await republish(g); toast("다시 공개했어요"); }
-      if (a === "pub") { if (!(await confirmBox("작업본을 바로 공개할까요?", "검토 요청 없이 지금 저장된 작업본을 공개해요."))) return; await publish(g); toast("공개했어요"); }
+      if (a === "show") { busy(b, true, "공개하는 중…"); await republish(g); toast("다시 공개했어요"); }
+      if (a === "thumb") {
+        busy(b, true, "만드는 중…");
+        const m = await db.doc("portal_media/" + g.id).get();
+        if (!m.exists) throw new Error("공개된 이미지가 없어요. '다시 공개'를 먼저 해 주세요.");
+        const bt = db.batch(); putCardMedia(bt, g.id, await makeCardMedia(g.id, m.data())); await bt.commit();
+        toast("카드 그림을 다시 만들었어요");
+      }
+      if (a === "pub") { if (!(await confirmBox("작업본을 바로 공개할까요?", "검토 요청 없이 지금 저장된 작업본을 공개해요."))) return; busy(b, true, "공개하는 중…"); await publish(g); toast("공개했어요"); }
       if (a === "test") {
         const v = !g.isTest, bt = db.batch();
         bt.update(db.doc("portal_games/" + g.id), { isTest: v });
@@ -214,19 +241,22 @@ async function games(box) {
       if (a === "del") {
         if (!(await confirmBox(`'${g.title}'을 지울까요?`, "게임 파일·이미지·공개본이 모두 지워지고 되돌릴 수 없어요. 이 게임의 플레이·별점 기록은 '데이터' 초기화 때 함께 지워져요.", { ok: "완전히 지우기", danger: true }))) return;
         const bt = db.batch();
-        ["portal_games/", "portal_draftMedia/", "portal_draftFiles/", "portal_media/", "portal_files/"].forEach((p) => bt.delete(db.doc(p + g.id)));
+        ["portal_games/", "portal_draftMedia/", "portal_draftFiles/", "portal_media/", "portal_files/", "portal_thumbs/", "portal_peeks/", "portal_counts/"].forEach((p) => bt.delete(db.doc(p + g.id)));
         bt.update(db.doc("portal/catalog"), FP("games", g.id), DEL());
         bt.update(db.doc("portal/stats"), FP(g.id), DEL());
         await bt.commit(); toast("지웠어요");
       }
       await C.ctx.reload(); games(box);
-    } catch (err) { toast(err.message && !err.code ? err.message : "처리하지 못했어요", true); }
+    } catch (err) { busy(b, false); toast(err.message && !err.code ? err.message : "처리하지 못했어요", true); }
   });
 }
 
 /* ---------- 개발자 ---------- */
 async function devs(box) {
-  box.innerHTML = `<div class="card panel"><h2>${icon("users")}개발자 명단</h2><p>여기 등록한 학번의 학교 계정(s26_학번@ssh.hs.kr)만 개발자 스튜디오를 쓸 수 있어요.</p>
+  box.innerHTML = `<div class="card panel"><h2>${icon("bolt")}자동 등록</h2><p>주제 선정 게시판 명단에 있는 학번은 따로 등록하지 않아도 <b>자동으로 개발자</b>예요. 그 학생이 학교 계정으로 로그인하면 바로 스튜디오를 쓸 수 있어요.</p><div class="status-line" data-auto><span class="chip">명단 확인 중…</span></div></div>
+    <div class="card panel"><h2>${icon("users")}여러 명 한 번에 추가</h2><p>명단에 없는 학생(예: 나중에 들어온 부원)은 여기에 붙여 넣으면 한 번에 등록돼요. 한 줄에 한 명, <b>학번 표시이름</b> 순서예요. 표시 이름을 빼면 학번만 등록돼요.</p>
+      <form data-bulk novalidate style="display:grid;gap:10px"><textarea class="textarea" name="lines" rows="5" placeholder="20000 동아&#10;20001 하이" aria-label="여러 명 붙여 넣기"></textarea><div data-bulk-check></div><div class="row-acts" style="justify-content:flex-end"><button class="btn primary" type="submit">${icon("plus")}한 번에 등록</button></div></form></div>
+    <div class="card panel"><h2>${icon("code")}직접 등록한 개발자</h2><p>여기 등록한 학번의 학교 계정(s26_학번@ssh.hs.kr)도 개발자 스튜디오를 쓸 수 있어요.</p>
     <form class="row-acts" data-add novalidate><input class="input num" name="sn" placeholder="학번 (예: 20000)" maxlength="5" inputmode="numeric" autocomplete="off" style="max-width:180px" aria-label="학번"><input class="input" name="dn" placeholder="표시 이름 (예: 동아)" maxlength="${LIMITS.devName}" autocomplete="off" style="max-width:220px" aria-label="표시 이름"><button class="btn primary" type="submit">${icon("plus")}추가</button></form>
     <ul class="list" data-l><li class="item skel" style="height:60px"></li></ul></div>`;
   const draw = async () => {
@@ -234,15 +264,42 @@ async function devs(box) {
     try {
       const qs = await db.collection("portal_devs").get();
       const list = qs.docs.map((d) => ({ sn: d.id, ...d.data() })).sort((a, b) => a.sn.localeCompare(b.sn));
-      ul.innerHTML = list.length ? list.map((v) => `<li class="item"><span class="ii-ph">${icon("code")}</span><div><h3 class="num">${esc(v.sn)}</h3><p>${esc(v.displayName || "")}</p></div><div class="row-acts"><button class="btn sm icon danger" data-del="${esc(v.sn)}" aria-label="${esc(v.sn)} 빼기">${icon("trash")}</button></div></li>`).join("") : `<li class="note">${icon("info")}<span>아직 등록한 개발자가 없어요.</span></li>`;
+      ul.innerHTML = list.length ? list.map((v) => `<li class="item"><span class="ii-ph">${icon("code")}</span><div><h3 class="num">${esc(v.sn)}</h3><p>${esc(v.displayName || "(표시 이름 없음)")}</p></div><div class="row-acts"><button class="btn sm icon danger" data-del="${esc(v.sn)}" aria-label="${esc(v.sn)} 빼기">${icon("trash")}</button></div></li>`).join("") : `<li class="note">${icon("info")}<span>아직 등록한 개발자가 없어요.</span></li>`;
     } catch (e) { fail(ul, e); }
   };
   $("[data-add]", box).addEventListener("submit", async (e) => {
     e.preventDefault(); const f = e.currentTarget, sn = f.sn.value.trim(), dn = f.dn.value.trim();
     if (!/^[1-3]\d{4}$/.test(sn)) return toast("학번 5자리를 확인해 주세요", true);
-    if (!dn) return toast("표시 이름을 넣어 주세요", true);
     try { await db.doc("portal_devs/" + sn).set({ displayName: dn.slice(0, LIMITS.devName) }); f.reset(); toast("추가했어요"); draw(); } catch (err) { toast("추가하지 못했어요", true); }
   });
+  const parse = (txt) => {
+    const ok = [], bad = [], seen = new Set();
+    txt.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).forEach((l) => {
+      const m = l.match(/^([1-3]\d{4})(?:[\s,\t]+(.+))?$/);
+      if (!m) { bad.push(l); return; }
+      if (seen.has(m[1])) return; seen.add(m[1]);
+      ok.push({ sn: m[1], dn: (m[2] || "").trim().slice(0, LIMITS.devName) });
+    });
+    return { ok, bad };
+  };
+  const bulk = $("[data-bulk]", box);
+  bulk.lines.addEventListener("input", () => {
+    const { ok, bad } = parse(bulk.lines.value);
+    $("[data-bulk-check]", box).innerHTML = !bulk.lines.value.trim() ? "" : `<p class="note${bad.length ? " warn" : ""}">${icon(bad.length ? "alert" : "check")}<span>${ok.length}명 등록 준비됨${bad.length ? ` · 형식이 맞지 않는 줄 ${bad.length}개 (등록 안 함): ${esc(bad.slice(0, 3).join(" / "))}` : ""}</span></p>`;
+  });
+  bulk.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const { ok } = parse(bulk.lines.value);
+    if (!ok.length) return toast("등록할 줄이 없어요. '학번 표시이름' 형식인지 확인해 주세요", true);
+    const btn = $("button[type=submit]", bulk); busy(btn, true, "등록하는 중…");
+    try {
+      for (let i = 0; i < ok.length; i += 400) { const b = db.batch(); ok.slice(i, i + 400).forEach((v) => b.set(db.doc("portal_devs/" + v.sn), { displayName: v.dn })); await b.commit(); }
+      busy(btn, false); bulk.reset(); $("[data-bulk-check]", box).innerHTML = ""; toast(`${ok.length}명을 등록했어요`); draw();
+    } catch (err) { busy(btn, false); toast("등록하지 못했어요", true); }
+  });
+  db.collection("idmap").get().then((qs) => {
+    $("[data-auto]", box).innerHTML = `<span class="chip">주제 선정 명단 ${nf.format(qs.size)}명 → 자동 개발자</span>`;
+  }).catch(() => { $("[data-auto]", box).innerHTML = `<span class="chip">명단을 확인하지 못했어요 (주제 선정 게시판 규칙과 같은 프로젝트인지 확인)</span>`; });
   $("[data-l]", box).addEventListener("click", async (e) => {
     const b = e.target.closest("[data-del]"); if (!b) return;
     if (!(await confirmBox(`${b.dataset.del}을 개발자 명단에서 뺄까요?`, "이미 올린 게임은 그대로 남아요."))) return;
@@ -258,7 +315,7 @@ async function ads(box) {
   try { const s = await db.doc("portal/ads").get(); items = (s.exists && s.data().items) || []; } catch (e) { return fail(box, e); }
   const live = Object.entries(C.S.catalog).map(([id, g]) => ({ id, title: g.title }));
   const draw = () => {
-    box.innerHTML = `<div class="card panel"><h2>${icon("megaphone")}광고판 이미지</h2><p>첫 장은 항상 '컴퓨터실 이용 규칙'이고, 그다음에 이 광고들과 무작위 게임 랭킹이 3초씩 넘어가요. 16:9로 잘리고, 최대 6장이에요.</p>
+    box.innerHTML = `<div class="card panel"><h2>${icon("megaphone")}광고판 이미지</h2><p>홈 화면 홍보판에 공개 게임 홍보 카드와 함께 나와요. 컴퓨터에서는 2장씩 천천히 흐르고, 휴대폰에서는 1장씩 3초마다 넘어가요. 16:9로 잘리고, 최대 6장이에요.</p>
       <div class="howto-list">${items.map((it, i) => `<div class="howto-item"><img src="${safeImg(it.img)}" alt="광고 ${i + 1}" width="320" height="180"><label class="field"><span>누르면 열릴 게임</span><select class="select" data-game="${i}"><option value="">없음</option>${live.map((g) => `<option value="${esc(g.id)}" ${it.gameId === g.id ? "selected" : ""}>${esc(g.title)}</option>`).join("")}</select></label>
         <div class="row-acts"><button class="btn sm icon" data-up="${i}" aria-label="앞으로" ${i === 0 ? "disabled" : ""}>${icon("back")}</button><button class="btn sm danger" data-rm="${i}">${icon("trash")}빼기</button></div></div>`).join("")}</div>
       ${items.length < 6 ? `<label class="drop">${icon("upload")}<span><b>광고 이미지 추가</b><br>글자는 크고 짧게 넣어 주세요 (3초만 보여요)</span><input type="file" accept="image/png,image/jpeg,image/webp" data-file></label>` : ""}
@@ -287,7 +344,7 @@ async function reviews(box) {
   let list;
   try { const qs = await db.collection("portal_reviews").orderBy("at", "desc").limit(150).get(); list = qs.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { return fail(box, e); }
   const draw = () => {
-    $("[data-l]", box).innerHTML = list.length ? `<table class="table"><thead><tr><th>게임</th><th>별점</th><th>한줄평</th><th>닉네임</th><th>시간</th><th></th></tr></thead><tbody>${list.map((r) => `<tr${r.hidden ? ' style="opacity:.5"' : ""}><td>${esc((C.S.catalog[r.gid] || {}).title || r.gid)}</td><td class="num">${"★".repeat(r.stars)}</td><td>${esc(r.text)}</td><td>${esc(r.nick || "익명")}</td><td class="num">${esc(when(r.at))}</td>
+    $("[data-l]", box).innerHTML = list.length ? `<table class="table"><thead><tr><th>게임</th><th>별점</th><th>한줄평</th><th>닉네임</th><th>시간</th><th></th></tr></thead><tbody>${list.map((r) => `<tr${r.hidden ? ' style="opacity:.5"' : ""}><td>${esc((C.S.catalog[r.gid] || {}).title || r.gid)}</td><td class="num">${"★".repeat(r.stars)}</td><td>${esc(r.text)}${r.reply ? `<br><small style="color:var(--violet-ink)">↳ 개발자 답글: ${esc(r.reply.text)}</small>` : ""}</td><td>${esc(r.nick || "익명")}</td><td class="num">${esc(when(r.at))}</td>
       <td><div class="row-acts"><button class="btn sm" data-h="${esc(r.id)}">${icon(r.hidden ? "eye" : "eyeoff")}${r.hidden ? "다시 보이기" : "숨기기"}</button><button class="btn sm ghost" data-who="${esc(r.id)}">${icon("shield")}작성자</button></div></td></tr>`).join("")}</tbody></table>` : `<p class="note">${icon("info")}<span>아직 한줄평이 없어요.</span></p>`;
   };
   draw();
@@ -339,7 +396,7 @@ async function data(box) {
         const [gs, plays, revs, sess, statsDoc] = await Promise.all([getAll("portal_games"), getAll("portal_plays"), getAll("portal_reviews"), getAll("portal_sessions"), db.doc("portal/stats").get()]);
         const S2 = Object.fromEntries(sess.map((s) => [s.id, s])), stats = statsDoc.exists ? statsDoc.data() : {}, G = Object.fromEntries(gs.map((g) => [g.id, g]));
         if (x === "eval") {
-          const rows = [["게임", "개발자 표시 이름", "개발자 학번", "테스트", "공개 상태", "플레이 판 수", "플레이한 사람 수", "별점 평균(전체)", "별점 수(전체)", "평가용 별점 평균", "평가용 별점 수", "한줄평(글 있음) 수", "최고 기록", "최고 기록 닉네임"]];
+          const rows = [["게임", "개발자 표시 이름", "개발자 학번", "테스트", "공개 상태", "플레이 판 수(기록)", "플레이한 사람 수", "별점 평균(전체)", "별점 수(전체)", "평가용 별점 평균", "평가용 별점 수", "한줄평(글 있음) 수", "최고 기록", "최고 기록 닉네임"]];
           gs.forEach((g) => {
             const ps = plays.filter((p) => p.gid === g.id), rs = revs.filter((r) => r.gid === g.id);
             const people = new Set(ps.map((p) => (S2[p.uid] ? "sn:" + S2[p.uid].sn : "uid:" + p.uid)));
@@ -361,10 +418,10 @@ async function data(box) {
         busy(b, false); toast("내려받았어요");
       }
       if (x === "reset") {
-        if (!(await confirmBox("모든 기록을 초기화할까요?", "플레이 기록, 별점, 한줄평, 최고 기록, 학번·이름이 모두 지워져요. 게임은 그대로 남아요.", { ok: "초기화", danger: true }))) return;
+        if (!(await confirmBox("모든 기록을 초기화할까요?", "플레이 기록, 플레이 수, 별점, 한줄평과 답글, 최고 기록, 학번·이름이 모두 지워져요. 게임과 개발자 프로필은 그대로 남아요.", { ok: "초기화", danger: true }))) return;
         if (!(await confirmBox("정말 초기화할까요?", "되돌릴 수 없어요. 평가 데이터를 먼저 내려받았는지 확인해 주세요.", { ok: "네, 모두 지울게요", danger: true }))) return;
         busy(b, true, "지우는 중…");
-        await wipe("portal_reviews"); await wipe("portal_plays"); await wipe("portal_sessions");
+        await wipe("portal_reviews"); await wipe("portal_plays"); await wipe("portal_sessions"); await wipe("portal_counts");
         await db.doc("portal/stats").set({});
         busy(b, false); toast("초기화했어요"); C.S.stats = {}; counts();
       }

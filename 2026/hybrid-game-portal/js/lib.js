@@ -12,17 +12,11 @@ export const SCHOOL_RE = /^s26_(\d{5})@ssh\.hs\.kr$/i;
 export const MENU_URL = "https://claude.ai/artifact/ENNq4MeHZkCMjbH8D9xNTt";
 export const AD_SECONDS = 3;
 export const IDLE_MS = 3 * 60 * 1000;
-export const LIMITS = { title: 30, tagline: 60, desc: 400, howto: 400, caption: 40, devName: 12, review: 100, nick: 12, lockMessage: 200, rulesText: 400 };
-export const BUDGET = { icon: 40000, cover: 300000, shot: 160000, ad: 150000, html: 900 * 1024 };
-export const CATS = [
-  { key: "dodge", label: "피하기·버티기", color: "#ff5c8d" },
-  { key: "reflex", label: "반사신경·타이밍", color: "#f5b10b" },
-  { key: "shoot", label: "슈팅·던지기", color: "#2f8ff5" },
-  { key: "puzzle", label: "퍼즐·두뇌", color: "#6a4cf0" },
-  { key: "catch", label: "받기·쌓기·키우기", color: "#19a983" },
-  { key: "quiz", label: "지식·타자", color: "#f47634" }
-];
-export const CAT = Object.fromEntries(CATS.map((c) => [c.key, c]));
+export const LIMITS = { title: 30, tagline: 60, desc: 1000, howto: 400, caption: 40, devName: 12, review: 100, nick: 12, lockMessage: 200, rulesText: 400, bio: 100, reply: 200, note: 100, notes: 5, welcome: 40, welcomeSub: 120 };
+export const BUDGET = { icon: 40000, cover: 300000, shot: 160000, ad: 150000, html: 900 * 1024, avatar: 30000, thumb: 45000, peek: 24000 };
+/* 한 판에 걸리는 시간 (카드의 시계 배지) */
+export const PLAY_TIMES = [["1", "1분 이내"], ["3", "약 3분"], ["5", "약 5분"], ["10", "10분 이상"]];
+export const PLAY_TIME = Object.fromEntries(PLAY_TIMES);
 export const DEFAULT_RULES = "한 자리에서 한 게임씩 플레이해요\n다 하면 별점을 남기고 자리를 비워 주세요\n도장판 1·3·5칸마다 간식을 받아요";
 
 /* ---------- 화면 도우미 ---------- */
@@ -91,10 +85,83 @@ const P = {
   message: '<path d="M4 5h16v11H9l-5 4V5Z"/>',
   sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>',
   refresh: '<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4.5h-4.5"/>',
-  megaphone: '<path d="M4 10v4h3l7 4V6l-7 4H4Z"/><path d="M18 9a4 4 0 0 1 0 6"/>'
+  megaphone: '<path d="M4 10v4h3l7 4V6l-7 4H4Z"/><path d="M18 9a4 4 0 0 1 0 6"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>',
+  reply: '<path d="M9 8 4 12.5 9 17"/><path d="M4.5 12.5H14a6 6 0 0 1 6 6V19"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  left: '<path d="M15 5 8 12l7 7"/>',
+  right: '<path d="m9 5 7 7-7 7"/>',
+  history: '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v4.5h4.5M12 7.5V12l3 2"/>',
+  bolt: '<path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12l1-8Z"/>',
+  expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  medal: '<circle cx="12" cy="15" r="5.5"/><path d="M8.5 10.3 6 3h4l2 4 2-4h4l-2.5 7.3M12 12.8v4.4M10.6 14h1.4"/>'
 };
 export function icon(name, cls = "") { return `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[name] || ""}</svg>`; }
 export const LOGO_MARK = '<span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10a5 5 0 0 1 4.9 6l-.6 3a3 3 0 0 1-5.2 1.4L14.5 16h-5l-1.6 1.4a3 3 0 0 1-5.2-1.4l-.6-3A5 5 0 0 1 7 7Z" fill="rgba(255,255,255,.18)"/><path d="M8 10.5v3M6.5 12h3"/><circle cx="15.5" cy="11" r=".9" fill="#fff" stroke="none"/><circle cx="17.6" cy="13.1" r=".9" fill="#fff" stroke="none"/></svg></span>';
+
+/* ---------- 개발자 프로필 그림 (기본 캐릭터 12개, 직접 그린 SVG) ---------- */
+const AV_FACES = [
+  '<circle cx="9" cy="11" r="1.6"/><circle cx="15" cy="11" r="1.6"/><path d="M9 15.2c1.6 1.4 4.4 1.4 6 0" fill="none" stroke="#1c1932" stroke-width="1.6" stroke-linecap="round"/>',
+  '<path d="M7.6 10.6h3M13.4 10.6h3" stroke="#1c1932" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="15" r="1.8"/>',
+  '<circle cx="9" cy="11" r="1.6"/><path d="M13.6 11h3" stroke="#1c1932" stroke-width="1.7" stroke-linecap="round"/><path d="M9.4 15c1.4 1.1 3.8 1.1 5.2 0" fill="none" stroke="#1c1932" stroke-width="1.6" stroke-linecap="round"/>',
+  '<rect x="6.8" y="9.4" width="4.4" height="3.2" rx="1.2"/><rect x="12.8" y="9.4" width="4.4" height="3.2" rx="1.2"/><path d="M11.2 11h1.6M10 15.6h4" stroke="#1c1932" stroke-width="1.5" stroke-linecap="round"/>',
+  '<path d="M7.8 11.6c.6-1.3 2.2-1.3 2.8 0M13.4 11.6c.6-1.3 2.2-1.3 2.8 0" fill="none" stroke="#1c1932" stroke-width="1.6" stroke-linecap="round"/><path d="M9 14.6c1.6 2 4.4 2 6 0Z"/>',
+  '<circle cx="9" cy="11" r="2.1" fill="#fff"/><circle cx="15" cy="11" r="2.1" fill="#fff"/><circle cx="9.4" cy="11.3" r="1.1"/><circle cx="15.4" cy="11.3" r="1.1"/><path d="M10.4 15.4h3.2" stroke="#1c1932" stroke-width="1.6" stroke-linecap="round"/>'
+];
+const AV_HATS = [
+  '', '<path d="M5 8.6c0-4 3.1-6 7-6s7 2 7 6Z" fill="var(--av-b)"/>',
+  '<path d="M8 4.2 12 1.8l4 2.4" fill="none" stroke="var(--av-b)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+  '<circle cx="12" cy="3.3" r="1.6" fill="var(--av-b)"/><path d="M12 4.9v2" stroke="var(--av-b)" stroke-width="1.6"/>'
+];
+export const AVATARS = [
+  ["#ffd6e4", "#ff5c8d"], ["#fff1c2", "#f5b10b"], ["#d9f3ea", "#19a983"], ["#dcebff", "#2f8ff5"],
+  ["#ebe4ff", "#6a4cf0"], ["#ffe4d4", "#f47634"], ["#e6f6c9", "#69a91f"], ["#ffe0f5", "#d24fb0"],
+  ["#d6f5fb", "#1ba3bf"], ["#f1e6d8", "#a6713c"], ["#e9e7f3", "#47435f"], ["#fff0e0", "#e0563a"]
+].map(([a, b], i) => ({ key: "p" + i, a, b, face: AV_FACES[i % AV_FACES.length], hat: AV_HATS[(i * 5 + 1) % AV_HATS.length] }));
+export function avatarHtml(av, { size = 40, label = "", cls = "" } = {}) {
+  const img = safeImg(av);
+  const lab = label ? ` role="img" aria-label="${esc(label)}"` : ' aria-hidden="true"';
+  if (img) return `<span class="av ${cls}" style="--s:${size}px"${lab}><img src="${img}" alt="" width="${size}" height="${size}"></span>`;
+  const p = AVATARS.find((x) => x.key === av) || AVATARS[hashPick(String(av || "x"), AVATARS.length)];
+  return `<span class="av ${cls}" style="--s:${size}px;--av-a:${p.a};--av-b:${p.b}"${lab}><svg viewBox="0 0 24 24"><rect width="24" height="24" fill="var(--av-a)"/><circle cx="12" cy="13" r="7.4" fill="#fff" opacity=".92"/>${p.hat}<g fill="#1c1932">${p.face}</g></svg></span>`;
+}
+export function hashPick(s, n) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) % n; }
+
+/* ---------- 화면 전환: 지원하는 브라우저는 View Transitions로 부드럽게, 아니면 바로 ---------- */
+export function swap(fn) {
+  if (!document.startViewTransition || reduced()) { fn(); return Promise.resolve(); }
+  try { return document.startViewTransition(fn).finished.catch(() => {}); } catch (e) { fn(); return Promise.resolve(); }
+}
+/* 화면에 들어올 때 차례로 나타나기 (IntersectionObserver) */
+let revealIO = null;
+export function revealOnScroll(root = document) {
+  const els = $$("[data-rise]:not(.risen)", root);
+  if (reduced() || !("IntersectionObserver" in window)) { els.forEach((e) => e.classList.add("risen")); return; }
+  if (!revealIO) revealIO = new IntersectionObserver((ents) => {
+    let k = 0;
+    ents.forEach((en) => { if (!en.isIntersecting) return; const el = en.target; el.style.setProperty("--d", Math.min(k++, 8) * 55 + "ms"); el.classList.add("risen"); revealIO.unobserve(el); });
+  }, { rootMargin: "0px 0px -6% 0px", threshold: 0.06 });
+  els.forEach((e) => revealIO.observe(e));
+}
+/* 숫자가 올라가는 효과 */
+export function countUp(el, to, { dur = 900, fmt = (v) => nf.format(Math.round(v)) } = {}) {
+  if (!el) return;
+  if (reduced() || !to) { el.textContent = fmt(to); return; }
+  const t0 = performance.now();
+  const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(to * e); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+export const nf1x = new Intl.NumberFormat("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+export function relTime(ts) {
+  const d = ts && ts.toDate ? ts.toDate() : ts instanceof Date ? ts : null; if (!d) return "";
+  const s = (Date.now() - d.getTime()) / 1000;
+  if (s < 60) return "방금"; if (s < 3600) return Math.floor(s / 60) + "분 전"; if (s < 86400) return Math.floor(s / 3600) + "시간 전";
+  if (s < 86400 * 7) return Math.floor(s / 86400) + "일 전"; return when(d);
+}
+export function starRow(n, label = true) {
+  const k = Math.max(0, Math.min(5, Math.round(n)));
+  return `<span class="srow"${label ? ` role="img" aria-label="별 ${k}개"` : ' aria-hidden="true"'}>${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= k ? "on" : ""}"></i>`).join("")}</span>`;
+}
 
 /* ---------- 알림·확인 창 ---------- */
 export function toast(msg, bad = false) {
@@ -176,6 +243,7 @@ export function initFirebase() {
 export const TS = () => firebase.firestore.FieldValue.serverTimestamp();
 export const DEL = () => firebase.firestore.FieldValue.delete();
 const d = (p) => db.doc(p);
+export const ms = (t) => (t && t.toMillis ? t.toMillis() : 0);
 export const api = {
   watchConfig(cb, onErr) { return d("portal/config").onSnapshot((s) => cb(s.exists ? s.data() : null), onErr); },
   async catalog() { const s = await d("portal/catalog").get(); return (s.exists && s.data().games) || {}; },
@@ -184,8 +252,8 @@ export const api = {
   async media(gid) { const s = await d("portal_media/" + gid).get(); return s.exists ? s.data() : {}; },
   async file(gid) { const s = await d("portal_files/" + gid).get(); return s.exists ? s.data().html : ""; },
   async reviews(gid) {
-    const qs = await db.collection("portal_reviews").where("gid", "==", gid).where("hidden", "==", false).limit(40).get();
-    return qs.docs.map((x) => x.data()).sort((a, b) => ((b.at && b.at.toMillis()) || 0) - ((a.at && a.at.toMillis()) || 0)).slice(0, 8);
+    const qs = await db.collection("portal_reviews").where("gid", "==", gid).where("hidden", "==", false).limit(120).get();
+    return qs.docs.map((x) => ({ id: x.id, ...x.data() })).sort((a, b) => ms(b.at) - ms(a.at));
   },
   async ensureAnon() { if (!auth.currentUser) await auth.signInAnonymously(); return auth.currentUser.uid; },
   async enter({ sn, name, code, guest }) {
@@ -193,9 +261,25 @@ export const api = {
     const cred = await auth.signInAnonymously();
     await d("portal_sessions/" + cred.user.uid).set({ sn, name, guest, code, at: TS() });
   },
+  async thumb(gid) { const s = await d("portal_thumbs/" + gid).get(); return s.exists ? s.data().img || "" : ""; },
+  async peek(gid) { const s = await d("portal_peeks/" + gid).get(); return s.exists ? s.data().shots || [] : []; },
+  async profile(id) { const s = await d("portal_profiles/" + id).get(); return s.exists ? s.data() : null; },
+  saveProfile(id, p) { return d("portal_profiles/" + id).set({ nick: p.nick, bio: p.bio, avatar: p.avatar, updatedAt: TS() }); },
+  async count(gid) { const s = await d("portal_counts/" + gid).get(); return s.exists ? s.data().plays || 0 : 0; },
+  async inbox(id) { const s = await d("portal_inbox/" + id).get(); return (s.exists && s.data().read) || {}; },
+  saveInbox(id, read) { return d("portal_inbox/" + id).set({ read, updatedAt: TS() }); },
+  /* 내 게임들에 달린 한줄평을 실시간으로 (알림·답글용) */
+  watchMyReviews(gids, cb, onErr) {
+    if (!gids.length) { cb([]); return () => {}; }
+    return db.collection("portal_reviews").where("gid", "in", gids.slice(0, 30)).where("hidden", "==", false).limit(200)
+      .onSnapshot((qs) => cb(qs.docs.map((x) => ({ id: x.id, ...x.data() })).sort((a, b) => ms(b.at) - ms(a.at))), onErr);
+  },
+  reply(rid, text) { return d("portal_reviews/" + rid).update({ reply: text ? { text, at: TS() } : null }); },
   async startPlay(gid) {
     const u = await api.ensureAnon(), pid = uid();
     await d("portal_plays/" + pid).set({ gid, uid: u, at: TS(), score: null, ended: false, endedAt: null });
+    // 플레이 수(개발자 화면용)는 실패해도 플레이에는 영향을 주지 않는다
+    d("portal_counts/" + gid).set({ plays: firebase.firestore.FieldValue.increment(1) }, { merge: true }).catch(() => {});
     return pid;
   },
   endPlay(pid, score) { return d("portal_plays/" + pid).update({ score: score == null ? null : score, ended: true, endedAt: TS() }); },
@@ -208,7 +292,8 @@ export const api = {
       const o = all[gid] || { sum: 0, count: 0, best: null, bestNick: "" };
       const better = score != null && (o.best == null || (rule && rule.better === "low" ? score < o.best : score > o.best));
       isRecord = better;
-      const n = { sum: o.sum + stars, count: o.count + 1, best: better ? score : o.best, bestNick: better ? nick : o.bestNick };
+      const sk = "s" + stars;
+      const n = { ...o, sum: o.sum + stars, count: o.count + 1, best: better ? score : o.best, bestNick: better ? nick : o.bestNick, [sk]: (o[sk] || 0) + 1 };
       tx.set(rRef, { gid, uid: u, stars, text, nick, hidden: false, at: TS() });
       tx.update(sRef, { [gid]: n, last: pid });
     });
@@ -231,6 +316,8 @@ export const api = {
     const m = SCHOOL_RE.exec((user.email || "").trim());
     if (m) {
       try { const s = await d("portal_devs/" + m[1]).get(); if (s.exists) return { kind: "dev", sn: m[1], name: s.data().displayName || "" }; } catch (e) {}
+      // 주제 선정 게시판 명단에 있는 부원은 따로 등록하지 않아도 개발자
+      try { const s = await d("idmap/" + m[1]).get(); if (s.exists) return { kind: "dev", sn: m[1], name: "", roster: true }; } catch (e) {}
       return { kind: "school", sn: m[1] };
     }
     try { await d("portal/private").get(); return { kind: "admin", email: user.email }; } catch (e) { return { kind: "other", email: user.email }; }
@@ -278,11 +365,26 @@ async function process(file, { aspect, long, maxChars, noAlpha }) {
   bmp.close && bmp.close();
   throw new Error("이미지를 충분히 줄이지 못했어요. 더 단순한 이미지로 해 주세요.");
 }
+/* 이미 올라간 그림(data URL)을 작게 다시 만들기: 카드 그림·미리보기용 (관리자가 공개할 때) */
+export async function shrinkUrl(src, { w, h, maxChars }) {
+  const img = new Image(); img.decoding = "async"; img.src = src; await img.decode();
+  let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+  if (h) { const r = w / h; if (sw / sh > r) { const nw = sh * r; sx = (sw - nw) / 2; sw = nw; } else { const nh = sw / r; sy = (sh - nh) / 2; sh = nh; } }
+  let scale = Math.min(1, w / sw);
+  for (let tries = 0; tries < 6; tries++) {
+    const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(sw * scale)); c.height = Math.max(1, Math.round(sh * scale));
+    const x = c.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    const u = encode(c, maxChars); if (u) return u;
+    scale *= 0.82;
+  }
+  return "";
+}
 export const media = {
   icon: (f) => process(f, { aspect: "square", long: 256, maxChars: BUDGET.icon, noAlpha: true }),
   cover: (f) => process(f, { aspect: "16:9", long: 1600, maxChars: BUDGET.cover }),
   shot: (f) => process(f, { aspect: null, long: 1280, maxChars: BUDGET.shot }),
-  ad: (f) => process(f, { aspect: "16:9", long: 1280, maxChars: BUDGET.ad })
+  ad: (f) => process(f, { aspect: "16:9", long: 1280, maxChars: BUDGET.ad }),
+  avatar: (f) => process(f, { aspect: "square", long: 192, maxChars: BUDGET.avatar })
 };
 
 /* ---------- 게임 파일 검사 ---------- */
