@@ -139,6 +139,23 @@ function footer() {
 function syncNav() {
   const r = parse(), cur = r.a === "studio" ? "studio" : r.a === "admin" ? "admin" : "home";
   $$(".nav a").forEach((a) => { if (a.dataset.nav === cur) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  setTitle(r);
+}
+// 브라우저 탭·방문 기록에 지금 화면 이름이 보이게
+function setTitle(r) {
+  const base = "하이브리드 게임 포털";
+  let t = "";
+  if (r.a === "g") { const g = gameById(r.b); t = g ? g.title : ""; }
+  else if (r.a === "dev") { const m = makers().find((x) => x.uid === r.b); const n = (S.profiles[r.b] && S.profiles[r.b].nick) || (m && m.name) || ""; t = n ? n + "의 게임" : ""; }
+  else if (r.a === "studio") t = "개발자 스튜디오";
+  else if (r.a === "admin") t = "관리자";
+  document.title = t ? t + " · " + base : base;
+}
+// 발표회까지 남은 날 (한국 시간 기준)
+function ddayText() {
+  const k = new Date(Date.now() + 9 * 3600e3);
+  const d = Math.round((Date.UTC(2026, 11, 30) - Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate())) / 864e5);
+  return d > 0 ? "D-" + d : d === 0 ? "오늘!" : "";
 }
 document.addEventListener("click", async (e) => {
   const t = e.target.closest("[data-act],[data-scroll]");
@@ -380,7 +397,7 @@ function homeView() {
         <dl class="hero-stats">
           <div><dt>게임</dt><dd class="num" data-count-to="${n}">0</dd></div>
           <div><dt>개발자</dt><dd class="num" data-count-to="${ms_.length}">0</dd></div>
-          <div><dt>발표회</dt><dd>12월 30일</dd></div>
+          <div><dt>발표회${ddayText() ? ` <span class="dday num">${ddayText()}</span>` : ""}</dt><dd>12월 30일</dd></div>
         </dl>
         <div class="hero-acts"><a class="btn primary big" href="#/" data-scroll="games">${icon("grid")}<span>게임 둘러보기</span></a>${n ? `<button class="btn big" data-random>${icon("sparkle")}<span>아무거나 해 볼래요</span></button>` : ""}</div>
       </div>
@@ -455,9 +472,17 @@ function drawGrid() {
   const cnt = $("[data-count]", app); if (cnt) cnt.textContent = list.length + "개";
   if (!games().length) { grid.innerHTML = emptyBox("pad", "아직 공개된 게임이 없어요", "부원들이 게임을 열심히 만들고 있어요. 곧 만나요!"); return; }
   if (!list.length) { grid.innerHTML = emptyBox("search", "찾는 게임이 없어요", "다른 이름으로 찾아보세요."); return; }
-  grid.innerHTML = list.map((g, i) => cardHtml(g, i)).join("");
+  grid.innerHTML = list.map((g, i) => cardHtml(g, i)).join("") + (q ? "" : soonCards(list.length));
   if (S.backFrom) { const c = $(`.gcard[data-gid="${CSS.escape(S.backFrom)}"]`, grid); if (c) vtName(c, true); }
   wireCards(grid);
+}
+// 줄 끝의 빈칸을 채우는 안내 카드. 한 줄 칸 수(3·2·1)에 맞춰 필요한 만큼만 CSS로 보인다
+function soonCards(n) {
+  if (mode() !== "dev" || !n) return "";
+  const f3 = n < 3 ? 3 - n : (3 - (n % 3)) % 3, f2 = n % 2, f1 = n < 4 ? 1 : 0;
+  const k = Math.max(f3, f2, f1);
+  return Array.from({ length: k }, (_, i) => `<div class="soon-card${i < f3 ? " s3" : ""}${i < f2 ? " s2" : ""}${i < f1 ? " s1" : ""}" role="note">
+    <span class="soon-art" aria-hidden="true">${icon(i % 2 ? "sparkle" : "code")}</span>${i % 2 ? "<b>어떤 게임이 올라올까요?</b><span>새 게임이 공개되면 여기에 바로 나타나요</span>" : "<b>더 많은 게임이 오고 있어요</b><span>부원들이 지금 만드는 중이에요. 12월&nbsp;30일 발표회에서 만나요</span>"}</div>`).join("");
 }
 /* 카드 ↔ 상세 화면이 이어지는 느낌 (View Transitions 이름 붙이기) */
 function vtName(card, on) {
@@ -546,7 +571,11 @@ function wideBoard(el, slides) {
   el.className = "board wide";
   el.innerHTML = `<div class="marq" data-marq><div class="marq-track" data-track>${slides.map(slideHtml).join("")}${loop ? slides.map(slideHtml).join("").replace(/<a /g, '<a tabindex="-1" aria-hidden="true" ') : ""}</div></div>
     ${loop ? `<div class="marq-ui"><button class="board-btn" data-pause aria-label="홍보판 멈추기">${icon("pause")}</button><input class="marq-range" type="range" min="0" max="1000" value="0" aria-label="홍보판 위치" data-range></div>` : ""}`;
-  if (!loop) { el.classList.add("static"); return { destroy() {} }; }
+  if (!loop) {
+    el.classList.add("static");
+    if (slides.length === 1) $("[data-track]", el).insertAdjacentHTML("beforeend", `<div class="slide soon-slide" role="note"><span class="soon-art" aria-hidden="true">${icon("megaphone")}</span><b>더 많은 게임이 곧 올라와요</b><span>12월&nbsp;30일 발표회에서 모두 만나요</span></div>`);
+    return { destroy() {} };
+  }
   const track = $("[data-track]", el), range = $("[data-range]", el), btn = $("[data-pause]", el);
   let pos = 0, last = 0, raf = 0, hover = false, drag = false, paused = reduced(), setW = 0;
   const SPEED = 38; // px/초: 천천히
@@ -661,7 +690,7 @@ function detailView(gid, rid) {
             ${t ? `<li><b>${icon("clock")}</b><span>${esc(t)}</span></li>` : ""}
             <li><b>${icon("trophy")}</b><span>${st.best != null ? `<span class="num">${esc(scoreText(st.best, rule))}</span> · ${esc(st.bestNick || "익명")}` : "아직 기록 없음"}</span></li>
           </ul>
-          <div class="play-row">${playButton()}<button class="btn icon" data-share aria-label="게임 주소 복사">${icon("copy")}</button></div>
+          <div class="play-row">${playButton()}<button class="btn" data-share>${icon("copy")}<span>${navigator.share && coarse() ? "공유" : "링크 복사"}</span></button></div>
         </div>
       </div>
     </div></section>
@@ -697,7 +726,11 @@ function detailView(gid, rid) {
   $("[data-back]", main).addEventListener("click", (e) => { if (history.length > 1 && S.cameFromHome) { e.preventDefault(); history.back(); } });
   main.addEventListener("click", (e) => {
     const b = e.target.closest("[data-play]"); if (b) return tryPlay(g, gid, b);
-    if (e.target.closest("[data-share]")) { copyText(location.href.split("#")[0] + "#/g/" + encodeURIComponent(gid)).then((ok) => toast(ok ? "게임 주소를 복사했어요" : "복사하지 못했어요", !ok)); }
+    if (e.target.closest("[data-share]")) {
+      const url = location.href.split("#")[0] + "#/g/" + encodeURIComponent(gid);
+      if (navigator.share && coarse()) navigator.share({ title: g.title + " · 하이브리드 게임 포털", text: g.tagline || "", url }).catch(() => {});
+      else copyText(url).then((ok) => toast(ok ? "게임 주소를 복사했어요" : "복사하지 못했어요", !ok));
+    }
   });
   wireClamp(main);
   if (g.devUid) loadProfiles([g.devUid]).then(() => {
@@ -1051,3 +1084,15 @@ async function afterDone(sent) {
   // 그 외에는 방금 한 게임의 상세 화면으로 (내가 쓴 한줄평이 보이게)
   lastRoute = ""; location.replace(gid ? "#/g/" + encodeURIComponent(gid) + (sent ? "/" + encodeURIComponent(pid) : "") : "#/"); route();
 }
+
+/* ---------- 인터넷 연결 끊김 알림 ---------- */
+function netState() {
+  let b = $(".netbar");
+  if (navigator.onLine) { if (b) { b.remove(); toast("인터넷이 다시 연결됐어요"); } return; }
+  if (b) return;
+  b = document.createElement("div"); b.className = "netbar"; b.setAttribute("role", "status");
+  b.innerHTML = icon("alert") + "<span>인터넷 연결이 끊겼어요. 연결되면 이 알림이 사라져요.</span>";
+  document.body.appendChild(b);
+}
+addEventListener("offline", netState);
+addEventListener("online", netState);

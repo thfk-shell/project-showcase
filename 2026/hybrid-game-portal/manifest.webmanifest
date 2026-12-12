@@ -1,0 +1,15 @@
+{
+  "name": "하이브리드 게임 포털",
+  "short_name": "게임 포털",
+  "description": "2026 하이브리드 동아리 부원들이 AI와 함께 만든 웹 게임 모음",
+  "start_url": "./",
+  "scope": "./",
+  "display": "browser",
+  "background_color": "#f6f5fb",
+  "theme_color": "#f6f5fb",
+  "lang": "ko",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -1,5 +1,6 @@
 /* 관리자: 홈(상태·단계·할 일·입장 코드) · 검토 · 게임 · 개발자 · 홍보판 · 한줄평 · 데이터 */
 import { $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV } from "./lib.js";
+const SITE_URL = "https://thfk-shell.github.io/project-showcase/2026/hybrid-game-portal/";
 
 const TABS = [["ops", "홈", "home"], ["review", "검토", "check"], ["games", "게임", "pad"], ["devs", "개발자", "users"], ["ads", "홍보판", "megaphone"], ["reviews", "한줄평", "message"], ["data", "데이터", "download"]];
 const TAB_HINT = {
@@ -81,7 +82,7 @@ async function ops(box) {
   box.innerHTML = `<div data-top></div>
     <div class="ad-grid">
       <div class="card panel"><h2>${icon("check")}할 일</h2><ul class="todo-list" data-todo><li class="skel" style="height:56px"></li><li class="skel" style="height:56px"></li></ul></div>
-      <div class="card panel code-card"><h2>${icon("shield")}입장 코드 <small>발표회 당일에 써요</small></h2>
+      <div class="ad-col"><div class="card panel code-card"><h2>${icon("shield")}입장 코드 <small>발표회 당일에 써요</small></h2>
         <p>컴퓨터실 큰 화면에만 띄워 주세요. 학생은 학번·이름과 이 코드를 넣고 입장해요.</p>
         <div class="code-big num" data-code>${esc(priv.labCode || "----")}</div>
         <div class="row-acts"><button type="button" class="btn primary" data-show-code>${icon("expand")}크게 띄우기</button><button type="button" class="btn" data-newcode>${icon("refresh")}새 코드로 바꾸기</button></div>
@@ -89,6 +90,11 @@ async function ops(box) {
           <form class="row-acts" data-guest novalidate><input class="input num" name="guestCode" value="${esc(priv.guestCode || "01010")}" maxlength="5" inputmode="numeric" autocomplete="off" aria-label="게스트 코드" style="max-width:140px"><button class="btn sm" type="submit">${icon("check")}저장</button></form>
           <p class="mini-hint">선생님은 입장 화면의 학번 칸에 이 번호를 넣어요. 선생님 별점은 평가 데이터에서 빠져요.</p></details>
       </div>
+      <div class="card panel qr-card"><h2>${icon("megaphone")}홍보용 QR 코드 <small>홍보지·포스터에 넣어요</small></h2>
+        <div class="qr-row"><img class="qr-img" src="assets/qr.png" alt="게임 포털 주소 QR 코드" width="112" height="112">
+          <div><p>휴대폰 카메라로 찍으면 이 포털 첫 화면이 열려요.</p>
+          <div class="row-acts"><a class="btn" href="assets/qr.png" download="하이브리드-게임포털-QR.png">${icon("download")}QR 내려받기</a><button type="button" class="btn ghost" data-copy-url>${icon("copy")}주소 복사</button></div></div></div>
+      </div></div>
     </div>
     <form class="card panel set-form" data-f novalidate>
       <h2>${icon("edit")}문구와 마감</h2><p>고친 뒤 화면 아래 <b>저장</b>을 눌러야 반영돼요.</p>
@@ -152,6 +158,7 @@ async function ops(box) {
   })();
   // 입장 코드
   const savePriv = (patch) => db.doc("portal/private").set({ labCode: priv.labCode, guestCode: priv.guestCode || "01010", ...patch });
+  $("[data-copy-url]", box).addEventListener("click", async () => { const ok = await copyText(SITE_URL); toast(ok ? "포털 주소를 복사했어요" : "복사하지 못했어요", !ok); });
   $("[data-newcode]", box).addEventListener("click", async (e) => {
     if (!(await confirmBox("입장 코드를 새로 만들까요?", "이미 입장한 사람은 그대로이고, 새로 입장하는 사람은 새 코드를 넣어야 해요.", { ok: "새로 만들기" }))) return;
     const code = code4(), btn = e.currentTarget; busy(btn, true, "바꾸는 중…");

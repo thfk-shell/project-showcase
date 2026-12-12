@@ -883,6 +883,15 @@ html:has(.set-form.dirty) { scroll-padding-bottom: 110px; }
   .pz-tag { position: absolute; right: 12px; top: 12px; }
 }
 
+/* 홍보용 QR */
+.ad-col { display: grid; align-content: start; }
+.ad-col > .panel + .panel { margin-top: 16px; }
+.qr-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; }
+.qr-row p { margin: 0 0 10px; color: var(--ink-2); }
+.qr-img { width: 112px; height: 112px; border-radius: 12px; border: 1px solid var(--line); background: #fff; image-rendering: pixelated; }
+.qr-card h2 small { font-size: var(--fs-13); font-weight: 600; color: var(--muted); margin-left: 4px; }
+@media (max-width: 720px) { .qr-row { grid-template-columns: 1fr; justify-items: start; } }
+
 /* 불러오는 중 점 세 개 */
 .loader { display: inline-flex; gap: 7px; }
 .loader i { width: 10px; height: 10px; border-radius: 50%; background: #cfc8ff; animation: dots 1s var(--e-in-out) infinite; }
@@ -980,3 +989,24 @@ html:has(.set-form.dirty) { scroll-padding-bottom: 110px; }
   .logo > span:not(.logo-mark) { display: none; }
   .nav a { padding: 0 12px; }
 }
+
+/* 발표회 D-day */
+.hero-stats .dday { display: inline-block; margin-left: 4px; padding: 0 7px 1px; border-radius: 999px; background: var(--violet); color: #fff; font-size: 11.5px; font-weight: 850; line-height: 18px; }
+
+/* 게임이 적을 때 빈칸을 채우는 '오고 있어요' 카드 */
+.soon-card { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 240px; padding: 24px; border-radius: var(--r-lg); border: 2px dashed var(--line); background: repeating-linear-gradient(135deg, transparent 0 14px, rgba(106, 76, 240, .035) 14px 28px); color: var(--muted); text-align: center; word-break: keep-all; }
+.soon-card b { color: var(--ink-2); font-size: var(--fs-17); }
+.soon-card > span:last-child { font-size: var(--fs-14); max-width: 28ch; text-wrap: balance; }
+.soon-art { width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; background: var(--violet-soft); color: var(--violet-ink); margin-bottom: 4px; }
+.soon-art svg { width: 26px; height: 26px; }
+@media (prefers-reduced-motion: no-preference) { .soon-art { animation: soon-bob 3.2s var(--e-out) infinite; } .soon-card.s3:nth-child(even) .soon-art { animation-delay: -1.6s; } }
+@keyframes soon-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@media (min-width: 981px) { .soon-card.s3 { display: flex; } }
+@media (min-width: 721px) and (max-width: 980px) { .soon-card.s2 { display: flex; } }
+@media (max-width: 720px) { .soon-card.s1 { display: flex; min-height: 150px; } }
+.board .slide.soon-slide { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; box-shadow: none; border: 2px dashed var(--line); background: repeating-linear-gradient(135deg, var(--surface) 0 16px, var(--bg) 16px 32px); color: var(--muted); text-align: center; padding: 20px; word-break: keep-all; }
+.board .slide.soon-slide b { color: var(--ink-2); font-size: var(--fs-20); }
+
+/* 인터넷 연결 끊김 */
+.netbar { position: fixed; left: 50%; translate: -50% 0; top: calc(var(--header-h, 68px) + 10px); z-index: 90; display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; background: #a3123f; color: #fff; font-weight: 700; font-size: var(--fs-14); box-shadow: var(--sh-3); max-width: calc(100vw - 32px); animation: rise-in 260ms var(--e-pop) both; }
+.netbar svg { width: 18px; height: 18px; flex: none; }
