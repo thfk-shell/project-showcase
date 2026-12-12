@@ -2,7 +2,8 @@
 import {
   $, $$, esc, safeImg, icon, LOGO_MARK, AD_SECONDS, IDLE_MS, LIMITS, DEFAULT_RULES, MENU_URL, PLAY_TIME,
   avg, nf, nf1x, scoreText, shuffle, reduced, coarse, toast, openDialog, confirmBox, busy, copyText,
-  initFirebase, api, auth, mountGame, when, relTime, starRow, avatarHtml, swap, revealOnScroll, countUp, ms
+  initFirebase, api, auth, mountGame, when, relTime, starRow, avatarHtml, swap, revealOnScroll, countUp, ms,
+  ops, FEAT_DEFAULT, whoKey, mySeat, rankList, rankRows
 } from "./lib.js";
 
 const S = {
@@ -10,7 +11,8 @@ const S = {
   catalog: {}, order: [], stats: {}, ads: [], loaded: false, loadErr: "",
   q: "", play: null, last: null, board: null, idle: null,
   thumbs: {}, peeks: {}, profiles: {}, homeScroll: 0, backFrom: "",
-  my: { gids: [], reviews: [], read: {}, unsub: null, uid: "", first: true }
+  my: { gids: [], reviews: [], read: {}, unsub: null, uid: "", first: true },
+  feat: { ...FEAT_DEFAULT }, featOk: false, unmount: null, unmountFor: "", lastDone: null
 };
 window.__portal = S; // 점검용 (화면 상태 확인)
 const app = $("#app");
@@ -43,9 +45,18 @@ api.watchConfig(async (cfg) => {
   if (cfg && (cfg.siteOpen || isAdmin()) && !S.loaded && S.authReady) { await loadPublic(); syncInbox(); }
   const a = parse().a;
   if (first) route();
-  else if (["studio", "admin"].includes(a)) { if (S.onCfg) S.onCfg(cfg); }
+  else if (["studio", "admin", "staff", "rank"].includes(a)) { if (S.onCfg) S.onCfg(cfg); }
   else if (!S.play && a !== "after") { lastRoute = ""; route(); }
 }, (err) => { S.cfg = null; S.cfgErr = (err && err.code) || "error"; route(); });
+/* 랭킹·좌석 기능 켜기 (새 보안 규칙을 게시하기 전에는 읽기가 막혀 모두 꺼진 것으로 본다) */
+ops.watchFeatures((f, ok) => {
+  const before = JSON.stringify(S.feat);
+  S.feat = { ...FEAT_DEFAULT, ...f }; S.featOk = ok;
+  if (JSON.stringify(S.feat) === before) return;
+  if (S.onFeat) S.onFeat(S.feat);
+  const a = parse().a;
+  if (S.cfg !== undefined && S.authReady && !S.play && ["", "g", "dev"].includes(a)) { lastRoute = ""; route(); }
+});
 window.addEventListener("hashchange", () => route(true));
 window.addEventListener("scroll", () => { const t = $(".top"); if (t) t.classList.toggle("scrolled", scrollY > 8); }, { passive: true });
 
@@ -74,6 +85,8 @@ async function route(fromHash) {
   // 플레이 중에 주소가 바뀌면(뒤로 가기 등) 그 판을 끝낸다
   if (S.play && r.a !== "play") { finishPlay(true); return; }
   closePanel();
+  if (S.unmount && S.unmountFor !== r.a + "/" + r.b) { const u = S.unmount; S.unmount = null; S.onFeat = null; try { u(); } catch (e) {} }
+  if (r.a === "staff") return mod("staff", r);
   if (r.a === "studio") return mod("studio", r);
   if (r.a === "admin") return mod("admin", r);
   if (S.cfg === null) return showPrep();
@@ -81,6 +94,7 @@ async function route(fromHash) {
   if (!S.loaded) await loadPublic();
   if (r.a === "play") return startPlayView(r.b);
   if (r.a === "after") return afterView(r.b);
+  if (r.a === "rank") return mod("rank", r);
   if (mode() === "lab" && !entered() && !browseOnly() && !isAdmin() && !isDev()) return gateView();
   const key = r.a === "g" ? "g/" + r.b : r.a === "dev" ? "dev/" + r.b : "home";
   if (key === lastRoute && $("#main")) { if (r.a === "g" && r.c) focusReview(r.c); return; }
@@ -106,8 +120,8 @@ async function route(fromHash) {
 }
 async function mod(name, r) {
   stopBoard(); disarmIdle(); lastRoute = name;
-  const m = await import(name === "studio" ? "./studio.js" : "./admin.js");
-  m.render(app, { S, r, header, footer, route, reload: reloadPublic, api });
+  const m = await import("./" + name + ".js");
+  m.render(app, { S, r, header, footer, route, reload: reloadPublic, api, gameById, games, isAdmin, parse, armIdle });
   syncNav();
 }
 
@@ -117,6 +131,7 @@ function header() {
   const nav = [
     `<a href="#/" data-nav="home" aria-label="홈">${icon("home")}<span>홈</span></a>`,
     `<a href="#/" data-nav="games" data-scroll="games" aria-label="게임 둘러보기">${icon("grid")}<span>게임 둘러보기</span></a>`,
+    S.feat.rankOn ? `<a href="#/rank" data-nav="rank" aria-label="랭킹">${icon("podium")}<span>랭킹</span></a>` : "",
     (isDev() || isAdmin()) ? `<a href="#/studio" data-nav="studio" aria-label="개발자 스튜디오">${icon("code")}<span>개발자 스튜디오</span></a>` : "",
     isAdmin() ? `<a href="#/admin" data-nav="admin" aria-label="관리자">${icon("shield")}<span>관리자</span></a>` : ""
   ].join("");
@@ -134,10 +149,10 @@ function header() {
 }
 function myNick() { const p = S.user && S.profiles[S.user.uid]; return p ? p.nick : ""; }
 function footer() {
-  return `<footer class="foot"><div class="wrap"><span>2026 하이브리드 동아리 · 게임 포털</span><span class="row-acts">${mode() === "lab" ? `<button class="linkbtn" data-act="rules">컴퓨터실 이용 규칙</button>` : ""}<a href="${MENU_URL}" target="_blank" rel="noopener noreferrer">게임 형식 메뉴판</a><a href="#/studio">개발자 스튜디오</a></span></div></footer>`;
+  return `<footer class="foot"><div class="wrap"><span>2026 하이브리드 동아리 · 게임 포털</span><span class="row-acts">${mode() === "lab" ? `<button class="linkbtn" data-act="rules">컴퓨터실 이용 규칙</button>` : ""}<a href="${MENU_URL}" target="_blank" rel="noopener noreferrer">게임 형식 메뉴판</a><a href="#/studio">개발자 스튜디오</a>${S.feat.seatOn || S.feat.rankOn ? `<a href="#/staff">안내 부원</a>` : ""}</span></div></footer>`;
 }
 function syncNav() {
-  const r = parse(), cur = r.a === "studio" ? "studio" : r.a === "admin" ? "admin" : "home";
+  const r = parse(), cur = ["studio", "admin", "rank", "staff"].includes(r.a) ? r.a : "home";
   $$(".nav a").forEach((a) => { if (a.dataset.nav === cur) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   setTitle(r);
 }
@@ -149,6 +164,8 @@ function setTitle(r) {
   else if (r.a === "dev") { const m = makers().find((x) => x.uid === r.b); const n = (S.profiles[r.b] && S.profiles[r.b].nick) || (m && m.name) || ""; t = n ? n + "의 게임" : ""; }
   else if (r.a === "studio") t = "개발자 스튜디오";
   else if (r.a === "admin") t = "관리자";
+  else if (r.a === "rank") t = "랭킹";
+  else if (r.a === "staff") t = "운영 화면";
   document.title = t ? t + " · " + base : base;
 }
 // 발표회까지 남은 날 (한국 시간 기준)
@@ -204,6 +221,7 @@ function gateView() {
   stopBoard(); disarmIdle(); lastRoute = "gate";
   app.innerHTML = `<main class="gate" id="main"><form class="gate-card card" novalidate>
     <div class="logo">${LOGO_MARK}<span>하이브리드 게임 포털</span></div>
+    ${S.feat.seatOn && mySeat() ? `<span class="seat-chip">${icon("seat")}이 컴퓨터는 <b class="num">${mySeat()}</b>번 자리</span>` : ""}
     <h1>게임 포털에 입장해요</h1>
     <p>학번과 이름, 컴퓨터실 화면에 있는 입장 코드를 넣어 주세요.</p>
     <div class="gate-form">
@@ -235,6 +253,9 @@ function gateView() {
       await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
       await api.enter({ sn, name, code, guest });
       sessionStorage.setItem("ks-entered", auth.currentUser.uid);
+      sessionStorage.setItem("ks-who", await whoKey(guest ? "guest" : sn, name));
+      const seat = S.feat.seatOn ? mySeat() : 0;
+      if (seat) ops.takeSeat(seat).then(() => sessionStorage.setItem("ks-seat-on", String(seat))).catch(() => {});
       sessionStorage.removeItem("ks-browse");
       sessionStorage.removeItem("ks-notice");
       S.user = auth.currentUser; S.role = { kind: "visitor" };
@@ -265,8 +286,10 @@ function portalIntro() {
 }
 async function endSession() {
   disarmIdle();
-  sessionStorage.removeItem("ks-entered");
-  sessionStorage.removeItem("ks-notice");
+  const seat = Number(sessionStorage.getItem("ks-seat-on")) || 0;
+  if (seat) { try { await ops.releaseSeat(seat, S.lastDone); } catch (e) {} }
+  S.lastDone = null;
+  ["ks-entered", "ks-notice", "ks-who", "ks-seat-on"].forEach((k) => sessionStorage.removeItem(k));
   try { await api.signOut(); } catch (e) {}
   S.user = null; S.role = { kind: "visitor" };
   lastRoute = ""; location.hash = "#/"; route();
@@ -700,6 +723,9 @@ function detailView(gid, rid) {
         ${g.desc ? `<section class="d-sec" data-rise aria-labelledby="ds-h"><h2 id="ds-h">${icon("info")}게임 소개</h2><div class="clamp" data-clamp><p class="d-text">${esc(g.desc)}</p></div></section>` : ""}
         ${g.howto ? `<section class="d-sec" data-rise aria-labelledby="ht-h"><h2 id="ht-h">${icon("pad")}플레이 방법</h2><p class="d-text">${esc(g.howto)}</p></section>` : ""}
         ${(g.notes || []).length ? `<section class="d-sec" data-rise aria-labelledby="nt-h"><h2 id="nt-h">${icon("history")}업데이트 내역</h2><ol class="notes">${g.notes.map((n, k) => `<li class="${k === 0 ? "latest" : ""}"><span class="num">${esc(n.at || "")}</span><p>${esc(n.text || "")}</p></li>`).join("")}</ol></section>` : ""}
+        ${S.feat.rankOn ? `<section class="d-sec" data-rise aria-labelledby="rk-h" id="ranking"><h2 id="rk-h">${icon("podium")}랭킹 <small>${rule.better === "low" ? "빠를수록" : "높을수록"} 위 · 한 사람당 최고 기록 하나</small></h2>
+          <ol class="rk-list" data-rank><li class="rk-row skel"></li><li class="rk-row skel"></li><li class="rk-row skel"></li></ol>
+          <a class="rk-all" href="#/rank">${icon("podium")}모든 게임 랭킹 보기${icon("right")}</a></section>` : ""}
         <section class="d-sec" data-rise aria-labelledby="rv-h" id="reviews"><h2 id="rv-h">${icon("message")}별점과 한줄평</h2>
           <div class="rating-sum">${ratingSummary(st)}</div>
           <div class="rv-tools" data-rvtools hidden><div class="seg" role="group" aria-label="정렬">${[["new", "최신순"], ["high", "별점 높은 순"], ["low", "별점 낮은 순"]].map(([k, l], i) => `<button type="button" data-sort="${k}" aria-pressed="${i === 0}">${l}</button>`).join("")}</div></div>
@@ -749,6 +775,18 @@ function detailView(gid, rid) {
     gal.addEventListener("click", (e) => { const b = e.target.closest("[data-lb]"); if (b) lightbox(items, Number(b.dataset.lb), b); });
   }).catch(() => { const gal = $("[data-gallery]", main); if (gal) gal.innerHTML = ""; });
   loadReviews(g, main, rid);
+  if (S.feat.rankOn) loadRanking(g, main);
+}
+/* 게임 상세의 랭킹 TOP 10 */
+async function loadRanking(g, main) {
+  const box = $("[data-rank]", main); if (!box) return;
+  const rule = g.scoreRule || { better: "high" };
+  try {
+    const top = rankList(await ops.runs(g.id, rule.better, 15), rule.better, 10);
+    if (!document.contains(box)) return;
+    box.innerHTML = top.length ? rankRows(top, rule) : `<li class="rk-empty">${icon("trophy")}<span>아직 기록이 없어요. 플레이하고 첫 1등이 되어 보세요!</span></li>`;
+    if (top.length) { const t = $(".d-meta li:last-child span", main); if (t) t.innerHTML = `<span class="num">${esc(scoreText(top[0].score, rule))}</span> · ${esc(top[0].nick || "익명")}`; }
+  } catch (e) { const sec = $("#ranking", main); if (sec) sec.remove(); }
 }
 function devLink(g, name, size) {
   const inner = `${avatarHtml(devAvatar(g.devUid, g.devName), { size })}<span>${esc(name)}</span><span class="dl-k">개발자</span>`;
@@ -994,6 +1032,8 @@ async function startPlayView(gid) {
     const html = await api.file(gid);
     if (!S.play || S.play.stage !== stage) return;
     S.play.pid = pid;
+    const seat = Number(sessionStorage.getItem("ks-seat-on")) || 0;
+    if (seat) ops.seatGame(seat, gid).catch(() => {});
     const host = stage.lastElementChild; host.innerHTML = "";
     S.play.runner = mountGame(host, html, {
       onScore: (v) => { const p = $("[data-pill]", stage); p.classList.add("got"); p.innerHTML = icon("trophy") + `<span>점수 ${esc(scoreText(v, g.scoreRule))} 기록됨</span>`; }
@@ -1018,10 +1058,28 @@ async function finishPlay(fromNav) {
   const score = p.runner ? p.runner.score : null;
   teardownPlay();
   if (!p.pid) { location.hash = "#/"; return; }
-  try { await api.endPlay(p.pid, score); } catch (e) { /* 점수 범위 초과 등: 점수 없이 끝낸다 */ try { await api.endPlay(p.pid, null); } catch (_) {} }
-  S.last = { pid: p.pid, gid: p.gid, score };
+  let kept = score;
+  try { await api.endPlay(p.pid, score); } catch (e) { /* 점수 범위 초과 등: 점수 없이 끝낸다 */ kept = null; try { await api.endPlay(p.pid, null); } catch (_) {} }
+  S.lastDone = { gid: p.gid, rank: 0 };
+  S.last = { pid: p.pid, gid: p.gid, score, rankP: kept != null ? recordRun(p.gid, p.pid, kept) : null };
   if (fromNav) history.replaceState(null, "", "#/after/" + p.pid); else location.replace("#/after/" + p.pid);
   route();
+}
+/* 랭킹 기록: 점수가 남은 판은 모두 기록하고, 지금 몇 등인지 확인한다. 추가 간식 대상이면 안내 부원 화면에 올린다 */
+async function recordRun(gid, pid, score) {
+  try {
+    const g = S.catalog[gid] || {}, better = (g.scoreRule && g.scoreRule.better) || "high";
+    const who = sessionStorage.getItem("ks-who") || "", seat = Number(sessionStorage.getItem("ks-seat-on")) || 0;
+    await ops.addRun(gid, pid, { score, who, seat });
+    const top = rankList(await ops.runs(gid, better, 15), better, 10), me = top.find((x) => x.id === pid);
+    const rank = me ? me.rank : 0;
+    if (S.lastDone && S.lastDone.gid === gid) S.lastDone.rank = rank;
+    let reward = false;
+    if (rank && S.feat.rankOn && entered() && S.feat.rewardTop && rank <= S.feat.rewardTop) {
+      try { await ops.addReward(pid, { gid, rank, score, who, seat }); reward = true; } catch (e) {}
+    }
+    return { rank, reward, seat };
+  } catch (e) { return null; }
 }
 function teardownPlay() {
   const p = S.play; if (!p) return;
@@ -1039,11 +1097,12 @@ async function afterView(pid) {
   let st = {};
   try { st = (await api.stats())[L.gid] || {}; } catch (e) {}
   const rule = g.scoreRule || { better: "high" };
-  const record = L.score != null && (st.best == null || (rule.better === "low" ? L.score < st.best : L.score > st.best));
+  const record = !S.feat.rankOn && L.score != null && (st.best == null || (rule.better === "low" ? L.score < st.best : L.score > st.best));
   app.innerHTML = header() + `<main class="after" id="main"><form class="after-card card" novalidate>
     <div class="after-head"><img src="${safeImg(g.icon)}" alt="" width="64" height="64"><div><h1>${esc(g.title || "게임")}, 어땠나요?</h1><p>별점과 한줄평을 남겨 주세요</p></div></div>
     ${L.score != null ? `<div class="result"><span>이번 기록</span><b class="num" data-score>${esc(scoreText(L.score, rule))}</b></div>` : ""}
     ${record ? `<div class="record" role="status"><span class="confetti" aria-hidden="true">${Array.from({ length: 14 }, (_, k) => `<i style="--k:${k}"></i>`).join("")}</span><strong>새 기록! 지금 1등이에요</strong><span>별점을 남기면 랭킹에 올라가요. 안내하는 부원에게 화면을 보여 주세요.</span></div>` : ""}
+    ${S.feat.rankOn && L.rankP ? `<div data-rankbox aria-live="polite"></div>` : ""}
     <fieldset class="rate"><legend>별점</legend>${[1, 2, 3, 4, 5].map((n) => `<label data-n="${n}"><input type="radio" name="stars" value="${n}" aria-label="별 ${n}개"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.8 2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9L12 2.8Z"/></svg></label>`).join("")}</fieldset>
     <p class="rate-hint" data-hint>별을 눌러 주세요</p>
     <label class="field"><span>한줄평 <small>선택</small></span><textarea class="textarea" name="text" maxlength="${LIMITS.review}" rows="2" placeholder="예: 은행잎 피하는 게 생각보다 짜릿해요!"></textarea><span class="counter num" data-cnt>0 / ${LIMITS.review}</span></label>
@@ -1063,6 +1122,13 @@ async function afterView(pid) {
   $(".rate", f).addEventListener("mouseleave", () => paint(stars));
   f.text.addEventListener("input", () => { $("[data-cnt]", f).textContent = f.text.value.length + " / " + LIMITS.review; });
   $("[data-skip]", f).addEventListener("click", () => afterDone(false));
+  if (S.feat.rankOn && L.rankP) L.rankP.then((res) => {
+    const box = $("[data-rankbox]", f); if (!box || !res || !res.rank) return;
+    const n = res.rank;
+    box.outerHTML = `<div class="record${n > 1 ? " minor" : ""}" role="status">${n <= 3 && !reduced() ? `<span class="confetti" aria-hidden="true">${Array.from({ length: n === 1 ? 14 : 8 }, (_, k) => `<i style="--k:${k}"></i>`).join("")}</span>` : ""}
+      <strong>${n === 1 ? "새 기록! 이 게임 1등이에요" : `랭킹 ${n}등에 올랐어요!`}</strong>
+      <span>${res.reward ? `나갈 때 안내하는 부원에게 이 화면을 보여 주세요. <b>추가 간식</b>을 받아요${res.seat ? ` (${res.seat}번 자리)` : ""}.` : "닉네임을 남기면 랭킹에 닉네임이 보여요."}</span></div>`;
+  });
   f.addEventListener("submit", async (e) => {
     e.preventDefault(); err.hidden = true;
     if (!stars) { err.textContent = "별점을 골라 주세요."; err.hidden = false; $(".rate input", f).focus(); return; }
@@ -1071,7 +1137,11 @@ async function afterView(pid) {
     const btn = $("button[type=submit]", f); busy(btn, true, "올리는 중…");
     try {
       const res = await api.review({ pid: L.pid, gid: L.gid, stars, text: f.text.value.trim().slice(0, LIMITS.review), nick, score: L.score, rule });
-      toast(res.isRecord ? "올렸어요. 랭킹 1등에 올랐어요!" : "올렸어요. 고마워요!");
+      if (nick && L.rankP) {
+        const rr = await L.rankP;
+        if (rr) { await ops.runNick(L.gid, L.pid, nick).catch(() => {}); if (rr.reward) await ops.rewardNick(L.pid, nick).catch(() => {}); }
+      }
+      toast(res.isRecord && !S.feat.rankOn ? "올렸어요. 랭킹 1등에 올랐어요!" : "올렸어요. 고마워요!");
       afterDone(true);
     } catch (ex) { busy(btn, false); err.textContent = "올리지 못했어요. 잠시 뒤 다시 눌러 주세요."; err.hidden = false; }
   });

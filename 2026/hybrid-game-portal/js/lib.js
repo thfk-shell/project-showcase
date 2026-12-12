@@ -94,7 +94,11 @@ const P = {
   history: '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v4.5h4.5M12 7.5V12l3 2"/>',
   bolt: '<path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12l1-8Z"/>',
   expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
-  medal: '<circle cx="12" cy="15" r="5.5"/><path d="M8.5 10.3 6 3h4l2 4 2-4h4l-2.5 7.3M12 12.8v4.4M10.6 14h1.4"/>'
+  medal: '<circle cx="12" cy="15" r="5.5"/><path d="M8.5 10.3 6 3h4l2 4 2-4h4l-2.5 7.3M12 12.8v4.4M10.6 14h1.4"/>',
+  podium: '<path d="M9 9h6v11H9zM3 13h6v7H3zM15 15h6v5h-6z"/><path d="m12 3 .9 1.8 2 .3-1.4 1.4.3 2L12 7.6l-1.8.9.3-2L9.1 5.1l2-.3L12 3Z"/>',
+  gift: '<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12"/><path d="M12 8c-1.5-3.5-6-4-6-1.5C6 8 9 8 12 8Zm0 0c1.5-3.5 6-4 6-1.5C18 8 15 8 12 8Z"/>',
+  seat: '<rect x="4" y="4" width="16" height="10" rx="2"/><path d="M9 18h6M12 14v4M7 21h10"/>',
+  tv: '<rect x="2.5" y="4" width="19" height="13" rx="2.5"/><path d="M8 21h8"/><path d="m10 8.5 4 2.5-4 2.5z" fill="currentColor" stroke="none"/>'
 };
 export function icon(name, cls = "") { return `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[name] || ""}</svg>`; }
 export const LOGO_MARK = '<span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10a5 5 0 0 1 4.9 6l-.6 3a3 3 0 0 1-5.2 1.4L14.5 16h-5l-1.6 1.4a3 3 0 0 1-5.2-1.4l-.6-3A5 5 0 0 1 7 7Z" fill="rgba(255,255,255,.18)"/><path d="M8 10.5v3M6.5 12h3"/><circle cx="15.5" cy="11" r=".9" fill="#fff" stroke="none"/><circle cx="17.6" cy="13.1" r=".9" fill="#fff" stroke="none"/></svg></span>';
@@ -322,6 +326,78 @@ export const api = {
     }
     try { await d("portal/private").get(); return { kind: "admin", email: user.email }; } catch (e) { return { kind: "other", email: user.email }; }
   }
+};
+
+/* ---------- 3차: 랭킹 · 좌석 · 운영 기기 ---------- */
+/* 컴퓨터실: 6열 × 4줄 = 24자리. 한 줄의 번호는 왼쪽부터 1·2 | 3·4 | 5·6 (짝 사이가 통로).
+   벽 쪽 자리(1·7·13·19, 6·12·18·24)는 통로가 없어 기본으로 '사용 안 함' */
+export const SEAT = { count: 24, cols: 6, wall: [1, 6, 7, 12, 13, 18, 19, 24], longMin: 10, doneMin: 5 };
+export const FEAT_DEFAULT = { rankOn: false, seatOn: false, rewardTop: 3, rewardCap: 2 };
+/* 같은 사람 구분용 표시: 학번·이름을 그대로 두지 않고 짧은 해시로만 (랭킹에서 한 사람은 최고 기록 하나만) */
+export async function whoKey(sn, name) {
+  try {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("hgp26|" + sn + "|" + String(name || "").replace(/\s+/g, "")));
+    return Array.from(new Uint8Array(buf).slice(0, 6), (b) => b.toString(16).padStart(2, "0")).join("");
+  } catch (e) { return ""; }
+}
+/* 이 컴퓨터의 자리 번호 (운영 화면에서 정함, 이 브라우저에만 저장) */
+export function mySeat() { try { const n = Number(localStorage.getItem("ks-seat")); return Number.isInteger(n) && n >= 1 && n <= 39 ? n : 0; } catch (e) { return 0; } }
+export function setMySeat(n) { try { if (n) localStorage.setItem("ks-seat", String(n)); else localStorage.removeItem("ks-seat"); return true; } catch (e) { return false; } }
+/* 랭킹 정리: 점수 순(같으면 먼저 낸 기록이 위) → 같은 사람은 최고 기록 하나만 → 같은 점수는 같은 등수 */
+export function rankList(runs, better, n = 10) {
+  const low = better === "low";
+  const sorted = runs.slice().sort((a, b) => (low ? a.score - b.score : b.score - a.score) || ms(a.at) - ms(b.at));
+  const seen = new Set(), out = [];
+  for (const r of sorted) {
+    if (r.who) { if (seen.has(r.who)) continue; seen.add(r.who); }
+    const prev = out[out.length - 1];
+    out.push({ ...r, rank: prev && prev.score === r.score ? prev.rank : out.length + 1 });
+    if (out.length >= n) break;
+  }
+  return out;
+}
+export function rankRows(top, rule, { mine = "" } = {}) {
+  return top.map((x) => `<li class="rk-row r${x.rank <= 3 ? x.rank : ""}${x.id === mine ? " me" : ""}"><span class="rk-n num" aria-label="${x.rank}등">${x.rank <= 3 ? icon("medal") : ""}<b>${x.rank}</b></span><span class="rk-nick">${esc(x.nick || "익명")}</span><span class="rk-score num">${esc(scoreText(x.score, rule))}</span><span class="rk-when">${esc(relTime(x.at))}</span></li>`).join("");
+}
+export function elapsedMin(ts) { const t = ms(ts); return t ? Math.max(0, Math.floor((Date.now() - t) / 60000)) : 0; }
+export const ops = {
+  watchFeatures(cb) { return d("portal/features").onSnapshot((s) => cb(s.exists ? s.data() : {}, true), () => cb({}, false)); },
+  saveFeatures(f) { return d("portal/features").set({ rankOn: !!f.rankOn, seatOn: !!f.seatOn, rewardTop: f.rewardTop | 0, rewardCap: f.rewardCap | 0, updatedAt: TS() }); },
+  runsRef(gid) { return db.collection("portal_ranks").doc(gid).collection("runs"); },
+  async runs(gid, better, n = 15) {
+    const qs = await ops.runsRef(gid).orderBy("score", better === "low" ? "asc" : "desc").limit(n).get();
+    return qs.docs.map((x) => ({ id: x.id, ...x.data() }));
+  },
+  watchRuns(gid, better, n, cb, onErr) {
+    return ops.runsRef(gid).orderBy("score", better === "low" ? "asc" : "desc").limit(n)
+      .onSnapshot((qs) => cb(qs.docs.map((x) => ({ id: x.id, ...x.data() })), qs), onErr || (() => {}));
+  },
+  addRun(gid, pid, { score, who, seat }) { return ops.runsRef(gid).doc(pid).set({ score, nick: "", who: who || "", seat: seat || 0, uid: auth.currentUser.uid, at: TS() }); },
+  runNick(gid, pid, nick) { return ops.runsRef(gid).doc(pid).update({ nick }); },
+  addReward(pid, { gid, rank, score, who, seat }) { return d("portal_rewards/" + pid).set({ gid, rank, score, nick: "", who: who || "", seat: seat || 0, uid: auth.currentUser.uid, at: TS(), given: false, givenAt: null }); },
+  rewardNick(pid, nick) { return d("portal_rewards/" + pid).update({ nick }); },
+  watchRewards(cb, onErr) { return db.collection("portal_rewards").orderBy("at", "desc").limit(300).onSnapshot((qs) => cb(qs.docs.map((x) => ({ id: x.id, ...x.data() }))), onErr); },
+  giveReward(pid, given) { return d("portal_rewards/" + pid).update({ given, givenAt: given ? TS() : null }); },
+  watchSeats(cb, onErr) { return db.collection("portal_seats").onSnapshot((qs) => cb(qs.docs.map((x) => ({ n: Number(x.id), ...x.data() })).filter((x) => x.n > 0).sort((a, b) => a.n - b.n)), onErr); },
+  setSeat(n, state) { return d("portal_seats/" + n).set({ state, since: TS(), uid: "", gid: "", last: null }); },
+  staffSeat(n, state, keepLast) { return d("portal_seats/" + n).update({ state, since: TS(), uid: "", gid: "", ...(keepLast ? {} : { last: null }) }); },
+  takeSeat(n) { return d("portal_seats/" + n).update({ state: "busy", uid: auth.currentUser.uid, since: TS() }); },
+  seatGame(n, gid) { return d("portal_seats/" + n).update({ gid }); },
+  releaseSeat(n, last) { return d("portal_seats/" + n).update({ state: "free", uid: "", gid: "", since: TS(), last: last ? { at: TS(), gid: last.gid || "", rank: last.rank | 0 } : null }); },
+  async isStaff(user) {
+    if (!user) return false;
+    try { return (await d("portal_staff/" + user.uid).get()).exists; } catch (e) { return false; }
+  },
+  async staffJoin(code, label) {
+    if (auth.currentUser) await auth.signOut();
+    await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+    const cred = await auth.signInAnonymously();
+    try { await d("portal_staff/" + cred.user.uid).set({ code, label: label || "", at: TS() }); }
+    catch (e) { await auth.signOut(); throw e; }
+  },
+  async staffLeave() { const u = auth.currentUser; if (u) { try { await d("portal_staff/" + u.uid).delete(); } catch (e) {} } await auth.signOut(); },
+  async staffList() { const qs = await db.collection("portal_staff").get(); return qs.docs.map((x) => ({ id: x.id, ...x.data() })); },
+  dropStaff(id) { return d("portal_staff/" + id).delete(); }
 };
 
 /* ---------- 이미지 처리: 해상도를 먼저 줄이고, 그래도 크면 화질을 조금씩 ---------- */
