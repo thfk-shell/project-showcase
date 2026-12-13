@@ -1,16 +1,34 @@
-/* 안내 부원 운영 화면 (#/staff): 좌석 지도(실시간) · 추가 간식 지급 · 이 기기 설정
-   운영 코드로 등록한 기기와 관리자 계정만 쓸 수 있다. 학번·이름은 이 화면에 나오지 않는다 */
-import { $, $$, esc, safeImg, icon, nf, scoreText, relTime, toast, openDialog, confirmBox, busy, auth, ops, SEAT, mySeat, setMySeat, elapsedMin, ms } from "./lib.js";
+/* 안내 부원 운영 화면 (#/staff): 좌석·대기 줄 · 앞문(도장·키캡·추가 간식) · 준비 점검 · 이 기기
+   + 좌석 PC 빠른 설정 (#/seat/9). 운영 코드로 등록한 기기와 관리자 계정만 쓸 수 있다. 학번·이름은 이 화면에 나오지 않는다 */
+import { $, $$, esc, safeImg, icon, nf, scoreText, relTime, toast, openDialog, confirmBox, busy, auth, ops, SEAT, STAMP, APP_V, mySeat, setMySeat, elapsedMin, ms, pickSeats } from "./lib.js";
 
-const TABS = [["", "좌석", "seat"], ["rewards", "추가 간식", "gift"], ["device", "이 기기", "monitor"]];
+const TABS = [["", "좌석·대기", "seat"], ["door", "앞문", "stamp"], ["ready", "준비 점검", "list"], ["device", "이 기기", "monitor"]];
 const STATE = { free: "빈자리", held: "안내 중", busy: "사용 중", off: "사용 안 함" };
+const SUB = {
+  "": "뒷문: 몇 명이 왔는지 누르면 대기 줄에 들어가고, 앉을 자리를 추천해 줘요. 좌석은 실시간으로 바뀌어요.",
+  door: "앞문: 자리 번호를 듣고 도장을 찍은 뒤 '도장 줌'을 눌러요. 키캡과 랭킹 추가 간식도 여기서 줘요.",
+  ready: "발표회 30분 전에 여기서 모든 기기와 설정을 확인해요. 전광판 띠 문구와 키캡 수도 여기서 정해요.",
+  device: "이 기기를 좌석 PC로 정하거나 운영 모드를 끝내요."
+};
+const CHECK = [
+  ["tv", "큰 화면(TV)에 랭킹 전광판을 띄우고 전체 화면으로 했어요"],
+  ["pings", "아래 '기기 신호'에서 쓰는 좌석 PC가 모두 초록색이에요"],
+  ["gate", "좌석 PC마다 입장 화면에 자리 번호가 보여요"],
+  ["admin", "관리자 설정: 사이트 공개 · 컴퓨터실 모드 · 랭킹 · 좌석이 모두 켜져 있어요"],
+  ["code", "입장 코드를 전광판(관리자 계정)이나 칠판에 보이게 했어요"],
+  ["stuff", "도장판 · 도장 · 인주 · 간식 · 키캡을 앞문에 놓고, 키캡 수를 아래에 넣었어요"],
+  ["tablets", "뒷문 · 앞문 태블릿이 운영 화면에 들어와 있어요"],
+  ["sound", "음악은 스피커로, 게임 소리는 모두 꺼져 있어요"],
+  ["test", "'시험 축하 화면'을 한 번 띄워서 전광판이 반응하는지 봤어요"]
+];
 
 export function render(app, ctx) {
   const { S, r, header, footer, isAdmin } = ctx;
-  S.unmountFor = "staff/" + r.b;
+  S.unmountFor = r.a + "/" + r.b;
   app.innerHTML = header() + `<main class="console staff" id="main"><div class="wrap"><div class="card panel"><p>확인하는 중…</p></div></div></main>` + footer();
   (async () => {
     const ok = isAdmin() || (S.user && S.user.isAnonymous && (await ops.isStaff(S.user)));
+    if (r.a === "seat") return seatSetup(app, ctx, ok);
     if (ok && !S.loaded && S.cfg && (S.cfg.siteOpen || isAdmin())) { try { await ctx.reload(); } catch (e) {} }
     if (!document.contains($(".staff", app))) return;
     if (!ok) joinView(app, ctx); else mainView(app, ctx);
@@ -18,21 +36,25 @@ export function render(app, ctx) {
 }
 
 /* ---------- 운영 코드로 이 기기 등록 ---------- */
-function joinView(app, ctx) {
-  const { S, header, footer } = ctx;
-  app.innerHTML = header() + `<main class="gate" id="main"><form class="gate-card card" novalidate>
+function codeForm(title, lead, btn) {
+  return `<form class="gate-card card" novalidate>
     <div class="maint-art">${icon("seat")}</div>
-    <h1>안내 부원 운영 화면</h1>
-    <p>관리자에게 받은 <b>운영 코드</b>를 넣어 주세요. 이 기기에서 좌석과 추가 간식을 관리할 수 있어요.</p>
+    <h1>${title}</h1>
+    <p>${lead}</p>
     <div class="gate-form">
       <label class="field"><span>운영 코드</span><input class="input big num" name="code" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="000000" spellcheck="false" required></label>
-      <label class="field"><span>이 기기 이름 <small>선택 · 예: 뒷문 태블릿</small></span><input class="input" name="label" maxlength="20" autocomplete="off" spellcheck="false"></label>
+      <label class="field" data-labelf><span>이 기기 이름 <small>선택 · 예: 뒷문 태블릿</small></span><input class="input" name="label" maxlength="20" autocomplete="off" spellcheck="false"></label>
       <p class="note">${icon("shield")}<span>운영 코드는 입장 코드와 달라요. 학생에게 보이지 않게 해 주세요.</span></p>
       <p class="err" role="alert" hidden></p>
-      <button class="btn primary big" type="submit">${icon("login")}<span>운영 화면 열기</span></button>
+      <button class="btn primary big" type="submit">${icon("login")}<span>${btn}</span></button>
     </div>
     <div class="gate-foot"><a class="linkbtn" href="#/">포털 홈으로</a><button type="button" class="linkbtn" data-act="login">관리자 로그인</button></div>
-  </form></main>` + footer();
+  </form>`;
+}
+const codeErr = (ex) => ex && ex.code === "permission-denied" ? "운영 코드를 다시 확인해 주세요. 코드가 맞는데도 안 되면 관리자에게 알려 주세요." : "등록하지 못했어요. 인터넷 연결을 확인해 주세요.";
+function joinView(app, ctx) {
+  const { S, header, footer } = ctx;
+  app.innerHTML = header() + `<main class="gate" id="main">${codeForm("안내 부원 운영 화면", "관리자에게 받은 <b>운영 코드</b>를 넣어 주세요. 이 기기에서 좌석·대기 줄·도장·간식을 관리할 수 있어요.", "운영 화면 열기")}</main>` + footer();
   const f = $("form", app), err = $(".err", f);
   f.addEventListener("submit", async (e) => {
     e.preventDefault(); err.hidden = true;
@@ -48,8 +70,50 @@ function joinView(app, ctx) {
       ctx.route();
     } catch (ex) {
       S.user = auth.currentUser; S.entering = false; busy(btn, false);
-      err.textContent = ex && ex.code === "permission-denied" ? "운영 코드를 다시 확인해 주세요. 코드가 맞는데도 안 되면 관리자에게 알려 주세요." : "등록하지 못했어요. 인터넷 연결을 확인해 주세요.";
-      err.hidden = false; f.code.focus();
+      err.textContent = codeErr(ex); err.hidden = false; f.code.focus();
+    }
+  });
+}
+
+/* ---------- 좌석 PC 빠른 설정: 주소 #/seat/9 → 운영 코드 확인 후 이 컴퓨터를 9번 자리로 ---------- */
+function seatSetup(app, ctx, isStaffNow) {
+  const { S, r, header, footer } = ctx;
+  const n = Number(r.b);
+  const valid = Number.isInteger(n) && n >= 1 && n <= SEAT.count;
+  const doneView = () => {
+    app.innerHTML = header() + `<main class="gate" id="main"><div class="gate-card card seat-setup">
+      <div class="seat-big num" aria-hidden="true">${n}</div>
+      <h1>이 컴퓨터는 ${n}번 자리예요</h1>
+      <p>입장한 학생이 플레이하면 운영 화면 좌석 지도에서 ${n}번이 '사용 중'으로 바뀌어요.</p>
+      ${S.feat.seatOn ? "" : `<p class="note warn">${icon("info")}<span>지금은 좌석 기능이 꺼져 있어요. 관리자가 켜면 자리 번호가 입장 화면에 보여요.</span></p>`}
+      <p class="mini-hint">번호는 이 브라우저에만 저장돼요. 학교 컴퓨터를 다시 켜면 지워질 수 있으니 발표회 날 아침에 운영 화면 '준비 점검'에서 확인해 주세요.</p>
+      <a class="btn primary big" href="#/">${icon("check")}<span>입장 화면으로</span></a></div></main>` + footer();
+  };
+  if (!valid) {
+    app.innerHTML = header() + `<main class="gate" id="main"><div class="gate-card card"><div class="maint-art">${icon("alert")}</div><h1>자리 번호를 확인해 주세요</h1><p>주소 끝은 <b class="num">#/seat/1</b>부터 <b class="num">#/seat/${SEAT.count}</b>까지예요.</p><a class="btn" href="#/">포털 홈으로</a></div></main>` + footer();
+    return;
+  }
+  if (isStaffNow) { setMySeat(n); return doneView(); }
+  app.innerHTML = header() + `<main class="gate" id="main">${codeForm(`이 컴퓨터를 ${n}번 자리로 정해요`, "운영 코드를 넣으면 이 컴퓨터를 <b class=\"num\">" + n + "번</b> 자리로 정하고, 바로 학생용 입장 화면으로 돌아가요.", `${n}번 자리로 정하기`)}</main>` + footer();
+  const f = $("form", app), err = $(".err", f);
+  $("[data-labelf]", f).hidden = true;
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault(); err.hidden = true;
+    const code = f.code.value.trim();
+    if (!code) { err.textContent = "운영 코드를 넣어 주세요."; err.hidden = false; f.code.focus(); return; }
+    const btn = $("button[type=submit]", f); busy(btn, true, "확인하는 중…");
+    S.entering = true;
+    try {
+      ["ks-entered", "ks-who", "ks-seat-on"].forEach((k) => sessionStorage.removeItem(k));
+      await ops.staffJoin(code, `좌석 ${n}번 설정`);
+      if (!setMySeat(n)) throw Object.assign(new Error("storage"), { code: "storage" });
+      await ops.staffLeave();
+      S.user = null; S.role = { kind: "visitor" }; S.entering = false;
+      doneView(); toast(`이 컴퓨터를 ${n}번 자리로 정했어요`);
+    } catch (ex) {
+      try { if (auth.currentUser) await ops.staffLeave(); } catch (_) {}
+      S.user = null; S.role = { kind: "visitor" }; S.entering = false; busy(btn, false);
+      err.textContent = ex && ex.code === "storage" ? "이 브라우저에 저장하지 못했어요. 시크릿 창이 아닌지 확인해 주세요." : codeErr(ex); err.hidden = false; f.code.focus();
     }
   });
 }
@@ -57,45 +121,75 @@ function joinView(app, ctx) {
 /* ---------- 운영 화면 ---------- */
 function mainView(app, ctx) {
   const { S, r, header, footer, isAdmin, gameById } = ctx;
-  const tab = TABS.some((t) => t[0] === r.b) ? r.b : "";
+  const tab = r.b === "rewards" ? "door" : TABS.some((t) => t[0] === r.b) ? r.b : "";
   app.innerHTML = header() + `<main class="console staff" id="main"><div class="wrap">
-    <div class="console-head"><div><h1>운영 화면</h1><p>${tab === "rewards" ? "랭킹에 들어 추가 간식을 받을 사람이에요. 주고 나면 '지급 완료'를 눌러요." : tab === "device" ? "이 기기를 좌석 PC로 정하거나 운영 모드를 끝내요." : "좌석이 실시간으로 바뀌어요. 자리를 누르면 상태를 바꿀 수 있어요."}</p></div></div>
-    <nav class="tabs" aria-label="운영 메뉴">${TABS.map(([k, l, ic]) => `<a href="#/staff${k ? "/" + k : ""}" ${k === tab ? 'aria-current="page"' : ""}>${icon(ic)}${l}${k === "rewards" ? '<span class="cnt" data-pend hidden></span>' : ""}</a>`).join("")}</nav>
-    ${!S.featOk ? `<p class="note danger">${icon("alert")}<span>랭킹·좌석 기능 설정을 읽지 못했어요. 관리자가 새 보안 규칙(3차)을 게시했는지 확인해 주세요.</span></p>` : !S.feat.seatOn && tab === "" ? `<p class="note warn">${icon("info")}<span>좌석 자동 표시가 꺼져 있어요. 지금은 컴퓨터실 PC가 자리 상태를 바꾸지 않아요. (관리자 → 랭킹·좌석에서 켜요)</span></p>` : ""}
+    <div class="console-head"><div><h1>운영 화면</h1><p>${SUB[tab]}</p></div></div>
+    <nav class="tabs" aria-label="운영 메뉴">${TABS.map(([k, l, ic]) => `<a href="#/staff${k ? "/" + k : ""}" ${k === tab ? 'aria-current="page"' : ""}>${icon(ic)}${l}${k === "door" ? '<span class="cnt" data-pend hidden></span>' : k === "" ? '<span class="cnt" data-qn hidden></span>' : ""}</a>`).join("")}</nav>
+    ${!S.featOk ? `<p class="note danger">${icon("alert")}<span>랭킹·좌석 기능 설정을 읽지 못했어요. 관리자가 새 보안 규칙을 게시했는지 확인해 주세요.</span></p>` : !S.feat.seatOn && tab === "" ? `<p class="note warn">${icon("info")}<span>좌석 자동 표시가 꺼져 있어요. 지금은 컴퓨터실 PC가 자리 상태를 바꾸지 않아요. (관리자 → 랭킹·좌석에서 켜요)</span></p>` : ""}
     <div data-tab></div></div></main>` + footer();
   const box = $("[data-tab]", app);
-  const V = { seats: null, rewards: null, err: "" };
+  const V = { seats: null, rewards: null, queue: null, done: null, live: null, pings: null, err: "", qerr: "", derr: "", lerr: "" };
   const unsubs = [];
   let timer = 0;
   S.unmount = () => { unsubs.forEach((u) => { try { u(); } catch (e) {} }); clearInterval(timer); };
   const title = (gid) => { const g = gameById(gid); return g ? g.title : gid ? "게임" : ""; };
-  const gicon = (gid) => { const g = gameById(gid); return g ? `<img src="${safeImg(g.icon)}" alt="" width="22" height="22">` : ""; };
+  const gicon = (gid, sz = 22) => { const g = gameById(gid); return g ? `<img src="${safeImg(g.icon)}" alt="" width="${sz}" height="${sz}">` : ""; };
+  const sub = (fn) => { try { unsubs.push(fn()); } catch (e) {} };
+  const alive = () => document.contains(box);
 
   // 추가 간식: 탭 숫자는 어느 탭에서나
   let firstRew = true, known = new Set();
-  unsubs.push(ops.watchRewards((list) => {
+  sub(() => ops.watchRewards((list) => {
     V.rewards = list;
     const pend = list.filter((x) => !x.given);
     const b = $("[data-pend]", app); if (b) { b.textContent = pend.length; b.hidden = !pend.length; }
     if (!firstRew) pend.filter((x) => !known.has(x.id)).forEach((x) => toast(`추가 간식: ${x.seat ? x.seat + "번 자리 · " : ""}${title(x.gid)} ${x.rank}등`));
     list.forEach((x) => known.add(x.id)); firstRew = false;
-    if (tab === "rewards") drawRewards();
-  }, (e) => { V.err = (e && e.code) || "error"; if (tab === "rewards") drawRewards(); }));
+    if (tab === "door") drawDoor();
+  }, (e) => { V.err = (e && e.code) || "error"; if (tab === "door") drawDoor(); }));
+  // 대기 줄 숫자도 어느 탭에서나
+  sub(() => ops.watchQueue((list) => {
+    V.queue = list;
+    const b = $("[data-qn]", app); if (b) { b.textContent = list.length; b.hidden = !list.length; }
+    if (tab === "") drawSeats();
+  }, (e) => { V.qerr = (e && e.code) || "error"; if (tab === "") drawSeats(); }));
 
   if (tab === "") {
     box.innerHTML = `<div class="card panel"><p>좌석을 불러오는 중…</p></div>`;
-    unsubs.push(ops.watchSeats((list) => { V.seats = list; drawSeats(); }, (e) => { V.err = (e && e.code) || "error"; drawSeats(); }));
+    sub(() => ops.watchSeats((list) => { V.seats = list; drawSeats(); }, (e) => { V.err = (e && e.code) || "error"; drawSeats(); }));
     timer = setInterval(() => { if (V.seats) drawSeats(); }, 20000);
-  } else if (tab === "rewards") drawRewards();
-  else drawDevice();
+  } else if (tab === "door") {
+    box.innerHTML = `<div class="card panel"><p>불러오는 중…</p></div>`;
+    sub(() => ops.watchDone((list) => { V.done = list; drawDoor(); }, (e) => { V.derr = (e && e.code) || "error"; drawDoor(); }));
+    sub(() => ops.watchLive((x) => { V.live = x; drawDoor(); }, (e) => { V.lerr = (e && e.code) || "error"; drawDoor(); }));
+    timer = setInterval(() => { if (V.done) drawDoor(); }, 30000);
+  } else if (tab === "ready") {
+    box.innerHTML = `<div class="card panel"><p>불러오는 중…</p></div>`;
+    sub(() => ops.watchSeats((list) => { V.seats = list; drawReady(); }, (e) => { V.err = (e && e.code) || "error"; drawReady(); }));
+    sub(() => ops.watchPings((x) => { V.pings = x; drawReady(); }, (e) => { V.perr = (e && e.code) || "error"; drawReady(); }));
+    sub(() => ops.watchLive((x) => { V.live = x; drawReady(); }, (e) => { V.lerr = (e && e.code) || "error"; drawReady(); }));
+    timer = setInterval(() => drawReady(), 15000);
+  } else drawDevice();
 
-  /* ----- 좌석 지도 ----- */
-  function drawSeats() {
-    if (!document.contains(box)) return;
-    if (V.err && !V.seats) { box.innerHTML = `<p class="note danger">${icon("alert")}<span>좌석을 불러오지 못했어요 (${esc(V.err)}).</span></p>`; return; }
+  /* ===== 좌석 · 대기 줄 ===== */
+  function seatGrid(tile) {
     const seats = V.seats || [];
+    const rows = Math.ceil(Math.max(SEAT.count, ...seats.map((x) => x.n)) / SEAT.cols);
+    let grid = "";
+    for (let row = 0; row < rows; row++) {
+      grid += `<div class="seat-row">`;
+      for (let c = 1; c <= SEAT.cols; c++) { grid += tile(row * SEAT.cols + c); if (c % 2 === 0 && c < SEAT.cols) grid += `<span class="aisle" aria-hidden="true"></span>`; }
+      grid += `</div>`;
+    }
+    return grid;
+  }
+  function drawSeats() {
+    if (!alive() || tab !== "") return;
+    if (V.err && !V.seats) { box.innerHTML = `<p class="note danger">${icon("alert")}<span>좌석을 불러오지 못했어요 (${esc(V.err)}).</span></p>`; return; }
+    if (!V.seats) return;
+    const seats = V.seats;
     if (!seats.length) {
-      box.innerHTML = `<div class="card panel"><h2>${icon("seat")}좌석이 아직 없어요</h2><p>컴퓨터실 좌석 ${SEAT.count}개를 만들어요. 벽 쪽 ${SEAT.wall.length}자리(${SEAT.wall.join("·")}번)는 통로가 없어 '사용 안 함'으로 시작해요. 나중에 자리마다 바꿀 수 있어요.</p>
+      box.innerHTML = `<div class="card panel"><h2>${icon("seat")}좌석이 아직 없어요</h2><p>컴퓨터실 좌석 ${SEAT.count}개를 만들어요. 벽 쪽 ${SEAT.wall.length}자리(${SEAT.wall.join("·")}번)는 지나가기 어려워 '사용 안 함'으로 시작해요. 나중에 자리마다 바꿀 수 있어요.</p>
         <button class="btn primary" data-make>${icon("plus")}좌석 ${SEAT.count}개 만들기</button></div>`;
       $("[data-make]", box).addEventListener("click", async (e) => {
         busy(e.currentTarget, true, "만드는 중…");
@@ -106,7 +200,6 @@ function mainView(app, ctx) {
     }
     const by = Object.fromEntries(seats.map((x) => [x.n, x]));
     const count = (k) => seats.filter((x) => x.state === k).length;
-    const rows = Math.ceil(Math.max(SEAT.count, ...seats.map((x) => x.n)) / SEAT.cols);
     const tile = (n) => {
       const x = by[n];
       if (!x) return `<span class="seat s-none" aria-hidden="true"><span class="seat-n num">${n}</span></span>`;
@@ -118,24 +211,85 @@ function mainView(app, ctx) {
         ${x.state === "busy" && x.gid ? `<span class="seat-g">${gicon(x.gid)}</span>` : ""}
         ${sub ? `<span class="seat-t${done ? " d" : ""}">${sub}</span>` : ""}${done && x.last.rank ? `<span class="seat-rk num">${x.last.rank}등</span>` : ""}</button>`;
     };
-    let grid = "";
-    for (let row = 0; row < rows; row++) {
-      grid += `<div class="seat-row">`;
-      for (let c = 1; c <= SEAT.cols; c++) { grid += tile(row * SEAT.cols + c); if (c % 2 === 0 && c < SEAT.cols) grid += `<span class="aisle" aria-hidden="true"></span>`; }
-      grid += `</div>`;
-    }
     const recent = seats.filter((x) => x.last && x.last.at && elapsedMin(x.last.at) < 15).sort((a, b) => ms(b.last.at) - ms(a.last.at));
     box.innerHTML = `<div class="st-sum" role="status">
         <span class="chip c-free">${icon("check")}빈자리 <b class="num">${count("free")}</b></span><span class="chip c-held">${icon("users")}안내 중 <b class="num">${count("held")}</b></span>
         <span class="chip c-busy">${icon("pad")}사용 중 <b class="num">${count("busy")}</b></span><span class="chip c-off">사용 안 함 <b class="num">${count("off")}</b></span></div>
       <div class="ad-grid st-grid">
         <section class="card panel"><h2>${icon("seat")}컴퓨터실 좌석 <small>번호는 컴퓨터에 붙은 번호 · 세로 줄 사이는 통로</small></h2>
-          <div class="seatmap">${grid}</div>
+          <div class="seatmap">${seatGrid(tile)}</div>
           <p class="mini-hint">사용 중 ${SEAT.longMin}분이 넘거나 안내 중 3분이 넘은 자리는 주황색 테두리로 보여요. 게임이 멈췄는지 확인해 주세요.</p></section>
-        <section class="card panel"><h2>${icon("history")}방금 끝난 자리 <small>앞문 도장 확인용 · 15분 안</small></h2>
+        <div class="st-side">
+          <section class="card panel q-panel" data-queue>${queueHtml()}</section>
+          <section class="card panel"><h2>${icon("history")}방금 끝난 자리 <small>15분 안</small></h2>
           ${recent.length ? `<ul class="done-list">${recent.map((x) => `<li><span class="dl-n num">${x.n}번</span><span class="dl-g">${gicon(x.last.gid)}<span>${esc(title(x.last.gid) || "게임 없이 나감")}</span></span>${x.last.rank ? `<span class="chip c-rank">${icon("medal")}${x.last.rank}등</span>` : ""}<span class="dl-t">${esc(relTime(x.last.at))}</span></li>`).join("")}</ul>` : `<p class="empty-line">${icon("clock")}아직 끝난 자리가 없어요</p>`}
-        </section></div>`;
-    $(".seatmap", box).addEventListener("click", (e) => { const b = e.target.closest("[data-seat]"); if (b) seatDialog(Number(b.dataset.seat), b); });
+          </section></div></div>`;
+    $(".seatmap", box).addEventListener("click", (e) => { const b = e.target.closest("[data-seat]"); if (b) seatDialog(Number(b.dataset.seat)); });
+    bindQueue();
+  }
+  /* 대기 줄: 앞 팀부터 차례로 자리를 추천 (앞 팀에 추천한 자리는 뒤 팀에서 뺀다) */
+  function queueHtml() {
+    if (V.qerr && !V.queue) return `<h2>${icon("users")}대기 줄</h2><p class="note danger">${icon("alert")}<span>대기 줄을 불러오지 못했어요 (${esc(V.qerr)}). 관리자가 새 보안 규칙(4차)을 게시했는지 확인해 주세요.</span></p>`;
+    const q = V.queue || [];
+    const people = q.reduce((a, x) => a + (x.people | 0), 0);
+    let pool = (V.seats || []).map((x) => ({ ...x }));
+    const recs = q.map((x) => {
+      const p = pickSeats(pool, x.people);
+      if (p.kind !== "short") pool = pool.map((y) => (p.seats.includes(y.n) ? { ...y, state: "held" } : y));
+      return p;
+    });
+    const recText = (p) => p.kind === "short" ? (p.seats.length ? `빈자리 ${p.seats.length}개뿐 · ${p.need}명 더 기다려요` : "빈자리가 나면 추천해요") : `추천 <b class="num">${p.seats.join("·")}</b>번${p.kind === "two" ? " (앞뒤 줄)" : p.kind === "scatter" ? " (흩어져 앉아요)" : ""}`;
+    return `<h2>${icon("users")}대기 줄 <small class="num">${q.length}팀 · ${people}명</small></h2>
+      <div class="q-add"><span id="q-add-l">같이 온 사람 수를 눌러 줄에 넣어요</span>
+        <div class="q-btns" role="group" aria-labelledby="q-add-l">${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => `<button class="btn" data-qadd="${k}" aria-label="${k}명 팀 줄에 넣기"><b class="num">${k}</b><small>명</small></button>`).join("")}</div></div>
+      ${q.length ? `<ol class="q-list">${q.map((x, i) => `<li class="q-item${recs[i].kind !== "short" ? " ready" : ""}">
+          <span class="q-no num" aria-label="${i + 1}번째">${i + 1}</span>
+          <span class="q-main"><b><span class="num">${x.people}</span>명</b>${x.note ? ` · ${esc(x.note)}` : ""}<small>${x.at ? `${elapsedMin(x.at)}분째 기다리는 중` : "방금"} · ${recText(recs[i])}</small></span>
+          <span class="q-acts"><button class="btn sm ${recs[i].kind !== "short" ? "primary" : ""}" data-qseat="${esc(x.id)}">${icon("seat")}<span>자리 안내</span></button><button class="btn sm ghost icon" data-qdrop="${esc(x.id)}" aria-label="${i + 1}번째 팀 줄에서 빼기">${icon("close")}</button></span></li>`).join("")}</ol>`
+        : `<p class="empty-line">${icon("check")}기다리는 팀이 없어요</p>`}
+      <p class="mini-hint">추천은 1명이면 통로 옆 1인석(2·5열)부터, 2명이면 가운데 짝 자리(3·4열)부터, 3~4명이면 한 줄, 5명 이상이면 앞뒤 두 줄이에요. '자리 안내'에서 바꿀 수 있어요.</p>`;
+  }
+  function bindQueue() {
+    const qp = $("[data-queue]", box); if (!qp) return;
+    qp.onclick = async (e) => {
+      const a = e.target.closest("[data-qadd]"), s = e.target.closest("[data-qseat]"), d = e.target.closest("[data-qdrop]");
+      if (a) { busy(a, true, "…"); try { await ops.addQueue(Number(a.dataset.qadd), ""); toast(`${a.dataset.qadd}명 팀을 줄에 넣었어요`); } catch (err) { toast("줄에 넣지 못했어요", true); } busy(a, false); }
+      if (s) groupDialog(s.dataset.qseat);
+      if (d) { if (!(await confirmBox("이 팀을 줄에서 뺄까요?", "기다리다 돌아간 팀이면 빼 주세요.", { ok: "빼기" }))) return; try { await ops.leaveQueue(d.dataset.qdrop); } catch (err) { toast("빼지 못했어요", true); } }
+    };
+  }
+  /* 팀 자리 안내: 추천 자리가 미리 골라져 있고, 빈자리를 눌러 바꿀 수 있다 */
+  function groupDialog(qid) {
+    const q = (V.queue || []).find((x) => x.id === qid); if (!q) return;
+    let pool = (V.seats || []).map((x) => ({ ...x }));
+    for (const x of V.queue) { if (x.id === qid) break; const p = pickSeats(pool, x.people); if (p.kind !== "short") pool = pool.map((y) => (p.seats.includes(y.n) ? { ...y, state: "held" } : y)); }
+    const rec = pickSeats(pool, q.people);
+    const pick = new Set(rec.kind === "short" ? [] : rec.seats);
+    const by = Object.fromEntries((V.seats || []).map((x) => [x.n, x]));
+    const d = openDialog(`<div class="confirm grp-dlg"><h3>${icon("users")}${q.people}명 팀 자리 안내</h3>
+      <p data-gmsg></p>
+      <div class="seatmap mini" data-gmap></div>
+      <div class="acts"><button class="btn ghost" data-close>닫기</button><button class="btn primary" data-gok></button></div></div>`, { cls: "sm", label: q.people + "명 팀 자리 안내" });
+    const paint = () => {
+      $("[data-gmap]", d.el).innerHTML = seatGrid((n) => {
+        const x = by[n]; if (!x) return `<span class="seat s-none" aria-hidden="true"><span class="seat-n num">${n}</span></span>`;
+        const on = pick.has(n), can = x.state === "free";
+        return `<button type="button" class="seat s-${on ? "pick" : x.state}" data-g="${n}" ${can ? `aria-pressed="${on}"` : "disabled"} aria-label="${n}번 자리, ${on ? "고름" : STATE[x.state]}"><span class="seat-n num">${n}</span><span class="seat-s">${on ? "여기" : STATE[x.state]}</span></button>`;
+      });
+      const k = pick.size;
+      $("[data-gmsg]", d.el).innerHTML = k === q.people ? `<b class="num">${[...pick].sort((a, b) => a - b).join("·")}</b>번 자리로 안내해요. 빈자리를 눌러 바꿀 수 있어요.` : `빈자리를 <b class="num">${q.people}</b>개 골라 주세요. 지금 <b class="num">${k}</b>개${k < q.people && rec.kind === "short" ? " · 빈자리가 모자라면 먼저 앉을 사람만 골라도 돼요" : ""}.`;
+      const ok = $("[data-gok]", d.el); ok.disabled = !k; ok.innerHTML = `${icon("check")}<span>${k ? k + "자리로 안내" : "자리를 골라 주세요"}</span>`;
+    };
+    paint();
+    d.el.addEventListener("click", async (e) => {
+      const t = e.target.closest("[data-g]");
+      if (t && !t.disabled) { const n = Number(t.dataset.g); if (pick.has(n)) pick.delete(n); else if (pick.size < q.people) pick.add(n); else toast(`${q.people}자리까지만 고를 수 있어요`); paint(); return; }
+      const ok = e.target.closest("[data-gok]"); if (!ok || !pick.size) return;
+      busy(ok, true, "안내하는 중…");
+      const seats = [...pick].sort((a, b) => a - b);
+      try { await ops.seatGroup(pick.size >= q.people ? qid : null, seats); d.close("ok"); toast(`${seats.join("·")}번으로 안내했어요`); }
+      catch (err) { busy(ok, false); toast("안내하지 못했어요. 그 사이 자리가 바뀌었을 수 있어요", true); }
+    });
   }
   function seatDialog(n) {
     const x = (V.seats || []).find((y) => y.n === n); if (!x) return;
@@ -159,11 +313,63 @@ function mainView(app, ctx) {
     });
   }
 
-  /* ----- 추가 간식 ----- */
-  function drawRewards() {
-    if (!document.contains(box)) return;
-    if (V.err && !V.rewards) { box.innerHTML = `<p class="note danger">${icon("alert")}<span>추가 간식 목록을 불러오지 못했어요 (${esc(V.err)}).</span></p>`; return; }
-    if (!V.rewards) { box.innerHTML = `<div class="card panel"><p>불러오는 중…</p></div>`; return; }
+  /* ===== 앞문: 도장 · 키캡 · 추가 간식 ===== */
+  function drawDoor() {
+    if (!alive() || tab !== "door") return;
+    const live = V.live;
+    const ladder = Array.from({ length: STAMP.cells }, (_, i) => i + 1).map((k) => `<li class="${STAMP.prizes[k] ? "gift" : ""}${k === STAMP.cells ? " cap" : ""}"><b class="num">${k}</b>${STAMP.prizes[k] ? `<small>${esc(STAMP.prizes[k])}</small>` : ""}</li>`).join("");
+    const keycap = V.lerr && !live ? `<p class="note danger">${icon("alert")}<span>키캡 수를 불러오지 못했어요 (${esc(V.lerr)}).</span></p>`
+      : !live ? `<p>불러오는 중…</p>`
+      : !live.keycapTotal ? `<p class="empty-line">${icon("info")}아직 키캡 수를 넣지 않았어요. '준비 점검' 탭에서 넣어 주세요.</p>`
+      : `<div class="kc-row"><span class="kc-num${live.keycapLeft ? "" : " out"}"><b class="num">${live.keycapLeft}</b><small>/ ${live.keycapTotal}개 남음</small></span>
+          <span class="row-acts"><button class="btn primary" data-kc="-1" ${live.keycapLeft ? "" : "disabled"}>${icon("key")}<span>키캡 1개 드림</span></button><button class="btn ghost sm" data-kc="1" ${live.keycapLeft < live.keycapTotal ? "" : "disabled"}>되돌리기</button></span></div>
+        ${live.keycapLeft ? "" : `<p class="note warn">${icon("alert")}<span>키캡이 다 떨어졌어요. 11칸을 채운 학생에게는 더 좋은 간식을 드려요.</span></p>`}`;
+    // 도장
+    let stampHtml;
+    if (V.derr && !V.done) stampHtml = `<p class="note danger">${icon("alert")}<span>체험 끝 기록을 불러오지 못했어요 (${esc(V.derr)}). 관리자가 새 보안 규칙(4차)을 게시했는지 확인해 주세요.</span></p>`;
+    else if (!V.done) stampHtml = `<p>불러오는 중…</p>`;
+    else {
+      const all = V.done, nth = {};
+      all.slice().sort((a, b) => ms(a.at) - ms(b.at)).forEach((x) => { if (x.who) { nth[x.who] = (nth[x.who] || 0) + 1; x._n = nth[x.who]; } });
+      const pend = all.filter((x) => !x.stamped && elapsedMin(x.at) < 40);
+      const given = all.filter((x) => x.stamped).sort((a, b) => ms(b.stampedAt) - ms(a.stampedAt));
+      stampHtml = `<h2>${icon("stamp")}도장 줄 사람 <small class="num">${pend.length}명</small></h2>
+        ${pend.length ? `<ul class="stp-list">${pend.map((x) => `<li class="stp card">
+            <span class="rw-seat"><b class="num">${x.seat || "?"}</b><small>번 자리</small></span>
+            <span class="rw-main"><span class="rw-g">${gicon(x.gid, 28)}<b>${esc(title(x.gid))}</b>${x.rank ? `<span class="chip c-rank">${icon("medal")}${x.rank}등</span>` : ""}</span>
+              <span class="rw-sub">${esc(relTime(x.at))}${x._n ? ` · 오늘 <b class="num">${x._n}</b>번째 게임 (도장판 <b class="num">${x._n + 1}</b>칸째)` : " · 학번 없이 입장"}</span></span>
+            <button class="btn primary" data-stamp="${esc(x.id)}">${icon("stamp")}<span>도장 줌</span></button></li>`).join("")}</ul>`
+          : `<p class="empty-line">${icon("check")}지금 도장 줄 사람이 없어요</p>`}
+        <p class="mini-hint">학생이 말한 자리 번호와 게임이 맞는지 보고 도장을 찍어 주세요. '도장판 몇 칸째'는 입장 선물 1칸을 더한 숫자예요. 학생 도장판과 다르면 도장판을 믿어 주세요.</p>
+        <details><summary>${icon("history")}도장 준 기록 <span class="num">${given.length}</span>개</summary>
+          ${given.length ? `<ul class="rw-done">${given.slice(0, 60).map((x) => `<li><span class="num">${x.seat || "?"}번</span><span>${esc(title(x.gid))}</span><span class="dl-t">${esc(relTime(x.stampedAt))}</span><button class="btn sm ghost" data-unstamp="${esc(x.id)}">취소</button></li>`).join("")}</ul>` : `<p class="empty-line">아직 없어요</p>`}</details>`;
+    }
+    box.innerHTML = `<div class="ad-grid door-grid">
+      <div class="door-main"><section class="card panel">${stampHtml}</section>
+        <section class="card panel" data-rew>${rewardsHtml()}</section></div>
+      <div class="door-side">
+        <section class="card panel"><h2>${icon("key")}키캡</h2>${keycap}</section>
+        <section class="card panel"><h2>${icon("gift")}도장판 선물</h2><ol class="ladder">${ladder}</ol>
+          <p class="mini-hint">1칸은 입장 선물로 미리 찍혀 있어요. 게임 한 판에 도장 하나. ${esc(STAMP.keycapNote)}</p></section></div></div>`;
+    box.onclick = async (e) => {
+      const st = e.target.closest("[data-stamp]"), us = e.target.closest("[data-unstamp]"), kc = e.target.closest("[data-kc]");
+      const gb = e.target.closest("[data-give]"), ub = e.target.closest("[data-undo]");
+      if (st) { busy(st, true, "저장 중…"); try { await ops.stampDone(st.dataset.stamp, true); toast("도장 줌으로 표시했어요"); } catch (err) { busy(st, false); toast("저장하지 못했어요", true); } }
+      if (us) { if (!(await confirmBox("도장 준 기록을 취소할까요?", "다시 '도장 줄 사람' 목록으로 돌아가요.", { ok: "취소하기" }))) return; try { await ops.stampDone(us.dataset.unstamp, false); } catch (err) { toast("바꾸지 못했어요", true); } }
+      if (kc) {
+        const give = kc.dataset.kc === "-1";
+        if (give && !(await confirmBox("키캡을 1개 드릴까요?", "도장판 11칸이 모두 찼는지 확인해 주세요. 전광판에 축하 화면이 떠요.", { ok: "드렸어요" }))) return;
+        busy(kc, true, "저장 중…");
+        try { const left = await ops.giveKeycap(give ? -1 : 1); toast(give ? (left ? `키캡 ${left}개 남았어요` : "마지막 키캡이었어요! 이제 더 좋은 간식으로 드려요") : "키캡 수를 1개 되돌렸어요"); }
+        catch (err) { busy(kc, false); toast(err && err.code === "none" ? "남은 키캡이 없어요" : "저장하지 못했어요", true); }
+      }
+      if (gb) { busy(gb, true, "저장 중…"); try { await ops.giveReward(gb.dataset.give, true); toast("지급 완료로 표시했어요"); } catch (err) { busy(gb, false); toast("저장하지 못했어요", true); } }
+      if (ub) { if (!(await confirmBox("지급 완료를 취소할까요?", "다시 '줄 사람' 목록으로 돌아가요.", { ok: "취소하기" }))) return; try { await ops.giveReward(ub.dataset.undo, false); } catch (err) { toast("바꾸지 못했어요", true); } }
+    };
+  }
+  function rewardsHtml() {
+    if (V.err && !V.rewards) return `<p class="note danger">${icon("alert")}<span>추가 간식 목록을 불러오지 못했어요 (${esc(V.err)}).</span></p>`;
+    if (!V.rewards) return `<p>불러오는 중…</p>`;
     const cap = S.feat.rewardCap | 0, top = S.feat.rewardTop | 0;
     const pend = V.rewards.filter((x) => !x.given).sort((a, b) => ms(a.at) - ms(b.at));
     const given = V.rewards.filter((x) => x.given).sort((a, b) => ms(b.givenAt) - ms(a.givenAt));
@@ -177,28 +383,101 @@ function mainView(app, ctx) {
           ${x.who ? `<span class="rw-cap${over ? " warn" : ""}">${over ? `${icon("alert")}이 학생은 이미 ${n}개 받았어요 (한 사람당 최대 ${cap}개)` : n ? `이 학생은 지금까지 ${n}개 받았어요${cap ? ` (최대 ${cap}개)` : ""}` : "처음 받는 학생이에요"}</span>` : `<span class="rw-cap">학번 없이 입장한 기록이에요 (선생님·외부)</span>`}</span>
         <button class="btn primary" data-give="${esc(x.id)}">${icon("gift")}<span>지급 완료</span></button></li>`;
     };
-    box.innerHTML = `<p class="note">${icon("info")}<span>${top ? `랭킹 <b>${top}등</b> 안에 새로 든 기록이 여기에 올라와요.` : "관리자가 추가 간식을 꺼 두었어요 (0등까지)."} 학생이 보여 주는 결과 화면과 자리 번호를 확인하고 주세요.${cap ? ` 한 사람당 최대 <b>${cap}개</b>예요.` : ""}</span></p>
-      <section class="card panel"><h2>${icon("gift")}줄 사람 <small class="num">${pend.length}명</small></h2>
-        ${pend.length ? `<ul class="rw-list">${pend.map(card).join("")}</ul>` : `<p class="empty-line">${icon("check")}지금 줄 사람이 없어요</p>`}</section>
-      <details class="card panel"><summary>${icon("history")}지급 완료 <span class="num">${given.length}</span>개</summary>
+    return `<h2>${icon("medal")}랭킹 추가 간식 <small class="num">${pend.length}명</small></h2>
+      <p class="mini-hint">${top ? `랭킹 <b>${top}등</b> 안에 새로 든 기록이 올라와요. 도장과 별개로 주는 간식이에요.` : "관리자가 추가 간식을 꺼 두었어요 (0등까지)."} 학생이 보여 주는 결과 화면과 자리 번호를 확인하고 주세요.${cap ? ` 한 사람당 최대 <b>${cap}개</b>예요.` : ""}</p>
+      ${pend.length ? `<ul class="rw-list">${pend.map(card).join("")}</ul>` : `<p class="empty-line">${icon("check")}지금 줄 사람이 없어요</p>`}
+      <details><summary>${icon("history")}지급 완료 <span class="num">${given.length}</span>개</summary>
         ${given.length ? `<ul class="rw-done">${given.slice(0, 50).map((x) => { const g = gameById(x.gid); return `<li><span class="num">${x.seat || "?"}번</span><span>${esc(g ? g.title : "게임")} ${x.rank}등 · ${esc(x.nick || "닉네임 없음")}</span><span class="dl-t">${esc(relTime(x.givenAt))}</span><button class="btn sm ghost" data-undo="${esc(x.id)}">취소</button></li>`; }).join("")}</ul>` : `<p class="empty-line">아직 없어요</p>`}</details>`;
-    box.onclick = async (e) => {
-      const gb = e.target.closest("[data-give]"), ub = e.target.closest("[data-undo]");
-      if (gb) { busy(gb, true, "저장 중…"); try { await ops.giveReward(gb.dataset.give, true); toast("지급 완료로 표시했어요"); } catch (err) { busy(gb, false); toast("저장하지 못했어요", true); } }
-      if (ub) { if (!(await confirmBox("지급 완료를 취소할까요?", "다시 '줄 사람' 목록으로 돌아가요.", { ok: "취소하기" }))) return; try { await ops.giveReward(ub.dataset.undo, false); } catch (err) { toast("바꾸지 못했어요", true); } }
-    };
   }
 
-  /* ----- 이 기기 ----- */
+  /* ===== 준비 점검: 틀은 한 번만 그리고, 신호·설정 상태만 바꾼다 (입력 중인 문구가 지워지지 않게) ===== */
+  let readyDrawn = false, formDirty = false;
+  function drawReady() {
+    if (!alive() || tab !== "ready") return;
+    if (!readyDrawn) readyShell();
+    const pings = V.pings || {}, seats = V.seats || [];
+    const age = (id) => { const p = pings[id]; const t = p && ms(p.at); return t ? Math.max(0, Math.round((Date.now() - t) / 1000)) : -1; };
+    const ageTxt = (s) => s < 0 ? "신호 없음" : s < 150 ? "켜짐" : s < 3600 ? `${Math.floor(s / 60)}분 전` : "오래됨";
+    const lvl = (s) => s < 0 ? "none" : s < 150 ? "ok" : "old";
+    const by = Object.fromEntries(seats.map((x) => [x.n, x]));
+    const use = seats.filter((x) => x.state !== "off").map((x) => x.n);
+    const okN = use.filter((n) => lvl(age(String(n))) === "ok").length;
+    const tile = (n) => {
+      const x = by[n], s = age(String(n)), l = lvl(s), off = x && x.state === "off";
+      return `<span class="seat ping p-${off ? "off" : l}" role="img" aria-label="${n}번 자리 PC, ${off ? "사용 안 함" : ageTxt(s)}"><span class="seat-n num">${n}</span><span class="seat-s">${off ? "안 씀" : ageTxt(s)}</span>${pings[n] && pings[n].v && pings[n].v !== APP_V ? `<span class="seat-t">옛 버전</span>` : ""}</span>`;
+    };
+    $("[data-pings]", box).innerHTML = `${V.perr && !V.pings ? `<p class="note danger">${icon("alert")}<span>신호를 불러오지 못했어요 (${esc(V.perr)}). 관리자가 새 보안 규칙(4차)을 게시했는지 확인해 주세요.</span></p>` : ""}
+      <p class="status-line"><span class="chip ${okN === use.length && use.length ? "c-free" : "c-held"}">${icon("monitor")}쓰는 좌석 PC <b class="num">${okN}</b> / ${use.length}대 켜짐</span>
+        <span class="chip ${lvl(age("tv")) === "ok" ? "c-free" : "c-off"}">${icon("tv")}전광판 ${ageTxt(age("tv"))}</span></p>
+      <div class="seatmap">${seats.length ? seatGrid(tile) : `<p class="empty-line">좌석을 먼저 만들어 주세요 (좌석·대기 탭)</p>`}</div>`;
+    const cfg = S.cfg || {};
+    const flags = [
+      ["사이트 공개", !!cfg.siteOpen], ["컴퓨터실 모드 (입장 화면)", cfg.playMode === "lab"], ["랭킹 보이기", !!S.feat.rankOn], ["좌석 자동 표시", !!S.feat.seatOn],
+      ["키캡 수 입력", !!(V.live && V.live.keycapTotal)], ["전광판 신호", lvl(age("tv")) === "ok"]
+    ];
+    $("[data-flags]", box).innerHTML = flags.map(([l, on]) => `<li class="${on ? "on" : ""}">${icon(on ? "check" : "alert")}<span>${l}</span><b>${on ? "됨" : "안 됨"}</b></li>`).join("");
+    const f = $("[data-livef]", box), live = V.live;
+    $("[data-lerr]", box).hidden = !(V.lerr && !live);
+    if (live && !formDirty) { f.total.value = live.keycapTotal; f.left.value = live.keycapLeft; f.ticker.value = live.ticker || ""; }
+  }
+  function readyShell() {
+    readyDrawn = true;
+    let checks = {}; try { checks = JSON.parse(localStorage.getItem("ks-check") || "{}"); } catch (e) {}
+    box.innerHTML = `<div class="ad-grid ready-grid">
+      <section class="card panel"><h2>${icon("wifi")}기기 신호 <small>좌석 PC는 1분마다 신호를 보내요</small></h2>
+        <div data-pings></div>
+        <p class="mini-hint">'신호 없음'이면 그 PC에서 포털이 안 열렸거나 자리 번호가 지워진 거예요. 그 PC 주소창에 <b class="num">…/#/seat/번호</b>를 붙여 열고 운영 코드를 넣으면 다시 정해져요. 좌석 기능이 켜져 있고 사이트가 공개 중일 때만 신호를 보내요.</p></section>
+      <div class="st-side">
+        <section class="card panel"><h2>${icon("shield")}설정 상태</h2><ul class="flags" data-flags></ul></section>
+        <section class="card panel"><h2>${icon("tv")}전광판 · 키캡</h2>
+          <p class="note danger" data-lerr hidden>${icon("alert")}<span>전광판 설정을 불러오지 못했어요. 관리자가 새 보안 규칙(4차)을 게시했는지 확인해 주세요.</span></p>
+          <form class="live-form" data-livef novalidate>
+            <div class="two"><label class="field"><span>준비한 키캡 수</span><input class="input num" name="total" type="number" min="0" max="500" inputmode="numeric" value="0"></label>
+              <label class="field"><span>지금 남은 수</span><input class="input num" name="left" type="number" min="0" max="500" inputmode="numeric" value="0"></label></div>
+            <label class="field"><span>전광판 아래 띠 문구 <small>한 줄에 하나 · 400자까지</small></span><textarea class="input" name="ticker" rows="5" maxlength="400" placeholder="예: 게임 한 판마다 도장 하나!"></textarea></label>
+            <div class="row-acts"><button class="btn primary" type="submit">${icon("check")}저장</button><button class="btn ghost" type="button" data-sample>예시 문구 넣기</button><button class="btn" type="button" data-test>${icon("sparkle")}시험 축하 화면</button></div>
+          </form>
+          <p class="mini-hint">띠에는 이 문구와 함께 남은 키캡 수, 빈자리 수, 게임 만든 사람이 자동으로 지나가요. '시험 축하 화면'은 전광판에만 잠깐 떠요.</p></section>
+        <section class="card panel"><h2>${icon("list")}30분 전 점검표 <small>이 기기에만 저장</small></h2>
+          <ul class="checklist">${CHECK.map(([k, l]) => `<li><label><input type="checkbox" data-ck="${k}" ${checks[k] ? "checked" : ""}><span>${esc(l)}</span></label></li>`).join("")}</ul>
+          <button class="btn sm ghost" data-ckreset>점검표 지우기</button></section></div></div>`;
+    const f = $("[data-livef]", box);
+    f.addEventListener("input", () => { formDirty = true; });
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const total = Number(f.total.value), left = Number(f.left.value);
+      if (!Number.isInteger(total) || total < 0 || total > 500) return toast("키캡 수는 0~500 사이로 넣어 주세요", true);
+      if (!Number.isInteger(left) || left < 0 || left > total) return toast("남은 수는 0부터 준비한 수까지예요", true);
+      const btn = $("button[type=submit]", f); busy(btn, true, "저장 중…");
+      try { await ops.saveLive({ keycapTotal: total, keycapLeft: left, ticker: f.ticker.value.trim() }); formDirty = false; toast("전광판 설정을 저장했어요"); } catch (err) { toast("저장하지 못했어요 (" + ((err && err.code) || "오류") + ")", true); }
+      busy(btn, false);
+    });
+    $("[data-sample]", f).addEventListener("click", () => {
+      formDirty = true;
+      f.ticker.value = ["게임 한 판마다 도장 하나! 앞문에서 자리 번호를 말해 주세요", "도장판 3·7·9칸 간식 · 5칸 더 좋은 간식 · 11칸 키캡", "랭킹 3등 안에 들면 추가 간식도 있어요", "다른 게임도 하고 싶으면 뒷문 줄에 다시 서 주세요"].join("\n");
+    });
+    $("[data-test]", f).addEventListener("click", async (e) => {
+      const b = e.currentTarget; busy(b, true, "보내는 중…");
+      try { await ops.saveLive({}, { kind: "test", n: 0 }); toast("전광판에 시험 축하 화면을 보냈어요"); } catch (err) { toast("보내지 못했어요", true); }
+      busy(b, false);
+    });
+    const saveChecks = () => { const ck = {}; $$("[data-ck]", box).forEach((x) => { if (x.checked) ck[x.dataset.ck] = true; }); try { localStorage.setItem("ks-check", JSON.stringify(ck)); } catch (e) {} };
+    $$("[data-ck]", box).forEach((c) => c.addEventListener("change", saveChecks));
+    $("[data-ckreset]", box).addEventListener("click", () => { $$("[data-ck]", box).forEach((x) => { x.checked = false; }); saveChecks(); });
+  }
+
+  /* ===== 이 기기 ===== */
   function drawDevice() {
     const seat = mySeat();
+    const base = location.href.split("#")[0];
     box.innerHTML = `<div class="ad-grid">
       <section class="card panel"><h2>${icon("seat")}이 컴퓨터를 좌석 PC로 정하기</h2>
         <p>컴퓨터실 PC마다 한 번씩, 그 컴퓨터에 붙은 번호를 넣어 주세요. 학생이 입장하면 그 자리가 자동으로 '사용 중'이 되고, 별점까지 끝내면 '빈자리'가 돼요.</p>
         <p class="status-line"><span class="chip">${seat ? `지금: <b class="num">${seat}</b>번 자리` : "아직 정하지 않았어요"}</span></p>
         <form class="row-acts" data-seatf novalidate><input class="input num" name="n" type="number" min="1" max="${SEAT.count}" value="${seat || ""}" inputmode="numeric" aria-label="자리 번호" style="max-width:120px"><button class="btn primary" type="submit">${icon("check")}저장</button>${seat ? `<button class="btn ghost" type="button" data-clear>지우기</button>` : ""}</form>
-        <p class="mini-hint">번호는 이 브라우저에만 저장돼요. 학교 컴퓨터를 다시 켜면 지워질 수 있으니, 발표회 날 아침에 확인해 주세요. 다 정했으면 아래 '운영 모드 끝내기'를 눌러 입장 화면으로 돌려 두세요.</p></section>
-      <section class="card panel"><h2>${icon("tv")}큰 화면</h2><p>컴퓨터실 TV에는 실시간 랭킹 전광판을 띄워요.</p>
+        <p class="mini-hint">더 빠른 방법: 각 PC 주소창에 <b class="num">${esc(base)}#/seat/9</b> 처럼 번호를 붙여 열고 운영 코드만 넣으면 돼요. 운영 모드는 저절로 끝나요.</p>
+        <p class="mini-hint">번호는 이 브라우저에만 저장돼요. 학교 컴퓨터를 다시 켜면 지워질 수 있으니, 발표회 날 아침에 '준비 점검'에서 확인해 주세요. 다 정했으면 아래 '운영 모드 끝내기'를 눌러 입장 화면으로 돌려 두세요.</p></section>
+      <section class="card panel"><h2>${icon("tv")}큰 화면</h2><p>컴퓨터실 TV에는 실시간 랭킹 전광판을 띄워요. 새 1~3등과 키캡 지급 때 축하 화면이 떠요.</p>
         <div class="row-acts"><a class="btn" href="#/rank/tv">${icon("podium")}랭킹 전광판 열기</a></div>
         <h2 style="margin-top:18px">${icon("logout")}운영 모드 끝내기</h2>
         <p>${isAdmin() ? "관리자 계정은 언제나 운영 화면을 쓸 수 있어요. 로그아웃은 오른쪽 위에서 해요." : "이 기기에서 운영 화면을 닫고, 학생용 입장 화면으로 돌아가요. 다시 쓰려면 운영 코드를 넣어요."}</p>

@@ -17,7 +17,7 @@ export const BUDGET = { icon: 40000, cover: 300000, shot: 160000, ad: 150000, ht
 /* 한 판에 걸리는 시간 (카드의 시계 배지) */
 export const PLAY_TIMES = [["1", "1분 이내"], ["3", "약 3분"], ["5", "약 5분"], ["10", "10분 이상"]];
 export const PLAY_TIME = Object.fromEntries(PLAY_TIMES);
-export const DEFAULT_RULES = "한 자리에서 한 게임씩 플레이해요\n다 하면 별점을 남기고 자리를 비워 주세요\n도장판 1·3·5칸마다 간식을 받아요";
+export const DEFAULT_RULES = "한 자리에서 한 게임씩 플레이해요\n다 하면 별점을 남기고 자리를 비워 주세요\n앞문에서 자리 번호를 말하면 도장을 찍어 줘요\n도장판 3·5·7·9·11칸에 선물이 있어요";
 
 /* ---------- 화면 도우미 ---------- */
 export const $ = (s, r = document) => r.querySelector(s);
@@ -98,7 +98,14 @@ const P = {
   podium: '<path d="M9 9h6v11H9zM3 13h6v7H3zM15 15h6v5h-6z"/><path d="m12 3 .9 1.8 2 .3-1.4 1.4.3 2L12 7.6l-1.8.9.3-2L9.1 5.1l2-.3L12 3Z"/>',
   gift: '<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12"/><path d="M12 8c-1.5-3.5-6-4-6-1.5C6 8 9 8 12 8Zm0 0c1.5-3.5 6-4 6-1.5C18 8 15 8 12 8Z"/>',
   seat: '<rect x="4" y="4" width="16" height="10" rx="2"/><path d="M9 18h6M12 14v4M7 21h10"/>',
-  tv: '<rect x="2.5" y="4" width="19" height="13" rx="2.5"/><path d="M8 21h8"/><path d="m10 8.5 4 2.5-4 2.5z" fill="currentColor" stroke="none"/>'
+  tv: '<rect x="2.5" y="4" width="19" height="13" rx="2.5"/><path d="M8 21h8"/><path d="m10 8.5 4 2.5-4 2.5z" fill="currentColor" stroke="none"/>',
+  stamp: '<path d="M9.5 3.5h5l-.8 6.5h-3.4L9.5 3.5Z"/><path d="M5 13.5a3.5 3.5 0 0 1 3.5-3.5h7a3.5 3.5 0 0 1 3.5 3.5V15H5v-1.5Z"/><path d="M4 19h16"/>',
+  key: '<rect x="4" y="6" width="16" height="12" rx="3"/><path d="M7.5 9.5h9l-1 5h-7z"/>',
+  print: '<path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="2"/><path d="M7 14h10v6.5H7z"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>',
+  volume: '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4Z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+  mute: '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4Z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>',
+  wifi: '<path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r=".8" fill="currentColor"/>'
 };
 export function icon(name, cls = "") { return `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[name] || ""}</svg>`; }
 export const LOGO_MARK = '<span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10a5 5 0 0 1 4.9 6l-.6 3a3 3 0 0 1-5.2 1.4L14.5 16h-5l-1.6 1.4a3 3 0 0 1-5.2-1.4l-.6-3A5 5 0 0 1 7 7Z" fill="rgba(255,255,255,.18)"/><path d="M8 10.5v3M6.5 12h3"/><circle cx="15.5" cy="11" r=".9" fill="#fff" stroke="none"/><circle cx="17.6" cy="13.1" r=".9" fill="#fff" stroke="none"/></svg></span>';
@@ -397,8 +404,99 @@ export const ops = {
   },
   async staffLeave() { const u = auth.currentUser; if (u) { try { await d("portal_staff/" + u.uid).delete(); } catch (e) {} } await auth.signOut(); },
   async staffList() { const qs = await db.collection("portal_staff").get(); return qs.docs.map((x) => ({ id: x.id, ...x.data() })); },
-  dropStaff(id) { return d("portal_staff/" + id).delete(); }
+  dropStaff(id) { return d("portal_staff/" + id).delete(); },
+
+  /* ----- 4차: 전광판 설정 · 키캡 · 대기 줄 · 체험 끝 기록 · 기기 점검 ----- */
+  watchLive(cb, onErr) { return d("portal/live").onSnapshot((s) => cb({ ...LIVE_DEFAULT, ...(s.exists ? s.data() : {}) }, s.exists), onErr || (() => {})); },
+  async saveLive(patch, cut) {
+    const ref = d("portal/live");
+    return db.runTransaction(async (tx) => {
+      const s = await tx.get(ref), x = { ...LIVE_DEFAULT, ...(s.exists ? s.data() : {}), ...patch };
+      const total = Math.max(0, Math.min(500, x.keycapTotal | 0)), left = Math.max(0, Math.min(total, x.keycapLeft | 0));
+      tx.set(ref, { keycapTotal: total, keycapLeft: left, ticker: String(x.ticker || "").slice(0, 400), cut: cut ? { kind: cut.kind, n: cut.n | 0, at: TS() } : (s.exists ? s.data().cut || null : null), updatedAt: TS() });
+      return left;
+    });
+  },
+  /* 키캡 하나 주기: 남은 수를 1 줄이고 전광판에 축하 화면(마지막 하나면 '소진') */
+  async giveKeycap(delta = -1) {
+    const ref = d("portal/live");
+    return db.runTransaction(async (tx) => {
+      const s = await tx.get(ref), x = { ...LIVE_DEFAULT, ...(s.exists ? s.data() : {}) };
+      const left = x.keycapLeft + delta;
+      if (left < 0) { const e = new Error("none"); e.code = "none"; throw e; }
+      if (left > x.keycapTotal) { const e = new Error("full"); e.code = "full"; throw e; }
+      tx.set(ref, { keycapTotal: x.keycapTotal, keycapLeft: left, ticker: x.ticker || "", cut: delta < 0 ? { kind: left ? "keycap" : "soldout", n: left, at: TS() } : (x.cut || null), updatedAt: TS() });
+      return left;
+    });
+  },
+  watchQueue(cb, onErr) { return db.collection("portal_queue").where("state", "==", "wait").onSnapshot((qs) => cb(qs.docs.map((x) => ({ id: x.id, ...x.data() })).sort((a, b) => (ms(a.at) || Date.now()) - (ms(b.at) || Date.now()))), onErr); },
+  addQueue(people, note) { return db.collection("portal_queue").add({ people, note: note || "", state: "wait", seats: [], at: TS(), upd: TS() }); },
+  leaveQueue(id) { return d("portal_queue/" + id).update({ state: "left", upd: TS() }); },
+  /* 팀을 자리로 안내: 고른 자리를 '안내 중'으로 바꾸고 대기 줄에서 뺀다 (한 번에) */
+  seatGroup(qid, seats) {
+    const b = db.batch();
+    seats.forEach((n) => b.update(d("portal_seats/" + n), { state: "held", since: TS(), uid: "", gid: "" }));
+    if (qid) b.update(d("portal_queue/" + qid), { state: "seated", seats, upd: TS() });
+    return b.commit();
+  },
+  addDone({ seat, gid, rank, who }) { return d("portal_done/" + auth.currentUser.uid).set({ seat: seat | 0, gid, rank: rank | 0, who: who || "", at: TS(), stamped: false, stampedAt: null }); },
+  watchDone(cb, onErr) { return db.collection("portal_done").orderBy("at", "desc").limit(400).onSnapshot((qs) => cb(qs.docs.map((x) => ({ id: x.id, ...x.data() }))), onErr); },
+  stampDone(id, on) { return d("portal_done/" + id).update({ stamped: on, stampedAt: on ? TS() : null }); },
+  ping(id) { return d("portal_pings/" + id).set({ at: TS(), v: APP_V }); },
+  watchPings(cb, onErr) { return db.collection("portal_pings").onSnapshot((qs) => cb(Object.fromEntries(qs.docs.map((x) => [x.id, x.data()]))), onErr); }
 };
+
+/* ---------- 4차: 도장판 · 전광판 · 자리 추천 ---------- */
+export const APP_V = "4.0";
+/* 도장판 11칸: 1칸은 입장 선물로 미리 찍혀 있다. 게임 한 판 = 도장 하나 */
+export const STAMP = {
+  cells: 11,
+  prizes: { 1: "입장 선물", 3: "간식", 5: "더 좋은 간식", 7: "간식", 9: "간식", 11: "키캡" },
+  keycapNote: "키캡은 준비한 수량이 다 떨어지면 더 좋은 간식으로 대신 드려요."
+};
+export const LIVE_DEFAULT = { keycapTotal: 0, keycapLeft: 0, ticker: "", cut: null };
+/* 자리 위치: 한 줄은 1·2 | 3·4 | 5·6, 통로는 2와 3 사이, 4와 5 사이에만 있다. 1·6은 벽 쪽 막다른 자리 */
+export function seatPos(n) { return { row: Math.floor((n - 1) / SEAT.cols), c: ((n - 1) % SEAT.cols) + 1 }; }
+const AISLES = [2, 4]; // 이 칸 오른쪽이 통로
+/* 같이 온 사람 수에 맞춰 빈자리를 고른다. 1명은 통로 옆 1인석(2·5)부터, 2명은 가운데 짝(3·4)부터,
+   3~4명은 한 줄에, 5명 이상은 앞뒤 두 줄에. 큰 팀이 앉을 줄은 되도록 남겨 둔다 */
+export function pickSeats(seats, k) {
+  const free = seats.filter((x) => x.state === "free").map((x) => x.n).sort((a, b) => a - b);
+  const set = new Set(free);
+  if (!k || free.length < k) return { seats: free.slice(0, k), kind: "short", need: k - free.length };
+  const rows = Math.ceil(Math.max(SEAT.count, ...free) / SEAT.cols);
+  const rowFree = (r) => free.filter((n) => seatPos(n).row === r);
+  function cost(pick) {
+    let c = 0;
+    const byRow = {};
+    pick.forEach((n) => { const p = seatPos(n); (byRow[p.row] = byRow[p.row] || []).push(p.c); });
+    const used = Object.keys(byRow).map(Number);
+    c += (used.length - 1) * 12;
+    used.forEach((r) => {
+      const cs = byRow[r].sort((a, b) => a - b), lo = cs[0], hi = cs[cs.length - 1];
+      c += (hi - lo + 1 - cs.length) * 4;                           // 사이에 빈 칸
+      c += AISLES.filter((a) => a >= lo && a < hi).length * 2;       // 통로 건너기
+      cs.forEach((x) => { if (x === 1 || x === SEAT.cols) c += 3; }); // 벽 쪽 막다른 자리
+      const base = r * SEAT.cols;
+      if (k % 2 === 1) { const has3 = cs.includes(3), has4 = cs.includes(4); if (has3 !== has4 && set.has(base + (has3 ? 4 : 3))) c += 3; } // 짝 자리 깨기
+      c += (rowFree(r).length - cs.length) * 0.5;                    // 줄을 꽉 채울수록 좋다 (큰 팀 자리 남기기)
+    });
+    return c;
+  }
+  let best = null;
+  const tryPool = (pool) => {
+    const cur = [];
+    (function go(i) {
+      if (cur.length === k) { const c = cost(cur); if (!best || c < best.c) best = { c, seats: cur.slice() }; return; }
+      if (pool.length - i < k - cur.length) return;
+      cur.push(pool[i]); go(i + 1); cur.pop(); go(i + 1);
+    })(0);
+  };
+  for (let r = 0; r < rows; r++) if (rowFree(r).length >= k) tryPool(rowFree(r));
+  if (!best && k > 1) for (let r = 0; r + 1 < rows; r++) { const pool = rowFree(r).concat(rowFree(r + 1)); if (pool.length >= k && pool.length <= 14) tryPool(pool); }
+  if (best) return { seats: best.seats, kind: new Set(best.seats.map((n) => seatPos(n).row)).size > 1 ? "two" : "row" };
+  return { seats: free.slice(0, k), kind: "scatter" };
+}
 
 /* ---------- 이미지 처리: 해상도를 먼저 줄이고, 그래도 크면 화질을 조금씩 ---------- */
 let webpOK = null;

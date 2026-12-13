@@ -1,7 +1,8 @@
-/* 랭킹: 게임별 TOP 5 모아 보기 (#/rank) + 컴퓨터실 큰 화면용 전광판 (#/rank/tv) */
-import { $, $$, esc, safeImg, icon, LOGO_MARK, scoreText, ops, rankList, rankRows, reduced, toast, db } from "./lib.js";
+/* 랭킹: 게임별 TOP 5 모아 보기 (#/rank) + 컴퓨터실 큰 화면용 전광판 (#/rank/tv)
+   전광판: 6개씩 넘기는 랭킹 + 아래 띠(키캡·빈자리·안내 문구·만든 사람) + 축하 화면(새 1~3등, 키캡 지급) 차례대로 */
+import { $, $$, esc, safeImg, icon, LOGO_MARK, scoreText, ops, rankList, rankRows, reduced, toast, db, ms, STAMP } from "./lib.js";
 
-const PAGE = 6, TURN_MS = 12000, TICKER_MS = 9000;
+const PAGE = 6, TURN_MS = 12000, PX_PER_S = 70, NICK_WAIT = 25000;
 
 export function render(app, ctx) {
   const { S, r, header, footer, games, isAdmin } = ctx;
@@ -12,25 +13,41 @@ export function render(app, ctx) {
     return;
   }
   const real = games().filter((g) => !g.isTest), list = real.length ? real : games();
-  const state = {}; // gid → { top, known:Set, first:true }
-  const unsubs = [];
-  S.unmount = () => { unsubs.forEach((u) => { try { u(); } catch (e) {} }); if (state.timer) clearInterval(state.timer); document.removeEventListener("keydown", state.onKey || (() => {})); document.body.classList.remove("tv-on"); };
+  const state = { cleanup: [] }; // gid → { top, known:Set, first:true }
+  const unsubs = [], pend = {}; // pend: 닉네임을 기다리는 새 기록 (게임별 하나)
+  state.cleanup.push(() => Object.values(pend).forEach((p) => clearTimeout(p.t)));
+  S.unmount = () => {
+    unsubs.forEach((u) => { try { u(); } catch (e) {} });
+    state.cleanup.forEach((f) => { try { f(); } catch (e) {} });
+    document.body.classList.remove("tv-on");
+  };
 
-  if (tv) renderTv(app, ctx, list, state); else renderPage(app, ctx, list, state);
+  if (tv) renderTv(app, ctx, list, state, unsubs); else renderPage(app, ctx, list, state);
 
   list.forEach((g) => {
     const rule = g.scoreRule || { better: "high" };
     state[g.id] = { top: null, known: new Set(), first: true };
     unsubs.push(ops.watchRuns(g.id, rule.better, 12, (runs) => {
       const st = state[g.id], top = rankList(runs, rule.better, 5);
-      if (!st.first && tv) {
-        const fresh = top.find((x) => x.rank <= 3 && !st.known.has(x.id));
-        if (fresh) state.announce && state.announce(g, fresh);
+      if (!st.first && tv && state.announce) {
+        // 새로 들어온 1~3등 기록 (가장 높은 등수 하나만). 닉네임은 별점 화면에서 적으니 조금 기다렸다가 알린다
+        const fresh = top.filter((x) => x.rank <= 3 && !st.known.has(x.id)).sort((a, b) => a.rank - b.rank)[0];
+        const p = pend[g.id];
+        if (fresh) {
+          if (p) { clearTimeout(p.t); delete pend[g.id]; }
+          if (fresh.nick) state.announce(g, fresh);
+          else pend[g.id] = { id: fresh.id, t: setTimeout(() => { const q = pend[g.id]; delete pend[g.id]; const cur = q && (state[g.id].top || []).find((y) => y.id === q.id); if (cur && cur.rank <= 3) state.announce(g, cur); }, NICK_WAIT) };
+        } else if (p) {
+          const cur = top.find((y) => y.id === p.id);
+          if (!cur || cur.rank > 3) { clearTimeout(p.t); delete pend[g.id]; }
+          else if (cur.nick) { clearTimeout(p.t); delete pend[g.id]; state.announce(g, cur); }
+        }
       }
       runs.forEach((x) => st.known.add(x.id));
       st.first = false; st.top = top;
       paintCard(g, top);
-    }, (e) => {
+      if (state.onTop) state.onTop();
+    }, () => {
       const c = $(`[data-rk="${CSS.escape(g.id)}"] .rk-list`);
       if (c) c.innerHTML = `<li class="rk-empty">${icon("alert")}<span>랭킹을 불러오지 못했어요</span></li>`;
     }));
@@ -51,8 +68,8 @@ function paintCard(g, top) {
 }
 
 /* ---------- 모아 보기 ---------- */
-function renderPage(app, ctx, list, state) {
-  const { S, header, footer, isAdmin } = ctx;
+function renderPage(app, ctx, list) {
+  const { S, header, footer } = ctx;
   app.innerHTML = header() + `<main class="rank-page" id="main"><div class="wrap">
     <div class="rk-hero"><div><h1>${icon("podium")}게임별 랭킹</h1><p>게임마다 1등 기준이 달라요. 한 사람은 가장 좋은 기록 하나만 올라가요.</p></div>
       <a class="btn" href="#/rank/tv">${icon("tv")}전광판으로 크게 보기</a></div>
@@ -62,55 +79,198 @@ function renderPage(app, ctx, list, state) {
   if (ctx.armIdle) ctx.armIdle();
 }
 
-/* ---------- 전광판: 6개씩 넘기며 보여 주고, 새 1~3등이 나오면 크게 알린다 ---------- */
-function renderTv(app, ctx, list, state) {
+/* ---------- 전광판 ---------- */
+function renderTv(app, ctx, list, state, unsubs) {
   const { isAdmin } = ctx;
   document.body.classList.add("tv-on");
   const pages = Math.max(1, Math.ceil(list.length / PAGE));
-  app.innerHTML = `<main class="tv" id="main" aria-label="실시간 랭킹 전광판">
+  const still = reduced();
+  app.innerHTML = `<main class="tv${still ? " still" : ""}" id="main" aria-label="실시간 랭킹 전광판">
     <header class="tv-top">
       <span class="logo">${LOGO_MARK}<span>하이브리드 게임 포털</span></span>
       <h1>${icon("podium")}실시간 랭킹</h1>
       <span class="grow"></span>
+      <span class="tv-free" data-free hidden></span>
       <span class="tv-code" data-code hidden></span>
       <span class="tv-clock num" data-clock></span>
-      <span class="tv-tools"><button class="btn sm" data-fs>${icon("expand")}<span>전체 화면</span></button><a class="btn sm ghost" href="#/rank">${icon("close")}<span>나가기</span></a></span>
+      <span class="tv-tools"><button class="btn sm" data-snd aria-pressed="false">${icon("mute")}<span>소리 꺼짐</span></button><button class="btn sm" data-fs>${icon("expand")}<span>전체 화면</span></button><a class="btn sm ghost" href="#/rank">${icon("close")}<span>나가기</span></a></span>
     </header>
     <div class="tv-stage">${list.length ? Array.from({ length: pages }, (_, p) => `<section class="tv-page${p === 0 ? " on" : ""}" data-page="${p}" aria-hidden="${p !== 0}">${list.slice(p * PAGE, p * PAGE + PAGE).map(cardHtml).join("")}</section>`).join("")
       : `<div class="tv-empty">${icon("pad")}<p>게임이 공개되면 여기에 랭킹이 나와요</p></div>`}</div>
-    <footer class="tv-foot"><span>${icon("trophy")}플레이하고 랭킹에 도전하세요! 별점을 남기며 쓴 닉네임이 랭킹에 올라가요.</span>${pages > 1 ? `<span class="tv-dots" aria-hidden="true">${Array.from({ length: pages }, (_, p) => `<i class="${p === 0 ? "on" : ""}"></i>`).join("")}</span>` : ""}</footer>
-    <div class="tv-ticker" data-ticker role="status" aria-live="polite" hidden></div>
+    <footer class="tv-band">
+      <span class="tv-kc" data-kc hidden></span>
+      <span class="tv-crawl" aria-hidden="true"><span class="tv-crawl-in" data-crawl></span></span>
+      ${pages > 1 ? `<span class="tv-dots" aria-hidden="true">${Array.from({ length: pages }, (_, p) => `<i class="${p === 0 ? "on" : ""}"></i>`).join("")}</span>` : ""}
+    </footer>
+    <div class="tv-cut" data-cut role="status" aria-live="assertive" hidden></div>
   </main>`;
   const root = $(".tv", app);
+  const V = { live: null, free: null };
+  const timers = [];
+  state.cleanup.push(() => timers.forEach((t) => clearInterval(t)));
+
   // 시계
   const clk = $("[data-clock]", root), fmt = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit" });
   const tick = () => { if (document.contains(clk)) clk.textContent = fmt.format(new Date()); };
   tick();
   // 관리자 계정으로 띄운 경우 입장 코드도 같이 보여 준다
   if (isAdmin()) db.doc("portal/private").get().then((s) => { const c = s.exists && s.data().labCode; const el = $("[data-code]", root); if (c && el) { el.innerHTML = `입장 코드 <b class="num">${esc(c)}</b>`; el.hidden = false; } }).catch(() => {});
-  // 페이지 넘기기
-  let cur = 0, next = Date.now() + TURN_MS;
+
+  // 페이지 넘기기 (축하 화면 중에는 멈춤)
+  let cur = 0, next = Date.now() + TURN_MS, cutOn = false;
   const show = (p) => {
     cur = (p + pages) % pages;
     $$(".tv-page", root).forEach((el, k) => { el.classList.toggle("on", k === cur); el.setAttribute("aria-hidden", String(k !== cur)); });
     $$(".tv-dots i", root).forEach((el, k) => el.classList.toggle("on", k === cur));
   };
-  state.timer = setInterval(() => { tick(); if (pages > 1 && Date.now() >= next) { show(cur + 1); next = Date.now() + TURN_MS; } }, 1000);
-  // 새 기록 알림
-  const tk = $("[data-ticker]", root);
-  let tkTimer = 0;
-  state.announce = (g, x) => {
-    const idx = Math.max(0, Math.floor(list.findIndex((y) => y.id === g.id) / PAGE));
-    if (pages > 1) { show(idx); next = Date.now() + TICKER_MS + 3000; }
-    $$(`[data-rk="${CSS.escape(g.id)}"]`, root).forEach((c) => { c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash"); });
-    tk.innerHTML = `<span class="tk-badge">${icon("sparkle")}새 기록!</span><img src="${safeImg(g.icon)}" alt="" width="56" height="56"><span class="tk-t"><b>${esc(g.title)} ${x.rank}등</b><span>${esc(x.nick || "익명")} · <span class="num">${esc(scoreText(x.score, g.scoreRule))}</span>${x.seat ? ` · ${x.seat}번 자리` : ""}</span></span>`;
-    tk.hidden = false; tk.classList.remove("in"); void tk.offsetWidth; tk.classList.add("in");
-    clearTimeout(tkTimer); tkTimer = setTimeout(() => { tk.hidden = true; }, TICKER_MS);
+  timers.push(setInterval(() => { tick(); if (pages > 1 && !cutOn && Date.now() >= next) { show(cur + 1); next = Date.now() + TURN_MS; } }, 1000));
+
+  /* ----- 아래 띠: 키캡 남은 수(고정) + 흐르는 안내 ----- */
+  const crawl = $("[data-crawl]", root), kc = $("[data-kc]", root);
+  let crawlText = "", pendingText = "";
+  const bootUntil = Date.now() + 8000; // 처음 몇 초는 데이터가 들어오는 대로 바로 바꾼다
+  const messages = () => {
+    const out = [];
+    const live = V.live;
+    (live && live.ticker ? live.ticker.split("\n").map((s) => s.trim()).filter(Boolean) : ["게임 한 판마다 도장 하나! 앞문에서 자리 번호를 말해 주세요"]).forEach((s) => out.push(s));
+    out.push(`도장판 선물: ${Object.entries(STAMP.prizes).filter(([k]) => k !== "1").map(([k, v]) => `${k}칸 ${v}`).join(" · ")}`);
+    if (live && live.keycapTotal) out.push(live.keycapLeft ? `키캡 ${live.keycapLeft}개 남았어요` : STAMP.keycapNote);
+    if (V.free != null) out.push(V.free ? `지금 빈자리 ${V.free}개` : "지금은 자리가 꽉 찼어요. 뒷문에서 조금만 기다려 주세요");
+    const empty = list.filter((g) => state[g.id] && state[g.id].top && !state[g.id].top.length).map((g) => g.title);
+    if (empty.length) out.push(`아직 1등이 없는 게임: ${empty.slice(0, 4).join(", ")}${empty.length > 4 ? " 등" : ""} — 지금 하면 바로 1등!`);
+    const makers = [...new Set(list.map((g) => g.devName).filter(Boolean))];
+    if (makers.length) out.push(`게임 만든 사람: ${makers.join(" · ")}`);
+    out.push("2026 숭신여자고등학교 하이브리드 동아리");
+    return out.map(esc).join(`<i class="sep" aria-hidden="true">✦</i>`);
   };
+  const setCrawl = (html) => {
+    crawlText = html;
+    crawl.innerHTML = `<span>${html}</span><span>${html}</span>`; // 두 번 이어 붙여 끊김 없이 돈다
+    requestAnimationFrame(() => {
+      const w = crawl.firstElementChild ? crawl.firstElementChild.getBoundingClientRect().width : 0;
+      crawl.style.setProperty("--crawl-s", Math.max(12, Math.round(w / PX_PER_S)) + "s");
+      crawl.classList.remove("run"); void crawl.offsetWidth; if (!still) crawl.classList.add("run");
+    });
+  };
+  // 글이 바뀌면 한 바퀴가 끝날 때 바꾼다 (중간에 튀지 않게)
+  const updateBand = () => {
+    const live = V.live;
+    if (live && live.keycapTotal) { kc.hidden = false; kc.classList.toggle("out", !live.keycapLeft); kc.innerHTML = live.keycapLeft ? `${icon("key")}<span>키캡 <b class="num">${live.keycapLeft}</b><small>/${live.keycapTotal}</small></span>` : `${icon("key")}<span>키캡 소진</span>`; }
+    else kc.hidden = true;
+    const fr = $("[data-free]", root);
+    if (V.free != null) { fr.hidden = false; fr.innerHTML = `${icon("seat")}빈자리 <b class="num">${V.free}</b>`; }
+    const t = messages();
+    if (!crawlText || still || Date.now() < bootUntil) { if (t !== crawlText) setCrawl(t); pendingText = ""; } else if (t !== crawlText) pendingText = t;
+  };
+  crawl.addEventListener("animationiteration", () => { if (pendingText) { const t = pendingText; pendingText = ""; setCrawl(t); } });
+  state.onTop = () => { clearTimeout(state.topT); state.topT = setTimeout(updateBand, 800); };
+  updateBand();
+
+  /* ----- 축하 화면: 차례대로, 같은 게임은 하나로 합치고, 여러 개 밀리면 짧게 ----- */
+  const cutEl = $("[data-cut]", root), Q = [], BURST = 2500;
+  let cutT = 0, cutStart = 0, cutEnd = 0;
+  const enqueue = (ev) => {
+    if (ev.kind === "record") {
+      const i = Q.findIndex((e) => e.kind === "record" && e.g.id === ev.g.id);
+      if (i >= 0) { if (ev.x.rank <= Q[i].x.rank) Q[i] = ev; return; }
+    }
+    Q.push(ev);
+    if (!cutOn) return nextCut();
+    // 기다리는 축하가 생기면 지금 것은 짧게 (마지막 것만 끝까지 보여 준다)
+    const end = Math.max(cutStart + BURST, Date.now() + 300);
+    if (end < cutEnd) { clearTimeout(cutT); cutEnd = end; cutT = setTimeout(nextCut, end - Date.now()); }
+  };
+  const confetti = () => still ? "" : `<span class="cf" aria-hidden="true">${Array.from({ length: 28 }, (_, i) => `<i style="--x:${(i * 37) % 100};--d:${(i * 53) % 17 / 10};--c:${i % 4};--r:${(i * 71) % 360}deg"></i>`).join("")}</span>`;
+  const cutHtml = (ev) => {
+    if (ev.kind === "record") {
+      const { g, x } = ev, rule = g.scoreRule;
+      return `${confetti()}<div class="cut-card r${x.rank}"><span class="cut-badge">${icon("sparkle")}새 기록!</span>
+        <span class="cut-medal num" aria-hidden="true">${icon("medal")}<b>${x.rank}</b></span>
+        <img class="cut-ic" src="${safeImg(g.icon)}" alt="" width="120" height="120">
+        <h2>${esc(g.title)} <em>${x.rank}등</em></h2>
+        <p class="cut-who"><b>${esc(x.nick || "익명")}</b><span class="num">${esc(scoreText(x.score, rule))}</span>${x.seat ? `<span class="cut-seat">${x.seat}번 자리</span>` : ""}</p></div>`;
+    }
+    if (ev.kind === "keycap") return `${confetti()}<div class="cut-card kc"><span class="cut-badge">${icon("sparkle")}도장판 완성!</span><span class="cut-medal" aria-hidden="true">${icon("key")}</span><h2>키캡을 받았어요!</h2><p class="cut-who"><span>남은 키캡 <b class="num">${ev.n}</b>개</span></p></div>`;
+    if (ev.kind === "soldout") return `${confetti()}<div class="cut-card kc out"><span class="cut-badge">${icon("sparkle")}마지막 키캡!</span><span class="cut-medal" aria-hidden="true">${icon("key")}</span><h2>키캡이 모두 나갔어요</h2><p class="cut-who"><span>${esc(STAMP.keycapNote)}</span></p></div>`;
+    return `${confetti()}<div class="cut-card test"><span class="cut-badge">${icon("check")}시험</span><span class="cut-medal" aria-hidden="true">${icon("tv")}</span><h2>전광판이 잘 연결됐어요</h2><p class="cut-who"><span>운영 화면에서 보낸 시험 축하 화면이에요</span></p></div>`;
+  };
+  function nextCut() {
+    clearTimeout(cutT);
+    const ev = Q.shift();
+    if (!ev) { cutOn = false; cutEl.classList.remove("in"); cutEl.classList.add("leave"); cutT = setTimeout(() => { cutEl.hidden = true; cutEl.classList.remove("leave"); }, still ? 0 : 420); next = Date.now() + TURN_MS; return; }
+    cutOn = true;
+    const dur = Q.length ? BURST : ev.kind === "record" ? (ev.x.rank === 1 ? 6000 : 4000) : ev.kind === "soldout" ? 6000 : 4500;
+    cutStart = Date.now(); cutEnd = cutStart + dur;
+    cutEl.hidden = false; cutEl.classList.remove("leave", "in"); cutEl.innerHTML = cutHtml(ev); void cutEl.offsetWidth; cutEl.classList.add("in");
+    if (ev.kind === "record") {
+      // 축하 화면 뒤에는 그 게임이 있는 쪽을 보여 주고 카드를 반짝
+      const idx = Math.max(0, Math.floor(list.findIndex((y) => y.id === ev.g.id) / PAGE));
+      if (pages > 1) show(idx);
+      $$(`[data-rk="${CSS.escape(ev.g.id)}"]`, root).forEach((c) => { c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash"); });
+    }
+    chime(ev);
+    cutT = setTimeout(nextCut, dur);
+  }
+  state.announce = (g, x) => enqueue({ kind: "record", g, x });
+  state.cleanup.push(() => clearTimeout(cutT));
+
+  /* ----- 소리 (기본은 꺼짐: 컴퓨터실 음악과 겹치지 않게) ----- */
+  let ac = null, sound = false;
+  try { sound = localStorage.getItem("ks-tv-sound") === "1"; } catch (e) {}
+  const sndBtn = $("[data-snd]", root);
+  const paintSnd = () => { sndBtn.setAttribute("aria-pressed", String(sound)); sndBtn.innerHTML = `${icon(sound ? "volume" : "mute")}<span>${sound ? "소리 켜짐" : "소리 꺼짐"}</span>`; };
+  paintSnd();
+  sndBtn.addEventListener("click", () => {
+    sound = !sound; try { localStorage.setItem("ks-tv-sound", sound ? "1" : "0"); } catch (e) {}
+    paintSnd(); if (sound) chime({ kind: "test" });
+  });
+  function chime(ev) {
+    if (!sound) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === "suspended") ac.resume();
+      const notes = ev.kind === "record" && ev.x.rank === 1 ? [523.25, 659.25, 783.99, 1046.5] : ev.kind === "soldout" ? [783.99, 659.25, 523.25] : [659.25, 783.99, 1046.5];
+      const t0 = ac.currentTime + 0.02;
+      notes.forEach((f, i) => {
+        const o = ac.createOscillator(), g = ac.createGain(), t = t0 + i * 0.13;
+        o.type = "triangle"; o.frequency.value = f;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.09, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.5);
+        o.connect(g).connect(ac.destination); o.start(t); o.stop(t + 0.55);
+      });
+    } catch (e) {}
+  }
+  state.cleanup.push(() => { try { if (ac) ac.close(); } catch (e) {} });
+
+  /* ----- 실시간 데이터: 전광판 설정(키캡·띠 문구·축하 신호) · 빈자리 ----- */
+  let firstLive = true, lastCut = 0;
+  unsubs.push(ops.watchLive((x) => {
+    V.live = x;
+    const c = x.cut, at = c && ms(c.at);
+    if (c && at && at > lastCut) { if (!firstLive) enqueue({ kind: c.kind, n: c.n | 0 }); lastCut = at; }
+    firstLive = false;
+    updateBand();
+  }));
+  try {
+    unsubs.push(ops.watchSeats((seats) => { V.free = seats.filter((s) => s.state === "free").length; updateBand(); }, () => { V.free = null; }));
+  } catch (e) {}
+
+  /* ----- 화면 꺼짐 막기 · 기기 점검 신호 ----- */
+  let lock = null;
+  const wake = async () => { try { if (navigator.wakeLock && document.visibilityState === "visible") lock = await navigator.wakeLock.request("screen"); } catch (e) {} };
+  const onVis = () => { if (document.visibilityState === "visible") { wake(); ops.ping("tv").catch(() => {}); } };
+  wake(); document.addEventListener("visibilitychange", onVis);
+  ops.ping("tv").catch(() => {});
+  timers.push(setInterval(() => { if (!document.hidden) ops.ping("tv").catch(() => {}); }, 60000));
+  state.cleanup.push(() => { document.removeEventListener("visibilitychange", onVis); try { if (lock) lock.release(); } catch (e) {} });
+
   $("[data-fs]", root).addEventListener("click", () => {
     try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => toast("이 기기에서는 전체 화면을 쓸 수 없어요", true)); } catch (e) { toast("이 기기에서는 전체 화면을 쓸 수 없어요", true); }
   });
-  state.onKey = (e) => { if (e.key === "Escape" && !document.fullscreenElement) location.hash = "#/rank"; if (e.key === "ArrowRight") { show(cur + 1); next = Date.now() + TURN_MS; } if (e.key === "ArrowLeft") { show(cur - 1); next = Date.now() + TURN_MS; } };
-  document.addEventListener("keydown", state.onKey);
-  if (reduced()) root.classList.add("still");
+  const onKey = (e) => {
+    if (e.key === "Escape" && !document.fullscreenElement) location.hash = "#/rank";
+    if (e.key === "ArrowRight") { show(cur + 1); next = Date.now() + TURN_MS; }
+    if (e.key === "ArrowLeft") { show(cur - 1); next = Date.now() + TURN_MS; }
+  };
+  document.addEventListener("keydown", onKey);
+  state.cleanup.push(() => document.removeEventListener("keydown", onKey));
 }

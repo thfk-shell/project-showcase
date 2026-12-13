@@ -3,7 +3,7 @@ import {
   $, $$, esc, safeImg, icon, LOGO_MARK, AD_SECONDS, IDLE_MS, LIMITS, DEFAULT_RULES, MENU_URL, PLAY_TIME,
   avg, nf, nf1x, scoreText, shuffle, reduced, coarse, toast, openDialog, confirmBox, busy, copyText,
   initFirebase, api, auth, mountGame, when, relTime, starRow, avatarHtml, swap, revealOnScroll, countUp, ms,
-  ops, FEAT_DEFAULT, whoKey, mySeat, rankList, rankRows
+  ops, FEAT_DEFAULT, whoKey, mySeat, rankList, rankRows, STAMP
 } from "./lib.js";
 
 const S = {
@@ -53,6 +53,7 @@ ops.watchFeatures((f, ok) => {
   const before = JSON.stringify(S.feat);
   S.feat = { ...FEAT_DEFAULT, ...f }; S.featOk = ok;
   if (JSON.stringify(S.feat) === before) return;
+  setTimeout(pingSeat, 2000);
   if (S.onFeat) S.onFeat(S.feat);
   const a = parse().a;
   if (S.cfg !== undefined && S.authReady && !S.play && ["", "g", "dev"].includes(a)) { lastRoute = ""; route(); }
@@ -86,7 +87,7 @@ async function route(fromHash) {
   if (S.play && r.a !== "play") { finishPlay(true); return; }
   closePanel();
   if (S.unmount && S.unmountFor !== r.a + "/" + r.b) { const u = S.unmount; S.unmount = null; S.onFeat = null; try { u(); } catch (e) {} }
-  if (r.a === "staff") return mod("staff", r);
+  if (r.a === "staff" || r.a === "seat") return mod("staff", r);
   if (r.a === "studio") return mod("studio", r);
   if (r.a === "admin") return mod("admin", r);
   if (S.cfg === null) return showPrep();
@@ -219,6 +220,7 @@ function showMaint() {
 /* ---------- 입장 (발표회 당일, 컴퓨터실 모드) ---------- */
 function gateView() {
   stopBoard(); disarmIdle(); lastRoute = "gate";
+  setTimeout(pingSeat, 1200);
   app.innerHTML = `<main class="gate" id="main"><form class="gate-card card" novalidate>
     <div class="logo">${LOGO_MARK}<span>하이브리드 게임 포털</span></div>
     ${S.feat.seatOn && mySeat() ? `<span class="seat-chip">${icon("seat")}이 컴퓨터는 <b class="num">${mySeat()}</b>번 자리</span>` : ""}
@@ -287,7 +289,10 @@ function portalIntro() {
 async function endSession() {
   disarmIdle();
   const seat = Number(sessionStorage.getItem("ks-seat-on")) || 0;
-  if (seat) { try { await ops.releaseSeat(seat, S.lastDone); } catch (e) {} }
+  const done = S.lastDone;
+  // 앞문 도장 확인용 기록 (게임을 한 판이라도 했을 때만)
+  if (done && done.gid && mode() === "lab" && entered()) { try { await ops.addDone({ seat: seat || mySeat(), gid: done.gid, rank: done.rank, who: sessionStorage.getItem("ks-who") || "" }); } catch (e) {} }
+  if (seat) { try { await ops.releaseSeat(seat, done); } catch (e) {} }
   S.lastDone = null;
   ["ks-entered", "ks-notice", "ks-who", "ks-seat-on"].forEach((k) => sessionStorage.removeItem(k));
   try { await api.signOut(); } catch (e) {}
@@ -1150,10 +1155,40 @@ async function afterDone(sent) {
   const gid = S.last && S.last.gid, pid = S.last && S.last.pid;
   S.last = null;
   if (sent) { try { S.stats = await api.stats(); } catch (e) {} }
-  if (mode() === "lab" && entered()) { await endSession(); toast("다음 분이 입장할 수 있어요"); return; }
+  if (mode() === "lab" && entered()) { const done = S.lastDone && { ...S.lastDone }, seat = Number(sessionStorage.getItem("ks-seat-on")) || mySeat(); await endSession(); byeScreen(done, seat); return; }
   // 그 외에는 방금 한 게임의 상세 화면으로 (내가 쓴 한줄평이 보이게)
   lastRoute = ""; location.replace(gid ? "#/g/" + encodeURIComponent(gid) + (sent ? "/" + encodeURIComponent(pid) : "") : "#/"); route();
 }
+
+/* 체험 끝 안내: 자리를 비우고 앞문에서 도장 받기 (몇 초 뒤 저절로 닫힘, 누르면 바로 닫힘) */
+function byeScreen(done, seat) {
+  const g = done && done.gid ? gameById(done.gid) : null;
+  const el = document.createElement("div");
+  el.className = "bye"; el.setAttribute("role", "status");
+  el.innerHTML = `<div class="bye-card card">
+    <div class="bye-art">${icon("stamp")}</div>
+    <h2>${g ? "수고했어요!" : "다음에 또 와요!"}</h2>
+    ${g ? `<p class="bye-g"><img src="${safeImg(g.icon)}" alt="" width="40" height="40"><span><b>${esc(g.title)}</b>${done.rank ? ` · <span class="chip c-rank">${icon("medal")}${done.rank}등</span>` : ""}</span></p>
+      <p class="bye-big">앞문에서 ${seat ? `<b class="num">${seat}번 자리</b>라고 말하고 ` : ""}<b>도장</b>을 받아 가세요</p>
+      <p class="bye-sub">도장판 ${Object.keys(STAMP.prizes).filter((k) => k !== "1").join("·")}칸에 선물이 있어요. 다른 게임도 하고 싶으면 뒷문 줄에 다시 서 주세요.</p>` : `<p class="bye-sub">게임을 하지 않아서 도장은 없어요. 하고 싶으면 뒷문 줄에 다시 서 주세요.</p>`}
+    <button class="btn primary big" data-ok>확인</button></div>`;
+  document.body.appendChild(el);
+  const close = () => { if (!el.isConnected) return; el.classList.add("out"); setTimeout(() => el.remove(), 260); };
+  el.addEventListener("click", close);
+  setTimeout(() => { try { $("[data-ok]", el).focus({ preventScroll: true }); } catch (e) {} }, 30);
+  setTimeout(close, 9000);
+}
+
+/* 기기 점검: 좌석 PC가 켜져 있고 자리 번호가 남아 있는지 1분마다 알린다 (운영 화면 '준비 점검'에서 봄) */
+let lastPing = 0;
+function pingSeat() {
+  const n = mySeat();
+  if (!n || !S.feat.seatOn || !S.cfg || !S.cfg.siteOpen || document.hidden || Date.now() - lastPing < 35000) return;
+  lastPing = Date.now();
+  ops.ping(String(n)).catch(() => {});
+}
+setInterval(pingSeat, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(pingSeat, 1500); });
 
 /* ---------- 인터넷 연결 끊김 알림 ---------- */
 function netState() {

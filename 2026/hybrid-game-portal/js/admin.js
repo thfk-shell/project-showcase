@@ -2,7 +2,7 @@
 import { $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV, ops, FEAT_DEFAULT, rankList, relTime } from "./lib.js";
 const SITE_URL = "https://thfk-shell.github.io/project-showcase/2026/hybrid-game-portal/";
 
-const TABS = [["ops", "홈", "home"], ["review", "검토", "check"], ["games", "게임", "pad"], ["devs", "개발자", "users"], ["ads", "홍보판", "megaphone"], ["reviews", "한줄평", "message"], ["live", "랭킹·좌석", "podium"], ["data", "데이터", "download"]];
+const TABS = [["ops", "홈", "home"], ["review", "검토", "check"], ["games", "게임", "pad"], ["devs", "개발자", "users"], ["ads", "홍보판", "megaphone"], ["reviews", "한줄평", "message"], ["live", "랭킹·좌석", "podium"], ["print", "인쇄물", "print"], ["data", "데이터", "download"]];
 const TAB_HINT = {
   ops: "지금 상태를 확인하고, 발표회 단계를 바꾸고, 입장 코드와 문구를 관리해요.",
   review: "개발자가 검토를 요청한 게임이에요. 직접 해 보고 공개하거나, 메모와 함께 돌려보내요.",
@@ -11,6 +11,7 @@ const TAB_HINT = {
   ads: "홈 화면 홍보판에 게임 홍보 카드와 함께 나올 이미지예요.",
   reviews: "최근 한줄평이에요. 심한 말은 '숨기기'로 가릴 수 있어요.",
   live: "발표회 날 쓰는 랭킹·좌석·추가 간식을 켜고, 안내 부원용 운영 코드와 랭킹 기록을 관리해요.",
+  print: "도장판 앞·뒷면, 자리 번호표, 역할 카드를 A4로 인쇄해요. 잘라서 써요.",
   data: "발표회가 끝나면 선생님께 드릴 평가 데이터를 내려받아요."
 };
 const FP = (...a) => new firebase.firestore.FieldPath(...a);
@@ -31,6 +32,7 @@ export function render(app, ctx) {
     <nav class="tabs" aria-label="관리 메뉴">${TABS.map(([k, l, ic]) => `<a href="#/admin/${k}" ${k === tab ? 'aria-current="page"' : ""}>${icon(ic)}${l}${k === "review" ? '<span class="cnt" data-rq hidden></span>' : ""}</a>`).join("")}</nav>
     <div data-tab></div></div></main>` + footer();
   reviewCount();
+  if (tab === "print") { import("./print.js").then((m) => m.printTab($("[data-tab]"), C)).catch(() => fail($("[data-tab]"), { code: "load" })); return; }
   ({ ops: opsTab, review, games, devs, ads, reviews, live, data })[tab]($("[data-tab]"));
 }
 async function reviewCount() {
@@ -471,6 +473,7 @@ async function wipeRanks() {
     }
   }
   await wipe("portal_rewards");
+  for (const col of ["portal_done", "portal_queue"]) { try { await wipe(col); } catch (e) { /* 4차 보안 규칙 게시 전 */ } }
 }
 async function live(box) {
   box.innerHTML = `<div class="card panel"><p>불러오는 중…</p></div>`;
@@ -480,7 +483,7 @@ async function live(box) {
   const F = { ...FEAT_DEFAULT, ...feat };
   const cat = C.S.catalog || {}, gl = Object.keys(cat).filter((id) => cat[id] && cat[id].title).map((id) => ({ id, ...cat[id] }));
   const opt = (n, cur, zero) => `<option value="${n}" ${n === cur ? "selected" : ""}>${n === 0 ? zero : n + (zero === "안 줌" ? "등까지" : "개")}</option>`;
-  box.innerHTML = `${!featOk ? `<p class="note danger">${icon("alert")}<span><b>새 보안 규칙(3차)을 게시해야 이 탭을 쓸 수 있어요.</b> 기획자에게 받은 규칙 파일을 Firebase 콘솔 → Firestore → 규칙에 통째로 붙여 넣고 '게시'를 눌러 주세요. 게시 전에도 포털의 다른 기능은 그대로 동작해요.</span></p>` : ""}
+  box.innerHTML = `${!featOk ? `<p class="note danger">${icon("alert")}<span><b>새 보안 규칙(4차)을 게시해야 이 탭을 쓸 수 있어요.</b> 기획자에게 받은 규칙 파일을 Firebase 콘솔 → Firestore → 규칙에 통째로 붙여 넣고 '게시'를 눌러 주세요. 게시 전에도 포털의 다른 기능은 그대로 동작해요.</span></p>` : ""}
     <div class="ad-grid">
       <form class="card panel" data-feat novalidate>
         <h2>${icon("bolt")}기능 켜기</h2>
@@ -498,7 +501,7 @@ async function live(box) {
         <div class="card panel code-card"><h2>${icon("shield")}운영 코드 <small>안내 부원 기기용</small></h2>
           <p>안내 부원 태블릿과 좌석 PC를 설정할 때 넣는 코드예요. 입장 코드와 달리 <b>부원에게만</b> 알려 주세요.</p>
           <div class="code-big num" data-scode>${esc(priv.staffCode || "없음")}</div>
-          <div class="row-acts"><button type="button" class="btn primary" data-newscode>${icon("refresh")}${priv.staffCode ? "새 운영 코드로 바꾸기" : "운영 코드 만들기"}</button><a class="btn" href="#/staff">${icon("seat")}운영 화면 열기</a><a class="btn ghost" href="#/rank/tv">${icon("tv")}랭킹 전광판</a></div></div>
+          <div class="row-acts"><button type="button" class="btn primary" data-newscode>${icon("refresh")}${priv.staffCode ? "새 운영 코드로 바꾸기" : "운영 코드 만들기"}</button><a class="btn" href="#/staff">${icon("seat")}운영 화면 열기</a><a class="btn" href="#/staff/ready">${icon("list")}준비 점검 · 키캡</a><a class="btn ghost" href="#/rank/tv">${icon("tv")}랭킹 전광판</a></div></div>
         <div class="card panel"><h2>${icon("users")}운영 기기 <small data-scount></small></h2>
           <ul class="staff-list" data-slist><li class="skel" style="height:40px"></li></ul>
           <p class="mini-hint">운영 코드를 바꿔도 이미 등록된 기기는 그대로예요. 기기를 잃어버렸거나 발표회가 끝나면 내보내 주세요.</p>
@@ -509,16 +512,18 @@ async function live(box) {
       <p>장난으로 남긴 기록은 지울 수 있어요. 지운 기록은 되돌릴 수 없어요. (닉네임 · 점수 · 자리 · 시간만 보여요)</p>
       ${gl.length ? `<div class="row-acts"><select class="input" data-rgame aria-label="게임 고르기" style="max-width:320px">${gl.map((g) => `<option value="${esc(g.id)}">${esc(g.title)}${g.isTest ? " (테스트)" : ""}</option>`).join("")}</select><button type="button" class="btn ghost" data-rclear>${icon("trash")}이 게임 랭킹 비우기</button></div>
       <ol class="rk-admin" data-rlist></ol>` : `<p class="empty-line">공개된 게임이 없어요</p>`}
-      <div class="row-acts" style="margin-top:14px"><button type="button" class="btn" data-rcsv>${icon("download")}게임별 랭킹 + 학번·이름 (CSV)</button><button type="button" class="btn danger" data-rwipe>${icon("trash")}랭킹·추가 간식 모두 지우기</button></div>
+      <div class="row-acts" style="margin-top:14px"><button type="button" class="btn" data-rcsv>${icon("download")}게임별 랭킹 + 학번·이름 (CSV)</button><button type="button" class="btn danger" data-rwipe>${icon("trash")}랭킹·간식·도장 기록 모두 지우기</button></div>
       <p class="mini-hint">CSV는 발표회가 끝난 뒤 랭킹 선물을 줄 학생을 찾을 때 써요. 게임마다 한 사람당 최고 기록 하나로 10등까지 들어 있어요.</p></section>
     <details class="card panel guide"><summary>${icon("book")}발표회 날 쓰는 순서</summary>
       <ol>
-        <li><b>전날까지:</b> 위에서 '랭킹 보이기'와 '좌석 자동 표시'를 켜고 저장해요. 운영 코드를 만들어 안내 부원에게만 알려요. 테스트 기록은 '랭킹·추가 간식 모두 지우기'로 지워요.</li>
-        <li><b>당일 아침:</b> 운영 화면 '좌석' 탭에서 '좌석 24개 만들기'를 한 번 눌러요. 벽 쪽 8자리는 '사용 안 함'으로 시작해요.</li>
-        <li><b>컴퓨터실 PC마다:</b> 포털 주소 뒤에 <code>#/staff</code>를 붙여 열고 → 운영 코드 입력 → '이 기기' 탭에서 자리 번호 저장 → '운영 모드 끝내기'. 그러면 입장 화면에 'N번 자리'가 보여요.</li>
-        <li><b>TV:</b> 관리자 계정으로 로그인한 컴퓨터에서 '랭킹 전광판' → 전체 화면. 입장 코드도 함께 보여요.</li>
-        <li><b>뒷문 태블릿:</b> '좌석' 탭에서 빈자리를 보고 안내해요. 안내할 때 그 자리를 '안내 중'으로 바꾸면 겹치지 않아요.</li>
-        <li><b>앞문 태블릿:</b> '방금 끝난 자리'로 도장을 확인하고, '추가 간식' 탭에서 주고 나면 '지급 완료'를 눌러요.</li>
+        <li><b>전날까지:</b> 위에서 '랭킹 보이기'와 '좌석 자동 표시'를 켜고 저장해요. 운영 코드를 만들어 안내 부원에게만 알려요. '인쇄물' 탭에서 도장판·자리 번호표·역할 카드를 뽑아요.</li>
+        <li><b>리허설(12/29) 뒤:</b> '랭킹·간식·도장 기록 모두 지우기'로 연습 기록을 지워요.</li>
+        <li><b>당일 아침:</b> 운영 화면 '좌석·대기' 탭에서 '좌석 24개 만들기'를 한 번 눌러요. 벽 쪽 8자리는 '사용 안 함'으로 시작해요.</li>
+        <li><b>컴퓨터실 PC마다:</b> 포털 주소 뒤에 <code>#/seat/9</code>처럼 자리 번호를 붙여 열고 운영 코드만 넣어요. 입장 화면에 '9번 자리'가 보이면 끝이에요.</li>
+        <li><b>TV:</b> 관리자 계정으로 로그인한 컴퓨터에서 '랭킹 전광판' → 전체 화면. 입장 코드도 함께 보여요. 새 1~3등과 키캡 지급 때 축하 화면이 떠요.</li>
+        <li><b>30분 전:</b> 운영 화면 '준비 점검'에서 좌석 PC 신호(초록)·키캡 수·띠 문구를 확인하고 점검표를 체크해요.</li>
+        <li><b>뒷문 태블릿:</b> '좌석·대기' 탭에서 같이 온 사람 수를 눌러 줄에 넣고, 차례가 오면 '자리 안내'로 추천 자리에 앉혀요.</li>
+        <li><b>앞문 태블릿:</b> '앞문' 탭에서 자리 번호를 확인하고 도장 → '도장 줌'. 11칸이면 '키캡 1개 드림', 랭킹 추가 간식은 '지급 완료'.</li>
         <li><b>끝나면:</b> 랭킹 CSV를 내려받고, 운영 기기를 모두 내보내요.</li>
       </ol></details>`;
   // 기능 저장
@@ -585,9 +590,9 @@ async function live(box) {
     }
     const wipeAll = e.target.closest("[data-rwipe]");
     if (wipeAll) {
-      if (!(await confirmBox("랭킹과 추가 간식 기록을 모두 지울까요?", "모든 게임의 랭킹과 추가 간식 목록이 지워져요. 별점·한줄평·플레이 기록은 그대로예요. 되돌릴 수 없어요.", { ok: "모두 지우기", danger: true }))) return;
+      if (!(await confirmBox("랭킹·간식·도장 기록을 모두 지울까요?", "모든 게임의 랭킹, 추가 간식 목록, 앞문 도장 기록, 대기 줄이 지워져요. 별점·한줄평·플레이 기록은 그대로예요. 리허설 뒤에 눌러 주세요. 되돌릴 수 없어요.", { ok: "모두 지우기", danger: true }))) return;
       busy(wipeAll, true, "지우는 중…");
-      try { await wipeRanks(); toast("랭킹과 추가 간식 기록을 지웠어요"); } catch (err) { toast("지우지 못했어요 (" + ((err && err.code) || "오류") + ")", true); }
+      try { await wipeRanks(); toast("랭킹·간식·도장 기록을 지웠어요"); } catch (err) { toast("지우지 못했어요 (" + ((err && err.code) || "오류") + ")", true); }
       busy(wipeAll, false); drawRuns();
     }
     const csv = e.target.closest("[data-rcsv]");
