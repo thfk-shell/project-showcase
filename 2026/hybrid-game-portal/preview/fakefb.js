@@ -134,6 +134,14 @@
   async function commit(writes) {
     await ready; await wait(LAT);
     // 모두 되거나 모두 안 되거나
+    // 입장: 실제 보안 규칙처럼 입장 코드(바로 전 코드는 잠깐 더)를 확인한다
+    writes.forEach((w) => {
+      if (w.kind !== "set" || !w.path.startsWith("portal_sessions/") || !w.data) return;
+      const pv = store.get("portal/private") || {}, c = String(w.data.code || "");
+      const prevOk = pv.labPrev && c === pv.labPrev && pv.labPrevUntil && pv.labPrevUntil.toMillis() > Date.now();
+      const snOk = w.data.guest ? w.data.sn === pv.guestCode : /^[1-3]\d{4}$/.test(w.data.sn);
+      if (!(c === pv.labCode || prevOk) || !snOk) throw err("permission-denied", "Missing or insufficient permissions.");
+    });
     const backup = new Map(writes.map((w) => [w.path, store.get(w.path)]));
     try { writes.forEach(apply); }
     catch (e) { backup.forEach((v, p) => { if (v === undefined) store.delete(p); else store.set(p, v); }); throw e; }

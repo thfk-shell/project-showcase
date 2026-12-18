@@ -159,7 +159,7 @@
 
   /* 입장 화면이 나오면 가짜 학번·이름·코드를 미리 채워 둔다 (입장하기만 누르면 됨) */
   new MutationObserver(() => {
-    const f = document.querySelector(".gate form, form.gate-card"); if (!f || f.dataset.pvFilled) return;
+    const f = document.querySelector(".gate form, form.gate-card"); if (!f || f.dataset.pvFilled) return; f.dataset.pvFilled = "1"; const e0 = f.querySelector(".err"); if (e0 && !e0.hidden) return;
     f.dataset.pvFilled = "1";
     if (f.sn && !f.sn.value) f.sn.value = "10001";
     if (f.name && f.name.tagName === "INPUT" && !f.name.value) f.name.value = "가짜학생";

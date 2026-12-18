@@ -15,7 +15,31 @@ export const IDLE_MS = 3 * 60 * 1000;
 export const LIMITS = { title: 30, tagline: 60, desc: 1000, howto: 400, caption: 40, devName: 12, review: 100, nick: 12, lockMessage: 200, rulesText: 400, bio: 100, reply: 200, note: 100, notes: 5, welcome: 40, welcomeSub: 120 };
 export const BUDGET = { icon: 40000, cover: 300000, shot: 160000, ad: 150000, html: 900 * 1024, avatar: 30000, thumb: 45000, peek: 24000 };
 /* 한 판에 걸리는 시간 (카드의 시계 배지) */
-export const PLAY_TIMES = [["1", "1분 이내"], ["3", "약 3분"], ["5", "약 5분"], ["10", "10분 이상"]];
+export const PLAY_TIMES = [["1", "1분 이내"], ["2", "약 2분"], ["3", "약 3분"], ["5", "약 5분"], ["7", "약 7분"], ["10", "10분 이상"]];
+/* 조작 방법: 개발자가 고르면 게임 상세에 키 모양으로 보인다 */
+export const CONTROLS = [
+  ["arrows", "방향키", "← ↑ → ↓"], ["wasd", "WASD", "W A S D"], ["space", "스페이스바", "Space"], ["enter", "엔터", "Enter"],
+  ["shift", "시프트", "Shift"], ["letters", "글자 키", "A~Z"], ["num", "숫자 키", "1~9"], ["r", "다시 시작", "R"],
+  ["click", "마우스 클릭", "클릭"], ["move", "마우스 움직이기", "이동"], ["drag", "마우스 끌기", "끌기"], ["wheel", "마우스 휠", "휠"]
+];
+export const CONTROL = Object.fromEntries(CONTROLS.map(([k, l, key]) => [k, { l, key }]));
+/* 별점과 함께 꼭 고르는 짧은 평가 (1~3개). 별 3개 이상이면 좋았던 점, 2개 이하면 아쉬운 점 */
+export const REVIEW_TAGS = {
+  good: [["fun", "재미있어요"], ["art", "그림이 예뻐요"], ["idea", "아이디어가 좋아요"], ["polish", "완성도가 높아요"], ["easy", "조작이 쉬워요"], ["time", "플레이 시간이 딱 좋아요"], ["again", "또 하고 싶어요"], ["chal", "도전 욕구가 생겨요"]],
+  bad: [["hard", "너무 어려워요"], ["dull", "너무 쉬워요"], ["short", "너무 짧아요"], ["long", "너무 길어요"], ["how", "방법이 헷갈려요"], ["ctrl", "조작이 불편해요"], ["bug", "오류가 있었어요"], ["art2", "그림이 아쉬워요"]]
+};
+export const TAG = Object.fromEntries([...REVIEW_TAGS.good, ...REVIEW_TAGS.bad]);
+export const TAG_KEYS = Object.keys(TAG);
+/* 비속어 검사 (브라우저에서만): 띄어쓰기·특수문자·숫자를 빼고 비교한다. 찾으면 true */
+const BAD = ["시발", "씨발", "씨빨", "씨바", "쉬발", "쓰발", "ㅅㅂ", "ㅆㅂ", "ㅅ1ㅂ", "병신", "븅신", "빙신", "ㅂㅅ", "ㅄ", "좆", "존나", "졸라", "ㅈㄴ", "개새", "개색", "개세끼", "개쉐", "새끼", "색히", "ㅅㄲ",
+  "미친놈", "미친년", "미친새", "ㅁㅊ", "지랄", "ㅈㄹ", "염병", "엠창", "느금", "니애미", "니애비", "닥쳐", "꺼져", "등신", "멍청이", "찐따", "썅", "쌍놈", "쌍년", "걸레", "보지", "자지", "섹스", "fuck", "fck", "shit", "bitch", "sibal", "ssibal", "tlqkf", "qudtls", "dog새"];
+export function hasBad(text) {
+  const t = String(text || "").toLowerCase().normalize("NFC").replace(/[\s0-9.,!?~@#$%^&*()_+\-=\[\]{};:'"\\|<>/`·…ㆍ♡♥★☆]/g, "");
+  const u = OK_WORDS.reduce((x, w) => x.split(w).join(""), t);
+  return !!u && BAD.some((w) => u.includes(w));
+}
+const OK_WORDS = ["새끼손가락", "새끼고양이", "새끼강아지", "새끼오리", "새끼곰", "새끼새", "시바견"];
+export const BAD_MSG = "비속어와 욕설은 사용하면 안 돼요. 다른 말로 바꿔 주세요.";
 export const PLAY_TIME = Object.fromEntries(PLAY_TIMES);
 export const DEFAULT_RULES = "한 자리에서 한 게임씩 플레이해요\n다 하면 별점을 남기고 자리를 비워 주세요\n앞문에서 자리 번호를 말하면 도장을 찍어 줘요\n도장판 3·5·7·9·11칸에 선물이 있어요";
 
@@ -81,6 +105,8 @@ const P = {
   wrench: '<path d="M14.5 5.5a4 4 0 0 0 4.9 5.2L21 12.3l-8.4 8.4a2.4 2.4 0 0 1-3.4-3.4l8.4-8.4"/><path d="M14.5 5.5 12 3a4 4 0 0 0-5 5l2.5 2.5"/>',
   download: '<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 17v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1"/>',
   monitor: '<rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8 20h8M12 16v4"/>',
+  tablet: '<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M11 18h2"/>',
+  phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 13.6a6.5 6.5 0 0 1 3.5 6.4"/>',
   message: '<path d="M4 5h16v11H9l-5 4V5Z"/>',
   sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>',
@@ -117,30 +143,49 @@ const AV_FACES = [
   '<circle cx="9" cy="11" r="1.6"/><path d="M13.6 11h3" stroke="#1c1932" stroke-width="1.7" stroke-linecap="round"/><path d="M9.4 15c1.4 1.1 3.8 1.1 5.2 0" fill="none" stroke="#1c1932" stroke-width="1.6" stroke-linecap="round"/>',
   '<rect x="6.8" y="9.4" width="4.4" height="3.2" rx="1.2"/><rect x="12.8" y="9.4" width="4.4" height="3.2" rx="1.2"/><path d="M11.2 11h1.6M10 15.6h4" stroke="#1c1932" stroke-width="1.5" stroke-linecap="round"/>',
   '<path d="M7.8 11.6c.6-1.3 2.2-1.3 2.8 0M13.4 11.6c.6-1.3 2.2-1.3 2.8 0" fill="none" stroke="#1c1932" stroke-width="1.6" stroke-linecap="round"/><path d="M9 14.6c1.6 2 4.4 2 6 0Z"/>',
-  '<circle cx="9" cy="11" r="2.1" fill="#fff"/><circle cx="15" cy="11" r="2.1" fill="#fff"/><circle cx="9.4" cy="11.3" r="1.1"/><circle cx="15.4" cy="11.3" r="1.1"/><path d="M10.4 15.4h3.2" stroke="#1c1932" stroke-width="1.6" stroke-linecap="round"/>'
+  '<circle cx="9" cy="11" r="2.1" fill="#fff"/><circle cx="15" cy="11" r="2.1" fill="#fff"/><circle cx="9.4" cy="11.3" r="1.1"/><circle cx="15.4" cy="11.3" r="1.1"/><path d="M10.4 15.4h3.2" stroke="#1c1932" stroke-width="1.6" stroke-linecap="round"/>',
+  '<path d="M7.6 11.4l1.4-1.4 1.4 1.4M13.6 11.4l1.4-1.4 1.4 1.4" fill="none" stroke="#1c1932" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.2 14.4c1.5 1.7 4.1 1.7 5.6 0" fill="none" stroke="#1c1932" stroke-width="1.6" stroke-linecap="round"/><circle cx="7.4" cy="14" r="1.1" fill="#ff8fb1"/><circle cx="16.6" cy="14" r="1.1" fill="#ff8fb1"/>',
+  '<circle cx="9" cy="11" r="1.5"/><path d="M13.4 10.4l2.6 1.2-2.6 1.2" fill="none" stroke="#1c1932" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 15.2c1.4.8 2.8.8 4.2-.2" fill="none" stroke="#1c1932" stroke-width="1.6" stroke-linecap="round"/><path d="M13.6 15.6l.8 1.6" stroke="#ff5c8d" stroke-width="1.4" stroke-linecap="round"/>'
 ];
 const AV_HATS = [
   '', '<path d="M5 8.6c0-4 3.1-6 7-6s7 2 7 6Z" fill="var(--av-b)"/>',
   '<path d="M8 4.2 12 1.8l4 2.4" fill="none" stroke="var(--av-b)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
-  '<circle cx="12" cy="3.3" r="1.6" fill="var(--av-b)"/><path d="M12 4.9v2" stroke="var(--av-b)" stroke-width="1.6"/>'
+  '<circle cx="12" cy="3.3" r="1.6" fill="var(--av-b)"/><path d="M12 4.9v2" stroke="var(--av-b)" stroke-width="1.6"/>',
+  '<path d="M7.2 6.6 8.4 2.4l2.2 2.6L12 1.6l1.4 3.4 2.2-2.6 1.2 4.2Z" fill="#f5b10b" stroke="#a87400" stroke-width=".6" stroke-linejoin="round"/>',
+  '<path d="M12 5.6c-1.2-1.8-4.4-2.6-4.6-.6-.2 1.8 3.2 1.6 4.6.6Zm0 0c1.2-1.8 4.4-2.6 4.6-.6.2 1.8-3.2 1.6-4.6.6Z" fill="var(--av-b)"/><circle cx="12" cy="5.6" r="1.1" fill="var(--av-b)"/>',
+  '<path d="M6.4 8.2C6 4.6 8.6 2.4 12 2.4s6 2.2 5.6 5.8" fill="none" stroke="#1c1932" stroke-width="1.4"/><rect x="4.4" y="7.4" width="3" height="4.6" rx="1.5" fill="var(--av-b)"/><rect x="16.6" y="7.4" width="3" height="4.6" rx="1.5" fill="var(--av-b)"/>'
 ];
-export const AVATARS = [
+export const AV_BGS = [
   ["#ffd6e4", "#ff5c8d"], ["#fff1c2", "#f5b10b"], ["#d9f3ea", "#19a983"], ["#dcebff", "#2f8ff5"],
   ["#ebe4ff", "#6a4cf0"], ["#ffe4d4", "#f47634"], ["#e6f6c9", "#69a91f"], ["#ffe0f5", "#d24fb0"],
   ["#d6f5fb", "#1ba3bf"], ["#f1e6d8", "#a6713c"], ["#e9e7f3", "#47435f"], ["#fff0e0", "#e0563a"]
-].map(([a, b], i) => ({ key: "p" + i, a, b, face: AV_FACES[i % AV_FACES.length], hat: AV_HATS[(i * 5 + 1) % AV_HATS.length] }));
+];
+export const AV_PARTS = { bg: AV_BGS.length, face: AV_FACES.length, hat: AV_HATS.length };
+export const AV_RE = /^a(\d{1,2})-(\d{1,2})-(\d{1,2})$/;
+export function avKey(bg, face, hat) { return `a${bg}-${face}-${hat}`; }
+export function avParts(av) {
+  const m = AV_RE.exec(String(av || ""));
+  if (m) return { bg: +m[1] % AV_PARTS.bg, face: +m[2] % AV_PARTS.face, hat: +m[3] % AV_PARTS.hat };
+  const p = /^p(\d{1,2})$/.exec(String(av || ""));
+  const i = p ? +p[1] % 12 : hashPick(String(av || "x"), 12);
+  return { bg: i, face: i % 6, hat: (i * 5 + 1) % 4 };
+}
+export function randomAvatar() { const a = new Uint8Array(3); crypto.getRandomValues(a); return avKey(a[0] % AV_PARTS.bg, a[1] % AV_PARTS.face, a[2] % AV_PARTS.hat); }
+export const AVATARS = AV_BGS.map(([a, b], i) => ({ key: "p" + i, a, b, face: AV_FACES[i % 6], hat: AV_HATS[(i * 5 + 1) % 4] }));
 export function avatarHtml(av, { size = 40, label = "", cls = "" } = {}) {
   const img = safeImg(av);
   const lab = label ? ` role="img" aria-label="${esc(label)}"` : ' aria-hidden="true"';
   if (img) return `<span class="av ${cls}" style="--s:${size}px"${lab}><img src="${img}" alt="" width="${size}" height="${size}"></span>`;
-  const p = AVATARS.find((x) => x.key === av) || AVATARS[hashPick(String(av || "x"), AVATARS.length)];
+  let p = AVATARS.find((x) => x.key === av);
+  if (!p) { const q = AV_RE.test(String(av || "")) ? avParts(av) : null; p = q ? { a: AV_BGS[q.bg][0], b: AV_BGS[q.bg][1], face: AV_FACES[q.face], hat: AV_HATS[q.hat] } : AVATARS[hashPick(String(av || "x"), AVATARS.length)]; }
   return `<span class="av ${cls}" style="--s:${size}px;--av-a:${p.a};--av-b:${p.b}"${lab}><svg viewBox="0 0 24 24"><rect width="24" height="24" fill="var(--av-a)"/><circle cx="12" cy="13" r="7.4" fill="#fff" opacity=".92"/>${p.hat}<g fill="#1c1932">${p.face}</g></svg></span>`;
 }
 export function hashPick(s, n) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) % n; }
 
 /* ---------- 화면 전환: 지원하는 브라우저는 View Transitions로 부드럽게, 아니면 바로 ---------- */
 export function swap(fn) {
-  if (!document.startViewTransition || reduced()) { fn(); return Promise.resolve(); }
+  const skip = window.__noVT; window.__noVT = false; // 게임 열기 효과가 화면 전환을 대신할 때
+  if (skip || !document.startViewTransition || reduced()) { fn(); return Promise.resolve(); }
   try {
     const t = document.startViewTransition(fn);
     // 화면이 빨리 두 번 바뀌면 앞의 전환은 건너뛴다(오류 아님): 기다리는 약속들의 실패를 조용히 처리
@@ -185,6 +230,7 @@ export function toast(msg, bad = false) {
   if (!box) { box = document.createElement("div"); box.className = "toasts"; box.setAttribute("role", "status"); box.setAttribute("aria-live", "polite"); document.body.appendChild(box); }
   const t = document.createElement("div");
   t.className = "toast" + (bad ? " bad" : "");
+  if (bad && window.SFX) window.SFX.play("error");
   t.innerHTML = icon(bad ? "alert" : "check") + "<span>" + esc(msg) + "</span>";
   box.appendChild(t);
   setTimeout(() => { t.style.transition = "opacity 200ms"; t.style.opacity = "0"; setTimeout(() => t.remove(), 220); }, bad ? 4200 : 2400);
@@ -260,11 +306,47 @@ export const TS = () => firebase.firestore.FieldValue.serverTimestamp();
 export const DEL = () => firebase.firestore.FieldValue.delete();
 const d = (p) => db.doc(p);
 export const ms = (t) => (t && t.toMillis ? t.toMillis() : 0);
+/* 입장 코드: 4자리 무작위 (crypto). 2분마다 바뀌고, 바로 전 코드는 1분 더 받아 준다 */
+export const LAB_ROT = { every: 120000, grace: 60000 };
+export function labCode4() { const a = new Uint32Array(1); crypto.getRandomValues(a); return String(1000 + (a[0] % 9000)); }
+/* 입장 코드 크게 보여 주기 (관리자 화면 전용): 코드 + 남은 시간 고리. 자동 바꾸기가 켜져 있으면 이 화면이 바꾼다
+   el 안을 그리고, 끄는 함수를 돌려준다 */
+export function mountLabCode(el, { onCode } = {}) {
+  let P = {}, last = "", t = 0, off = false, trying = false, un = () => {};
+  const R = 26, L = 2 * Math.PI * R;
+  el.classList.add("lc");
+  el.innerHTML = `<span class="lc-code num" data-c>----</span><span class="lc-ring" data-r hidden><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${R}" class="lc-bg"/><circle cx="32" cy="32" r="${R}" class="lc-fg" data-arc style="stroke-dasharray:${L.toFixed(1)}"/></svg><b class="num" data-s></b></span><span class="lc-bar" data-bar hidden><i data-bari></i></span><span class="lc-note" data-n hidden></span>`;
+  const C = $("[data-c]", el), ring = $("[data-r]", el), arc = $("[data-arc]", el), sec = $("[data-s]", el), note = $("[data-n]", el), bar = $("[data-bar]", el), bari = $("[data-bari]", el);
+  const stop = () => { off = true; clearInterval(t); try { un(); } catch (e) {} };
+  const paint = () => {
+    if (off) return;
+    if (!el.isConnected) return stop(); // 화면을 떠나면 저절로 멈춘다
+    const code = P.labCode || "----";
+    if (code !== last) { C.textContent = code; if (last) { el.classList.remove("swap"); void el.offsetWidth; el.classList.add("swap"); } last = code; if (onCode) onCode(code); }
+    const rot = !!P.labRotate, next = ms(P.labNext);
+    ring.hidden = !rot; bar.hidden = !rot;
+    note.hidden = !rot;
+    if (rot) {
+      const left = next ? Math.max(0, next - Date.now()) : 0;
+      const s = Math.ceil(left / 1000);
+      const mmss = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      sec.textContent = s >= 60 ? mmss : String(s);
+      arc.style.strokeDashoffset = (L * (1 - left / LAB_ROT.every)).toFixed(1);
+      bari.style.width = ((left / LAB_ROT.every) * 100).toFixed(1) + "%";
+      el.classList.toggle("soon", s <= 10);
+      note.innerHTML = `<b class="num">${mmss}</b> 뒤에 새 코드로 바뀌어요`;
+      if ((!next || left <= 0) && !trying) { trying = true; ops.rotateLab().catch(() => {}).finally(() => { setTimeout(() => { trying = false; }, 3000); }); }
+    }
+  };
+  un = ops.watchPriv((p) => { P = p || {}; paint(); });
+  t = setInterval(paint, 250);
+  return stop;
+}
 export const api = {
   watchConfig(cb, onErr) { return d("portal/config").onSnapshot((s) => cb(s.exists ? s.data() : null), onErr); },
   async catalog() { const s = await d("portal/catalog").get(); return (s.exists && s.data().games) || {}; },
   async stats() { const s = await d("portal/stats").get(); return s.exists ? s.data() : {}; },
-  async ads() { const s = await d("portal/ads").get(); return (s.exists && s.data().items) || []; },
+  async ads() { const s = await d("portal/ads").get(), v = s.exists ? s.data() : {}; return { hide: Array.isArray(v.hide) ? v.hide : [] }; },
   async media(gid) { const s = await d("portal_media/" + gid).get(); return s.exists ? s.data() : {}; },
   async file(gid) { const s = await d("portal_files/" + gid).get(); return s.exists ? s.data().html : ""; },
   async reviews(gid) {
@@ -300,7 +382,11 @@ export const api = {
   },
   endPlay(pid, score) { return d("portal_plays/" + pid).update({ score: score == null ? null : score, ended: true, endedAt: TS() }); },
   /* 별점 + 통계: 트랜잭션으로 동시에 올려도 합계가 어긋나지 않게 */
-  async review({ pid, gid, stars, text, nick, score, rule }) {
+  async review({ pid, gid, stars, text, nick, score, rule, tags }) {
+    try { return await api._review({ pid, gid, stars, text, nick, score, rule, tags }); }
+    catch (e) { if (e && e.code === "permission-denied" && tags) return api._review({ pid, gid, stars, text, nick, score, rule }); throw e; } // 5차 규칙 게시 전
+  },
+  async _review({ pid, gid, stars, text, nick, score, rule, tags }) {
     const u = auth.currentUser.uid, sRef = d("portal/stats"), rRef = d("portal_reviews/" + pid);
     let isRecord = false;
     await db.runTransaction(async (tx) => {
@@ -310,7 +396,7 @@ export const api = {
       isRecord = better;
       const sk = "s" + stars;
       const n = { ...o, sum: o.sum + stars, count: o.count + 1, best: better ? score : o.best, bestNick: better ? nick : o.bestNick, [sk]: (o[sk] || 0) + 1 };
-      tx.set(rRef, { gid, uid: u, stars, text, nick, hidden: false, at: TS() });
+      tx.set(rRef, { gid, uid: u, stars, text, nick, hidden: false, at: TS(), ...(tags ? { tags } : {}) });
       tx.update(sRef, { [gid]: n, last: pid });
     });
     return { isRecord };
@@ -344,7 +430,7 @@ export const api = {
 /* 컴퓨터실: 6열 × 4줄 = 24자리. 한 줄의 번호는 왼쪽부터 1·2 | 3·4 | 5·6 (짝 사이가 통로).
    벽 쪽 자리(1·7·13·19, 6·12·18·24)는 통로가 없어 기본으로 '사용 안 함' */
 export const SEAT = { count: 24, cols: 6, wall: [1, 6, 7, 12, 13, 18, 19, 24], longMin: 10, doneMin: 5 };
-export const FEAT_DEFAULT = { rankOn: false, seatOn: false, rewardTop: 3, rewardCap: 2 };
+export const FEAT_DEFAULT = { rankOn: false, seatOn: false, rewardTop: 3, rewardCap: 2, rankDup: false, devPlay: false, sfx: true };
 /* 같은 사람 구분용 표시: 학번·이름을 그대로 두지 않고 짧은 해시로만 (랭킹에서 한 사람은 최고 기록 하나만) */
 export async function whoKey(sn, name) {
   try {
@@ -356,12 +442,12 @@ export async function whoKey(sn, name) {
 export function mySeat() { try { const n = Number(localStorage.getItem("ks-seat")); return Number.isInteger(n) && n >= 1 && n <= 39 ? n : 0; } catch (e) { return 0; } }
 export function setMySeat(n) { try { if (n) localStorage.setItem("ks-seat", String(n)); else localStorage.removeItem("ks-seat"); return true; } catch (e) { return false; } }
 /* 랭킹 정리: 점수 순(같으면 먼저 낸 기록이 위) → 같은 사람은 최고 기록 하나만 → 같은 점수는 같은 등수 */
-export function rankList(runs, better, n = 10) {
+export function rankList(runs, better, n = 10, dup = false) {
   const low = better === "low";
   const sorted = runs.slice().sort((a, b) => (low ? a.score - b.score : b.score - a.score) || ms(a.at) - ms(b.at));
   const seen = new Set(), out = [];
   for (const r of sorted) {
-    if (r.who) { if (seen.has(r.who)) continue; seen.add(r.who); }
+    if (r.who && !dup) { if (seen.has(r.who)) continue; seen.add(r.who); }
     const prev = out[out.length - 1];
     out.push({ ...r, rank: prev && prev.score === r.score ? prev.rank : out.length + 1 });
     if (out.length >= n) break;
@@ -374,7 +460,12 @@ export function rankRows(top, rule, { mine = "" } = {}) {
 export function elapsedMin(ts) { const t = ms(ts); return t ? Math.max(0, Math.floor((Date.now() - t) / 60000)) : 0; }
 export const ops = {
   watchFeatures(cb) { return d("portal/features").onSnapshot((s) => cb(s.exists ? s.data() : {}, true), () => cb({}, false)); },
-  saveFeatures(f) { return d("portal/features").set({ rankOn: !!f.rankOn, seatOn: !!f.seatOn, rewardTop: f.rewardTop | 0, rewardCap: f.rewardCap | 0, updatedAt: TS() }); },
+  // 5차 규칙 전이면 새 스위치(rankDup·devPlay·sfx)를 빼고 저장하고 "v4"를 돌려준다
+  async saveFeatures(f) {
+    const base = { rankOn: !!f.rankOn, seatOn: !!f.seatOn, rewardTop: f.rewardTop | 0, rewardCap: f.rewardCap | 0, updatedAt: TS() };
+    try { await d("portal/features").set({ ...base, rankDup: !!f.rankDup, devPlay: !!f.devPlay, sfx: f.sfx !== false }); return "v5"; }
+    catch (e) { if (!(e && e.code === "permission-denied")) throw e; await d("portal/features").set(base); return "v4"; }
+  },
   runsRef(gid) { return db.collection("portal_ranks").doc(gid).collection("runs"); },
   async runs(gid, better, n = 15) {
     const qs = await ops.runsRef(gid).orderBy("score", better === "low" ? "asc" : "desc").limit(n).get();
@@ -400,16 +491,45 @@ export const ops = {
     if (!user) return false;
     try { return (await d("portal_staff/" + user.uid).get()).exists; } catch (e) { return false; }
   },
+  /* 운영 기기 종류: 이름 옆에 '컴퓨터 / 태블릿'으로 보여 준다 */
+  deviceKind() {
+    const ua = navigator.userAgent || "", touch = (navigator.maxTouchPoints || 0) > 1;
+    if (/iPad|Tablet|SM-T|SM-X|Tab/i.test(ua) || (/Macintosh/.test(ua) && touch) || (/Android/i.test(ua) && !/Mobile/i.test(ua))) return "tablet";
+    if (/iPhone|Android.*Mobile|Mobile/i.test(ua)) return "phone";
+    return "pc";
+  },
   async staffJoin(code, label) {
     if (auth.currentUser) await auth.signOut();
     await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
     const cred = await auth.signInAnonymously();
-    try { await d("portal_staff/" + cred.user.uid).set({ code, label: label || "", at: TS() }); }
-    catch (e) { await auth.signOut(); throw e; }
+    const ref = d("portal_staff/" + cred.user.uid), base = { code, label: label || "", at: TS() };
+    // 기기 종류(kind)는 5차 규칙부터 저장된다. 4차 규칙이면 종류 없이 다시 저장
+    try { await ref.set({ ...base, kind: ops.deviceKind() }); }
+    catch (e) {
+      if (e && e.code === "permission-denied") { try { await ref.set(base); return; } catch (e2) { await auth.signOut(); throw e2; } }
+      await auth.signOut(); throw e;
+    }
   },
-  async staffLeave() { const u = auth.currentUser; if (u) { try { await d("portal_staff/" + u.uid).delete(); } catch (e) {} } await auth.signOut(); },
+  async staffLeave() { try { localStorage.removeItem("ks-staffdev"); } catch (e) {} const u = auth.currentUser; if (u) { try { await d("portal_staff/" + u.uid).delete(); } catch (e) {} } await auth.signOut(); },
   async staffList() { const qs = await db.collection("portal_staff").get(); return qs.docs.map((x) => ({ id: x.id, ...x.data() })); },
   dropStaff(id) { return d("portal_staff/" + id).delete(); },
+  renameStaff(id, label) { return d("portal_staff/" + id).update({ label: String(label || "").slice(0, 20) }); },
+
+  /* ----- 5차: 입장 코드 2분마다 바꾸기 -----
+     관리자 계정으로 띄운 화면(전광판·입장 코드 크게 띄우기)이 시간이 되면 코드를 바꾼다.
+     여러 화면이 함께 켜져 있어도 transaction으로 한 번만 바뀐다. 바로 전 코드도 잠깐(LAB_ROT.grace) 받아 준다 */
+  watchPriv(cb, onErr) { return d("portal/private").onSnapshot((s) => cb(s.exists ? s.data() : {}), onErr || (() => {})); },
+  async rotateLab(force) {
+    const ref = d("portal/private");
+    return db.runTransaction(async (tx) => {
+      const s = await tx.get(ref), p = s.exists ? s.data() : {};
+      if (!force && (!p.labRotate || Date.now() < ms(p.labNext) - 1500)) return false;
+      let code = labCode4(); while (code === p.labCode || code === p.labPrev) code = labCode4();
+      const now = Date.now();
+      tx.set(ref, { labCode: code, labPrev: p.labCode || "", labPrevUntil: firebase.firestore.Timestamp.fromMillis(now + LAB_ROT.grace), labNext: firebase.firestore.Timestamp.fromMillis(now + LAB_ROT.every) }, { merge: true });
+      return true;
+    });
+  },
 
   /* ----- 4차: 전광판 설정 · 키캡 · 대기 줄 · 체험 끝 기록 · 기기 점검 ----- */
   watchLive(cb, onErr) { return d("portal/live").onSnapshot((s) => cb({ ...LIVE_DEFAULT, ...(s.exists ? s.data() : {}) }, s.exists), onErr || (() => {})); },
@@ -452,7 +572,7 @@ export const ops = {
 };
 
 /* ---------- 4차: 도장판 · 전광판 · 자리 추천 ---------- */
-export const APP_V = "4.1";
+export const APP_V = "5.0";
 /* 도장판 11칸: 1칸은 입장 선물로 미리 찍혀 있다. 게임 한 판 = 도장 하나 */
 export const STAMP = {
   cells: 11,

@@ -33,13 +33,13 @@
     ["g04", "과녁 명중", "바람을 읽고 한가운데를 노려요", "99913", "target", "#2f8ff5", "#9bd0ff", "#ff4d4d", ["high", "점", 100], "1"],
     ["g05", "급식 줄 서기", "새치기 없이 가장 빨리 급식실로!", "99906", "lunch", "#ff9f43", "#ffd9a0", "#2ecc71", ["low", "초", 0], "3"],
     ["g06", "숫자 순서 누르기", "1부터 25까지 순서대로 빠르게", "99903", "numbers", "#19a983", "#a8ecd3", "#1c1932", ["low", "초", 0], "1"],
-    ["g07", "미로 탈출", "꼬불꼬불 미로에서 출구 찾기", "99907", "maze", "#6c5ce7", "#d6ceff", "#fdcb6e", ["low", "초", 0], "5"],
+    ["g07", "미로 탈출", "꼬불꼬불 미로에서 출구 찾기", "99907", "maze", "#6c5ce7", "#d6ceff", "#fdcb6e", ["low", "초", 0], "2"],
     ["g08", "공 튕기기", "패들로 공을 계속 띄워요", "99908", "ball", "#ff5c8d", "#ffc4d6", "#ffffff", ["high", "번", 0], "3"],
     ["g09", "짝 맞추기 카드", "같은 그림 카드를 기억해서 뒤집어요", "99912", "cards", "#e84393", "#fdb1d5", "#ffffff", ["low", "초", 0], "3"],
     ["g10", "꼬리잡기 뱀", "먹이를 먹을수록 길어지는 뱀", "99904", "snake", "#20bf6b", "#b8f5cf", "#eb3b5a", ["high", "점", 0], "5"],
     ["g11", "리듬 타일", "내려오는 타일을 박자에 맞춰 눌러요 (소리 없음)", "99902", "tiles", "#2d3436", "#6c5ce7", "#00cec9", ["high", "점", 0], "3"],
-    ["g12", "낚시왕", "찌가 흔들릴 때 정확히 낚아요", "99909", "fish", "#0984e3", "#81ecec", "#fdcb6e", ["high", "마리", 0], "5"],
-    ["g13", "화분 키우기", "물 주고 햇빛 주고 꽃을 피워요", "99914", "garden", "#55efc4", "#ffeaa7", "#e17055", ["high", "점", 0], "10"],
+    ["g12", "낚시왕", "찌가 흔들릴 때 정확히 낚아요", "99909", "fish", "#0984e3", "#81ecec", "#fdcb6e", ["high", "마리", 0], "2"],
+    ["g13", "화분 키우기", "물 주고 햇빛 주고 꽃을 피워요", "99914", "garden", "#55efc4", "#ffeaa7", "#e17055", ["high", "점", 0], "2"],
     ["g14", "학교 퀴즈왕", "우리 학교에 대해 얼마나 알까?", "99911", "quiz", "#fdcb6e", "#fff3c4", "#6c5ce7", ["high", "점", 100], "5"],
     ["g15", "점프 점프", "장애물을 넘으며 멀리 달려요", ME, "runner", "#74b9ff", "#dff3ff", "#ff7675", ["high", "m", 0], "3"],
     ["g16", "색깔 맞추기", "글자 색과 뜻이 같은지 빨리 판단", "99912", "colors", "#a29bfe", "#f1eeff", "#ff7675", ["high", "점", 0], "1"],
@@ -55,6 +55,7 @@
     ["g23", "시간표 퍼즐", "시간표 조각을 빈칸에 맞춰요", "99904", "blocks", "#00b894", "#dfffe9", "#6c5ce7", ["low", "초", 0], "5", "review"],
     ["g24", "운동장 달리기", "친구를 제치고 결승선까지", "99907", "runner", "#e17055", "#ffe0d1", "#2d3436", ["low", "초", 0], "1", "rejected"]
   ].map((r) => ({ id: r[0], title: r[1], tagline: r[2], sn: r[3], motif: r[4], c1: r[5], c2: r[6], acc: r[7], rule: { better: r[8][0], unit: r[8][1], max: r[8][2] }, pt: r[9], status: r[10] }));
+  const CTRL = { blocks: ["space"], stars: ["arrows"], space: ["wasd", "space"], target: ["click", "move"], lunch: ["arrows", "space"], numbers: ["click"], maze: ["arrows", "wasd"], ball: ["move"], cards: ["click"], snake: ["arrows"], tiles: ["letters"], fish: ["space"], garden: ["click", "drag"], quiz: ["click", "num"], runner: ["space"], colors: ["arrows"], plane: ["click", "drag"], mole: ["click"], stairs: ["space", "enter"], typing: ["letters", "enter"], snow: ["arrows"], books: ["drag"] };
   const ALL = G.concat(EXTRA);
 
   /* ---------- 그림: 캔버스로 그리는 예시 장면 ---------- */
@@ -107,13 +108,7 @@
     shot: (g, k) => enc(scene(g, 960, 600, 0.15 + k * 0.35), 0.8),
     peek: (g, k) => enc(scene(g, 480, 300, 0.15 + k * 0.35), 0.75)
   };
-  function adImg(g, line1, line2) {
-    const c = scene(g, 1280, 720, 0.9), x = c.getContext("2d");
-    const gr = x.createLinearGradient(0, 0, 900, 0); gr.addColorStop(0, "rgba(20,12,60,.82)"); gr.addColorStop(1, "rgba(20,12,60,0)"); x.fillStyle = gr; x.fillRect(0, 0, 1280, 720);
-    x.fillStyle = "#fff"; x.textBaseline = "alphabetic"; x.font = "900 96px Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif"; x.fillText(line1, 80, 330);
-    x.font = "600 46px Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif"; x.fillStyle = "rgba(255,255,255,.88)"; x.fillText(line2, 84, 410);
-    return enc(c, 0.82);
-  }
+
 
   /* ---------- 미리보기용 빈 껍데기 게임 (소리 없음) ---------- */
   function gameHtml(g) {
@@ -143,15 +138,15 @@ document.getElementById("go").onclick=function(){panel.style.display="none";hits
   const put = F.put;
   const catalog = {};
   G.forEach((g) => {
-    catalog[g.id] = { title: g.title, tagline: g.tagline, desc: `${g.tagline}.\n\n미리보기용으로 지어낸 게임 소개예요. 실제 게임은 부원이 스튜디오에서 직접 적은 설명이 여기에 나와요.`, howto: low(g) ? "화면에 나오는 동그라미를 최대한 빨리 눌러요." : "제한 시간 안에 동그라미를 최대한 많이 눌러요.", captions: ["시작 화면", "플레이 중", "결과 화면"], scoreRule: g.rule, icon: img.icon(g), devName: devName(g.sn), devUid: devUid(g.sn), playTime: g.pt, notes: g.id === "g01" ? [{ at: "2026-12-20", text: "블록이 더 잘 보이게 색을 바꿨어요" }, { at: "2026-12-12", text: "처음 공개" }] : [], isTest: false };
+    catalog[g.id] = { title: g.title, tagline: g.tagline, desc: `${g.tagline}.\n\n미리보기용으로 지어낸 게임 소개예요. 실제 게임은 부원이 스튜디오에서 직접 적은 설명이 여기에 나와요.`, howto: low(g) ? "화면에 나오는 동그라미를 최대한 빨리 눌러요." : "제한 시간 안에 동그라미를 최대한 많이 눌러요.", captions: ["시작 화면", "플레이 중", "결과 화면"], scoreRule: g.rule, icon: img.icon(g), devName: devName(g.sn), devUid: devUid(g.sn), playTime: g.pt, controls: CTRL[g.motif] || ["click"], isTest: false };
   });
   function low(g) { return g.rule.better === "low"; }
   put("portal/catalog", { games: catalog });
   ALL.forEach((g, i) => {
     const live = !g.status;
     put("portal_games/" + g.id, {
-      title: g.title, tagline: g.tagline, desc: live ? catalog[g.id].desc : g.tagline, devName: devName(g.sn), howto: "동그라미를 눌러요.", playTime: g.pt, scoreRule: g.rule, consent: true,
-      devSn: g.sn, devUid: devUid(g.sn), captions: ["시작 화면", "플레이 중", "결과 화면"], notes: live ? catalog[g.id].notes : [], status: g.status || "live",
+      title: g.title, tagline: g.tagline, desc: live ? catalog[g.id].desc : g.tagline, devName: devName(g.sn), howto: "동그라미를 눌러요.", playTime: g.pt, controls: CTRL[g.motif] || ["click"], scoreRule: g.rule, consent: true,
+      devSn: g.sn, devUid: devUid(g.sn), captions: ["시작 화면", "플레이 중", "결과 화면"], status: g.status || "live",
       reviewNote: g.status === "rejected" ? "게임이 끝나도 점수가 전송되지 않아요. sendScoreToClub을 불러 주세요." : "",
       icon: live ? catalog[g.id].icon : img.icon(g), isTest: false, hosts: [], htmlSize: 6200 + i * 311,
       createdAt: ago(60 * 24 * (12 - (i % 9))), updatedAt: ago(60 * 24 * (3 - (i % 3)) + i * 17), submittedAt: g.status === "draft" ? null : ago(60 * 24 * 4 + i), ...(live ? { publishedAt: ago(60 * 24 * 3 + i * 5) } : {})
@@ -195,7 +190,8 @@ document.getElementById("go").onclick=function(){panel.style.display="none";hits
       put("portal_sessions/" + uid, { sn, name: "가짜학생" + String(sIdx % 60 + 1).padStart(2, "0"), guest: false, code: "1234", at: ago(ri(170, 200)) });
       if (k < nRev) {
         const stars = rnd() < 0.62 ? 5 : rnd() < 0.7 ? 4 : ri(2, 3), text = pick(TEXTS);
-        put("portal_reviews/" + pid, { gid: g.id, uid, stars, text, nick, hidden: false, at, ...(text && rnd() < 0.3 ? { reply: { text: "재밌게 해 줘서 고마워요!", at: ago(ri(1, 2)) } } : {}) });
+        const tg = stars >= 3 ? ["fun", "art", "idea", "polish", "easy", "time", "again", "chal"] : ["hard", "short", "how", "ctrl", "bug"], tags = [pick(tg)]; if (rnd() < 0.55) { const t2 = pick(tg); if (!tags.includes(t2)) tags.push(t2); }
+        put("portal_reviews/" + pid, { gid: g.id, uid, stars, text, nick, tags, hidden: false, at, ...(text && rnd() < 0.3 ? { reply: { text: "재밌게 해 줘서 고마워요!", at: ago(ri(1, 2)) } } : {}) });
         st.sum += stars; st.count++; st["s" + stars] = (st["s" + stars] || 0) + 1;
       }
       const better = st.best == null || (lo ? score < st.best : score > st.best);
@@ -217,13 +213,10 @@ document.getElementById("go").onclick=function(){panel.style.display="none";hits
     siteOpen: true, playMode: "lab", lockMessage: "발표회 날(12월 30일) 컴퓨터실에 와서 플레이해 주세요!", rulesText: "", welcome: "", welcomeSub: "",
     devLockAt: T.fromDate(new Date("2026-12-28T05:00:00+09:00")), updatedAt: ago(30)
   });
-  put("portal/private", { labCode: "1234", guestCode: "0000", staffCode: "246810" });
+  put("portal/private", { labCode: "1234", guestCode: "01010", staffCode: "246810" });
   put("portal/features", { rankOn: true, seatOn: true, rewardTop: 3, rewardCap: 2, updatedAt: ago(60) });
   put("portal/live", { keycapTotal: 30, keycapLeft: 21, ticker: "오늘 오후 4시까지 운영해요 · 한 판마다 도장 한 칸 · 11칸을 채우면 키캡!", cut: null, updatedAt: ago(5) });
-  put("portal/ads", { items: [
-    { id: "ad1", img: lazy(() => adImg(G[0], "블록 쌓기 장인", "흔들리는 탑, 끝까지 쌓을 수 있을까?")), gameId: "g01" },
-    { id: "ad2", img: lazy(() => adImg(G[2], "우주 탄막 피하기", "오늘의 최고 기록에 도전해 보세요")), gameId: "g03" }
-  ] });
+  put("portal/ads", { hide: [] });
 
   /* 컴퓨터실: 자리 · 대기 줄 · 도장 · 기기 신호 */
   const WALL = [1, 6, 7, 12, 13, 18, 19, 24];
@@ -241,8 +234,9 @@ document.getElementById("go").onclick=function(){panel.style.display="none";hits
     const g = G[(i * 5) % G.length];
     put("portal_done/anon-done" + i, { seat: pick(SEATS_USED), gid: g.id, rank: i === 2 ? 1 : i === 7 ? 3 : 0, who: i % 4 === 0 ? "a1b2c3d4e5f6" : hex(), at: ago(i * 2 + 1), stamped: i > 3, stampedAt: i > 3 ? ago(i * 2) : null });
   }
-  put("portal_staff/pv-staff-back", { code: "246810", label: "뒷문 태블릿", at: ago(90) });
-  put("portal_staff/pv-staff-front", { code: "246810", label: "앞문 태블릿", at: ago(88) });
+  put("portal_staff/pv-staff-back", { code: "246810", label: "뒷문 태블릿", kind: "tablet", at: ago(90) });
+  put("portal_staff/pv-staff-tv", { code: "246810", label: "전광판 컴퓨터", kind: "pc", at: ago(95) });
+  put("portal_staff/pv-staff-front", { code: "246810", label: "앞문 태블릿", kind: "tablet", at: ago(88) });
 
   window.__pvSeed = { G, ME, devUid, SEATS_USED, NICKS, TEXTS, gameHtml, img };
   F.done();

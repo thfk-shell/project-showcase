@@ -1,25 +1,26 @@
 /* 안내 부원 운영 화면 (#/staff): 좌석·대기 줄 · 앞문(도장·키캡·추가 간식) · 준비 점검 · 이 기기
    + 좌석 PC 빠른 설정 (#/seat/9). 운영 코드로 등록한 기기와 관리자 계정만 쓸 수 있다. 학번·이름은 이 화면에 나오지 않는다 */
-import { $, $$, esc, safeImg, icon, nf, scoreText, relTime, toast, openDialog, confirmBox, busy, auth, ops, SEAT, STAMP, APP_V, mySeat, setMySeat, elapsedMin, ms, pickSeats } from "./lib.js";
+import { $, $$, esc, safeImg, icon, nf, scoreText, relTime, toast, openDialog, confirmBox, busy, auth, ops, SEAT, STAMP, APP_V, mySeat, setMySeat, elapsedMin, ms, pickSeats, whoKey } from "./lib.js";
 
 const TABS = [["", "좌석·대기", "seat"], ["door", "앞문", "stamp"], ["ready", "준비 점검", "list"], ["device", "이 기기", "monitor"]];
 const STATE = { free: "빈자리", held: "안내 중", busy: "사용 중", off: "사용 안 함" };
 const SUB = {
   "": "뒷문: 몇 명이 왔는지 누르면 대기 줄에 들어가고, 앉을 자리를 추천해 줘요. 좌석은 실시간으로 바뀌어요.",
-  door: "앞문: 자리 번호를 듣고 도장을 찍은 뒤 '도장 줌'을 눌러요. 키캡과 랭킹 추가 간식도 여기서 줘요.",
+  door: "앞문: \"몇 번 자리였어요?\" 물어보고, 그 자리를 찾아 도장을 찍은 뒤 '도장 줌'을 눌러요. 키캡과 랭킹 추가 간식도 여기서 줘요.",
   ready: "발표회 30분 전에 여기서 모든 기기와 설정을 확인해요. 전광판 띠 문구와 키캡 수도 여기서 정해요.",
   device: "이 기기를 좌석 PC로 정하거나 운영 모드를 끝내요."
 };
 const CHECK = [
-  ["tv", "큰 화면(TV)에 랭킹 전광판을 띄우고 전체 화면으로 했어요"],
+  ["admin", "관리자 설정: '발표회 당일' 단계 · 랭킹 보이기 · 좌석 자동 표시가 켜져 있어요 (아래 '설정 상태'가 모두 '됨')"],
+  ["tv", "큰 화면(TV)에 관리자 계정으로 랭킹 전광판을 띄우고 전체 화면으로 했어요"],
+  ["code", "전광판 위쪽에 입장 코드가 크게 보여요 (2분마다 바뀌면 남은 시간 고리도 보여요)"],
   ["pings", "아래 '기기 신호'에서 쓰는 좌석 PC가 모두 초록색이에요"],
   ["gate", "좌석 PC마다 입장 화면에 자리 번호가 보여요"],
-  ["admin", "관리자 설정: 사이트 공개 · 컴퓨터실 모드 · 랭킹 · 좌석이 모두 켜져 있어요"],
-  ["code", "입장 코드를 전광판(관리자 계정)이나 칠판에 보이게 했어요"],
-  ["stuff", "도장판 · 도장 · 인주 · 간식 · 키캡을 앞문에 놓고, 키캡 수를 아래에 넣었어요"],
-  ["tablets", "뒷문 · 앞문 태블릿이 운영 화면에 들어와 있어요"],
-  ["sound", "음악은 스피커로, 게임 소리는 모두 꺼져 있어요"],
-  ["test", "'시험 축하 화면'을 한 번 띄워서 전광판이 반응하는지 봤어요"]
+  ["tablets", "뒷문 태블릿은 '뒷문 전체 화면', 앞문 태블릿은 '앞문' 탭을 열어 두었어요"],
+  ["stuff", "도장판 · 도장 · 인주 · 입장 선물 간식 · 칸별 간식 · 키캡을 앞문에 놓고, 키캡 수를 아래에 넣었어요"],
+  ["sound", "음악은 스피커로, 좌석 PC 소리는 꺼져 있어요 (당일에는 포털 효과음도 저절로 꺼져요)"],
+  ["test", "'시험 축하 화면'을 한 번 띄워서 전광판이 반응하는지 봤어요"],
+  ["cards", "문 카드를 뒷문·앞문 태블릿 옆에 붙이고, 컴퓨터실 도우미가 '만약 ~라면' 카드를 한 장씩 가졌어요"]
 ];
 
 export function render(app, ctx) {
@@ -65,6 +66,7 @@ function joinView(app, ctx) {
     try {
       ["ks-entered", "ks-who", "ks-seat-on"].forEach((k) => sessionStorage.removeItem(k));
       await ops.staffJoin(code, f.label.value.trim().slice(0, 20));
+      try { localStorage.setItem("ks-staffdev", "1"); } catch (_) {}
       S.user = auth.currentUser; S.role = { kind: "visitor" }; S.entering = false;
       toast("이 기기를 운영 기기로 등록했어요");
       ctx.route();
@@ -131,7 +133,18 @@ function mainView(app, ctx) {
   const V = { seats: null, rewards: null, queue: null, done: null, live: null, pings: null, err: "", qerr: "", derr: "", lerr: "" };
   const unsubs = [];
   let timer = 0;
-  S.unmount = () => { unsubs.forEach((u) => { try { u(); } catch (e) {} }); clearInterval(timer); };
+  S.unmount = () => { unsubs.forEach((u) => { try { u(); } catch (e) {} }); clearInterval(timer); fsMode(false); };
+  /* 뒷문 전체 화면: 위·아래 메뉴를 숨기고 좌석 지도 · 대기 줄 · 방금 끝난 자리를 한 화면에 (스크롤 없이) */
+  function fsMode(on) {
+    document.body.classList.toggle("staff-fs", on);
+    try {
+      if (on && !document.fullscreenElement && document.documentElement.requestFullscreen) { const p = document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); }
+      if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    } catch (e) {}
+  }
+  const onFsChange = () => { if (!document.fullscreenElement && document.body.classList.contains("staff-fs")) { document.body.classList.remove("staff-fs"); if (tab === "") drawSeats(); } };
+  document.addEventListener("fullscreenchange", onFsChange);
+  unsubs.push(() => document.removeEventListener("fullscreenchange", onFsChange));
   const title = (gid) => { const g = gameById(gid); return g ? g.title : gid ? "게임" : ""; };
   const gicon = (gid, sz = 22) => { const g = gameById(gid); return g ? `<img src="${safeImg(g.icon)}" alt="" width="${sz}" height="${sz}">` : ""; };
   const sub = (fn) => { try { unsubs.push(fn()); } catch (e) {} };
@@ -212,19 +225,22 @@ function mainView(app, ctx) {
         ${sub ? `<span class="seat-t${done ? " d" : ""}">${sub}</span>` : ""}${done && x.last.rank ? `<span class="seat-rk num">${x.last.rank}등</span>` : ""}</button>`;
     };
     const recent = seats.filter((x) => x.last && x.last.at && elapsedMin(x.last.at) < 15).sort((a, b) => ms(b.last.at) - ms(a.last.at));
+    const fs = document.body.classList.contains("staff-fs");
     box.innerHTML = `<div class="st-sum" role="status">
         <span class="chip c-free">${icon("check")}빈자리 <b class="num">${count("free")}</b></span><span class="chip c-held">${icon("users")}안내 중 <b class="num">${count("held")}</b></span>
-        <span class="chip c-busy">${icon("pad")}사용 중 <b class="num">${count("busy")}</b></span><span class="chip c-off">사용 안 함 <b class="num">${count("off")}</b></span></div>
+        <span class="chip c-busy">${icon("pad")}사용 중 <b class="num">${count("busy")}</b></span><span class="chip c-off">사용 안 함 <b class="num">${count("off")}</b></span>
+        <span class="grow"></span><button type="button" class="btn sm${fs ? "" : " primary"}" data-fsm>${icon(fs ? "close" : "expand")}<span>${fs ? "전체 화면 끝내기" : "뒷문 전체 화면"}</span></button></div>
       <div class="ad-grid st-grid">
         <section class="card panel"><h2>${icon("seat")}컴퓨터실 좌석 <small>번호는 컴퓨터에 붙은 번호 · 세로 줄 사이는 통로</small></h2>
           <div class="seatmap">${seatGrid(tile)}</div>
           <p class="mini-hint">사용 중 ${SEAT.longMin}분이 넘거나 안내 중 3분이 넘은 자리는 주황색 테두리로 보여요. 게임이 멈췄는지 확인해 주세요.</p></section>
         <div class="st-side">
           <section class="card panel q-panel" data-queue>${queueHtml()}</section>
-          <section class="card panel"><h2>${icon("history")}방금 끝난 자리 <small>15분 안</small></h2>
+          <section class="card panel done-panel"><h2>${icon("history")}방금 끝난 자리 <small>15분 안</small></h2>
           ${recent.length ? `<ul class="done-list">${recent.map((x) => `<li><span class="dl-n num">${x.n}번</span><span class="dl-g">${gicon(x.last.gid)}<span>${esc(title(x.last.gid) || "게임 없이 나감")}</span></span>${x.last.rank ? `<span class="chip c-rank">${icon("medal")}${x.last.rank}등</span>` : ""}<span class="dl-t">${esc(relTime(x.last.at))}</span></li>`).join("")}</ul>` : `<p class="empty-line">${icon("clock")}아직 끝난 자리가 없어요</p>`}
           </section></div></div>`;
     $(".seatmap", box).addEventListener("click", (e) => { const b = e.target.closest("[data-seat]"); if (b) seatDialog(Number(b.dataset.seat)); });
+    $("[data-fsm]", box).addEventListener("click", () => { fsMode(!document.body.classList.contains("staff-fs")); drawSeats(); });
     bindQueue();
   }
   /* 대기 줄: 앞 팀부터 차례로 자리를 추천 (앞 팀에 추천한 자리는 뒤 팀에서 뺀다) */
@@ -313,59 +329,115 @@ function mainView(app, ctx) {
     });
   }
 
-  /* ===== 앞문: 도장 · 키캡 · 추가 간식 ===== */
+  /* ===== 앞문: 도장 · 키캡 · 추가 간식 =====
+     틀(찾기 칸)은 한 번만 그리고 목록만 바꾼다 (입력 중인 학번·이름이 지워지지 않게).
+     학번·이름은 화면에 나오지 않는다: 이 기기에서 암호처럼 바꾼 값(who)으로 같은 사람인지 비교만 한다 */
+  const FIND = { seat: 0, who: "", label: "" };
+  let doorDrawn = false;
+  function doorShell() {
+    doorDrawn = true;
+    const ladder = Array.from({ length: STAMP.cells }, (_, i) => i + 1).map((k) => `<li class="${STAMP.prizes[k] ? "gift" : ""}${k === STAMP.cells ? " cap" : ""}"><b class="num">${k}</b>${STAMP.prizes[k] ? `<small>${esc(STAMP.prizes[k])}</small>` : ""}</li>`).join("");
+    box.innerHTML = `<ol class="door-steps" aria-label="앞문 순서">
+        <li><b>1</b><span>"<em>몇 번 자리였어요?</em>" 물어봐요</span></li>
+        <li><b>2</b><span>아래에서 그 자리를 눌러 찾아요<small>모르면 학번·이름으로 찾기</small></span></li>
+        <li><b>3</b><span>처음 온 학생이면 <em>도장판 + 입장 선물</em></span></li>
+        <li><b>4</b><span>도장 찍고 <em>'도장 줌'</em> · 선물 칸이면 선물</span></li></ol>
+      <div class="ad-grid door-grid">
+      <div class="door-main">
+        <section class="card panel find-panel"><h2>${icon("search")}자리 찾기</h2>
+          <div class="seat-pad" role="group" aria-label="자리 번호로 찾기" data-pad></div>
+          <details class="find-who"><summary>${icon("users")}자리 번호를 모르면: 학번·이름으로 찾기</summary>
+            <form class="row-acts" data-findf novalidate autocomplete="off"><input class="input num" name="sn" inputmode="numeric" maxlength="5" placeholder="학번 5자리" aria-label="학번" style="max-width:130px"><input class="input" name="name" maxlength="20" placeholder="이름" aria-label="이름" style="max-width:150px"><button class="btn" type="submit">${icon("search")}찾기</button></form>
+            <p class="mini-hint">입력한 학번·이름은 저장되지 않고 화면에도 남지 않아요. 입장할 때 넣은 것과 같은 사람인지만 확인해요.</p></details>
+          <p class="find-on" data-findon hidden></p></section>
+        <section class="card panel" data-stamps></section>
+        <section class="card panel" data-rew></section></div>
+      <div class="door-side">
+        <section class="card panel"><h2>${icon("key")}키캡</h2><div data-kcbox></div></section>
+        <section class="card panel say-card"><h2>${icon("message")}이럴 땐 이렇게 말해요</h2><ul>
+          <li><b>"게임 2개 했어요"</b> → "게임은 한 번에 하나만 할 수 있어요. 도장은 기록이 남은 판만큼 찍어 드릴게요." (목록에 있는 만큼만)</li>
+          <li><b>목록에 자리가 없어요</b> → "별점까지 남겨야 기록이 와요. 자리로 돌아가서 별점을 남겨 주세요."</li>
+          <li><b>도장판을 잃어버렸어요</b> → 새 도장판에 목록의 '몇 칸째'만큼 찍어 줘요.</li>
+          <li><b>키캡이 다 떨어졌어요</b> → "${esc(STAMP.keycapNote)}"</li></ul></section>
+        <section class="card panel"><h2>${icon("gift")}도장판 선물</h2><ol class="ladder">${ladder}</ol>
+          <p class="mini-hint">1칸은 입장 선물로 미리 찍혀 있어요. 게임 한 판에 도장 하나.</p></section></div></div>`;
+    const ff = $("[data-findf]", box);
+    ff.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const sn = ff.sn.value.trim(), name = ff.name.value.trim();
+      if (!/^[1-3]\d{4}$/.test(sn) || !name) { toast("학번 5자리와 이름을 넣어 주세요", true); return; }
+      FIND.who = await whoKey(sn, name); FIND.seat = 0; FIND.label = "학번·이름";
+      ff.reset(); drawDoor();
+    });
+    $("[data-pad]", box).addEventListener("click", (e) => {
+      const b = e.target.closest("[data-pn]"); if (!b) return;
+      const n = Number(b.dataset.pn);
+      FIND.who = ""; FIND.seat = FIND.seat === n ? 0 : n; FIND.label = FIND.seat ? `${n}번 자리` : "";
+      drawDoor();
+    });
+    $("[data-findon]", box).addEventListener("click", (e) => { if (e.target.closest("[data-findx]")) { FIND.seat = 0; FIND.who = ""; FIND.label = ""; drawDoor(); } });
+    box.onclick = doorClick;
+  }
   function drawDoor() {
     if (!alive() || tab !== "door") return;
+    if (!doorDrawn) doorShell();
     const live = V.live;
-    const ladder = Array.from({ length: STAMP.cells }, (_, i) => i + 1).map((k) => `<li class="${STAMP.prizes[k] ? "gift" : ""}${k === STAMP.cells ? " cap" : ""}"><b class="num">${k}</b>${STAMP.prizes[k] ? `<small>${esc(STAMP.prizes[k])}</small>` : ""}</li>`).join("");
-    const keycap = V.lerr && !live ? `<p class="note danger">${icon("alert")}<span>키캡 수를 불러오지 못했어요 (${esc(V.lerr)}).</span></p>`
+    $("[data-kcbox]", box).innerHTML = V.lerr && !live ? `<p class="note danger">${icon("alert")}<span>키캡 수를 불러오지 못했어요 (${esc(V.lerr)}).</span></p>`
       : !live ? `<p>불러오는 중…</p>`
       : !live.keycapTotal ? `<p class="empty-line">${icon("info")}아직 키캡 수를 넣지 않았어요. '준비 점검' 탭에서 넣어 주세요.</p>`
       : `<div class="kc-row"><span class="kc-num${live.keycapLeft ? "" : " out"}"><b class="num">${live.keycapLeft}</b><small>/ ${live.keycapTotal}개 남음</small></span>
           <span class="row-acts"><button class="btn primary" data-kc="-1" ${live.keycapLeft ? "" : "disabled"}>${icon("key")}<span>키캡 1개 드림</span></button><button class="btn ghost sm" data-kc="1" ${live.keycapLeft < live.keycapTotal ? "" : "disabled"}>되돌리기</button></span></div>
         ${live.keycapLeft ? "" : `<p class="note warn">${icon("alert")}<span>키캡이 다 떨어졌어요. 11칸을 채운 학생에게는 더 좋은 간식을 드려요.</span></p>`}`;
     // 도장
-    let stampHtml;
-    if (V.derr && !V.done) stampHtml = `<p class="note danger">${icon("alert")}<span>체험 끝 기록을 불러오지 못했어요 (${esc(V.derr)}). 관리자가 새 보안 규칙(4차)을 게시했는지 확인해 주세요.</span></p>`;
-    else if (!V.done) stampHtml = `<p>불러오는 중…</p>`;
+    const sb = $("[data-stamps]", box);
+    const pendAll = V.done ? V.done.filter((x) => !x.stamped && elapsedMin(x.at) < 40) : [];
+    // 자리 번호 패드: 도장 기다리는 자리는 진하게
+    const waiting = new Set(pendAll.map((x) => x.seat));
+    $("[data-pad]", box).innerHTML = Array.from({ length: SEAT.count }, (_, i) => i + 1).map((n) => `<button type="button" class="pn${waiting.has(n) ? " w" : ""}${FIND.seat === n ? " on" : ""}" data-pn="${n}" aria-pressed="${FIND.seat === n}" aria-label="${n}번 자리${waiting.has(n) ? ", 도장 기다림" : ""}">${n}</button>`).join("");
+    const fo = $("[data-findon]", box);
+    fo.hidden = !FIND.label;
+    if (V.derr && !V.done) sb.innerHTML = `<p class="note danger">${icon("alert")}<span>체험 끝 기록을 불러오지 못했어요 (${esc(V.derr)}). 관리자가 새 보안 규칙을 게시했는지 확인해 주세요.</span></p>`;
+    else if (!V.done) sb.innerHTML = `<p>불러오는 중…</p>`;
     else {
       const all = V.done, nth = {};
       all.slice().sort((a, b) => ms(a.at) - ms(b.at)).forEach((x) => { if (x.who) { nth[x.who] = (nth[x.who] || 0) + 1; x._n = nth[x.who]; } });
-      const pend = all.filter((x) => !x.stamped && elapsedMin(x.at) < 40);
+      const match = (x) => FIND.who ? x.who === FIND.who : FIND.seat ? x.seat === FIND.seat : true;
+      const pend = pendAll.filter(match);
       const given = all.filter((x) => x.stamped).sort((a, b) => ms(b.stampedAt) - ms(a.stampedAt));
-      stampHtml = `<h2>${icon("stamp")}도장 줄 사람 <small class="num">${pend.length}명</small></h2>
-        ${pend.length ? `<ul class="stp-list">${pend.map((x) => `<li class="stp card">
+      if (FIND.label) fo.innerHTML = `${icon("search")}<span><b>${esc(FIND.label)}</b> 찾는 중 · <b class="num">${pend.length}</b>건${FIND.who ? ` · 오늘 이 학생의 게임 <b class="num">${all.filter((x) => x.who === FIND.who).length}</b>판` : ""}</span><button type="button" class="btn sm ghost" data-findx>${icon("close")}모두 보기</button>`;
+      const item = (x) => {
+        const cell = x._n ? x._n + 1 : 0, prize = cell && STAMP.prizes[cell];
+        return `<li class="stp card${x._n === 1 ? " first" : ""}">
             <span class="rw-seat"><b class="num">${x.seat || "?"}</b><small>번 자리</small></span>
             <span class="rw-main"><span class="rw-g">${gicon(x.gid, 28)}<b>${esc(title(x.gid))}</b>${x.rank ? `<span class="chip c-rank">${icon("medal")}${x.rank}등</span>` : ""}</span>
-              <span class="rw-sub">${esc(relTime(x.at))}${x._n ? ` · 오늘 <b class="num">${x._n}</b>번째 게임 (도장판 <b class="num">${x._n + 1}</b>칸째)` : " · 학번 없이 입장"}</span></span>
-            <button class="btn primary" data-stamp="${esc(x.id)}">${icon("stamp")}<span>도장 줌</span></button></li>`).join("")}</ul>`
-          : `<p class="empty-line">${icon("check")}지금 도장 줄 사람이 없어요</p>`}
-        <p class="mini-hint">학생이 말한 자리 번호와 게임이 맞는지 보고 도장을 찍어 주세요. '도장판 몇 칸째'는 입장 선물 1칸을 더한 숫자예요. 학생 도장판과 다르면 도장판을 믿어 주세요.</p>
+              <span class="rw-sub">${esc(relTime(x.at))}${x._n ? ` · 오늘 <b class="num">${x._n}</b>번째 게임 → 도장판 <b class="num">${cell}</b>칸째` : " · 학번 없이 입장 (선생님·손님)"}</span>
+              ${x._n === 1 ? `<span class="stp-tip first">${icon("gift")}처음 온 학생이에요: <b>도장판 + 입장 선물 간식</b>을 먼저 줘요</span>` : ""}
+              ${prize ? `<span class="stp-tip prize">${icon("sparkle")}<b class="num">${cell}</b>칸 선물: <b>${esc(prize)}</b>${cell === STAMP.cells ? " (오른쪽 '키캡 1개 드림'도 눌러요)" : ""}</span>` : ""}</span>
+            <button class="btn primary" data-stamp="${esc(x.id)}">${icon("stamp")}<span>도장 줌</span></button></li>`;
+      };
+      sb.innerHTML = `<h2>${icon("stamp")}도장 줄 사람 <small class="num">${pend.length}명${FIND.label ? ` / 전체 ${pendAll.length}명` : ""}</small></h2>
+        ${pend.length ? `<ul class="stp-list">${pend.map(item).join("")}</ul>`
+          : `<p class="empty-line">${icon(FIND.label ? "search" : "check")}${FIND.label ? "찾는 기록이 없어요. 별점까지 남겼는지 물어봐 주세요" : "지금 도장 줄 사람이 없어요"}</p>`}
+        <p class="mini-hint">자리 번호와 게임이 학생 말과 맞는지 보고 도장을 찍어 주세요. '도장판 몇 칸째'는 입장 선물 1칸을 더한 숫자예요. 학생 도장판과 다르면 도장판을 믿어 주세요.</p>
         <details><summary>${icon("history")}도장 준 기록 <span class="num">${given.length}</span>개</summary>
           ${given.length ? `<ul class="rw-done">${given.slice(0, 60).map((x) => `<li><span class="num">${x.seat || "?"}번</span><span>${esc(title(x.gid))}</span><span class="dl-t">${esc(relTime(x.stampedAt))}</span><button class="btn sm ghost" data-unstamp="${esc(x.id)}">취소</button></li>`).join("")}</ul>` : `<p class="empty-line">아직 없어요</p>`}</details>`;
     }
-    box.innerHTML = `<div class="ad-grid door-grid">
-      <div class="door-main"><section class="card panel">${stampHtml}</section>
-        <section class="card panel" data-rew>${rewardsHtml()}</section></div>
-      <div class="door-side">
-        <section class="card panel"><h2>${icon("key")}키캡</h2>${keycap}</section>
-        <section class="card panel"><h2>${icon("gift")}도장판 선물</h2><ol class="ladder">${ladder}</ol>
-          <p class="mini-hint">1칸은 입장 선물로 미리 찍혀 있어요. 게임 한 판에 도장 하나. ${esc(STAMP.keycapNote)}</p></section></div></div>`;
-    box.onclick = async (e) => {
-      const st = e.target.closest("[data-stamp]"), us = e.target.closest("[data-unstamp]"), kc = e.target.closest("[data-kc]");
-      const gb = e.target.closest("[data-give]"), ub = e.target.closest("[data-undo]");
-      if (st) { busy(st, true, "저장 중…"); try { await ops.stampDone(st.dataset.stamp, true); toast("도장 줌으로 표시했어요"); } catch (err) { busy(st, false); toast("저장하지 못했어요", true); } }
-      if (us) { if (!(await confirmBox("도장 준 기록을 취소할까요?", "다시 '도장 줄 사람' 목록으로 돌아가요.", { ok: "취소하기" }))) return; try { await ops.stampDone(us.dataset.unstamp, false); } catch (err) { toast("바꾸지 못했어요", true); } }
-      if (kc) {
-        const give = kc.dataset.kc === "-1";
-        if (give && !(await confirmBox("키캡을 1개 드릴까요?", "도장판 11칸이 모두 찼는지 확인해 주세요. 전광판에 축하 화면이 떠요.", { ok: "드렸어요" }))) return;
-        busy(kc, true, "저장 중…");
-        try { const left = await ops.giveKeycap(give ? -1 : 1); toast(give ? (left ? `키캡 ${left}개 남았어요` : "마지막 키캡이었어요! 이제 더 좋은 간식으로 드려요") : "키캡 수를 1개 되돌렸어요"); }
-        catch (err) { busy(kc, false); toast(err && err.code === "none" ? "남은 키캡이 없어요" : "저장하지 못했어요", true); }
-      }
-      if (gb) { busy(gb, true, "저장 중…"); try { await ops.giveReward(gb.dataset.give, true); toast("지급 완료로 표시했어요"); } catch (err) { busy(gb, false); toast("저장하지 못했어요", true); } }
-      if (ub) { if (!(await confirmBox("지급 완료를 취소할까요?", "다시 '줄 사람' 목록으로 돌아가요.", { ok: "취소하기" }))) return; try { await ops.giveReward(ub.dataset.undo, false); } catch (err) { toast("바꾸지 못했어요", true); } }
-    };
+    $("[data-rew]", box).innerHTML = rewardsHtml();
+  }
+  async function doorClick(e) {
+    const st = e.target.closest("[data-stamp]"), us = e.target.closest("[data-unstamp]"), kc = e.target.closest("[data-kc]");
+    const gb = e.target.closest("[data-give]"), ub = e.target.closest("[data-undo]");
+    if (st) { busy(st, true, "저장 중…"); try { await ops.stampDone(st.dataset.stamp, true); toast("도장 줌으로 표시했어요"); } catch (err) { busy(st, false); toast("저장하지 못했어요", true); } }
+    if (us) { if (!(await confirmBox("도장 준 기록을 취소할까요?", "다시 '도장 줄 사람' 목록으로 돌아가요.", { ok: "취소하기" }))) return; try { await ops.stampDone(us.dataset.unstamp, false); } catch (err) { toast("바꾸지 못했어요", true); } }
+    if (kc) {
+      const give = kc.dataset.kc === "-1";
+      if (give && !(await confirmBox("키캡을 1개 드릴까요?", "도장판 11칸이 모두 찼는지 확인해 주세요. 전광판에 축하 화면이 떠요.", { ok: "드렸어요" }))) return;
+      busy(kc, true, "저장 중…");
+      try { const left = await ops.giveKeycap(give ? -1 : 1); toast(give ? (left ? `키캡 ${left}개 남았어요` : "마지막 키캡이었어요! 이제 더 좋은 간식으로 드려요") : "키캡 수를 1개 되돌렸어요"); }
+      catch (err) { busy(kc, false); toast(err && err.code === "none" ? "남은 키캡이 없어요" : "저장하지 못했어요", true); }
+    }
+    if (gb) { busy(gb, true, "저장 중…"); try { await ops.giveReward(gb.dataset.give, true); toast("지급 완료로 표시했어요"); } catch (err) { busy(gb, false); toast("저장하지 못했어요", true); } }
+    if (ub) { if (!(await confirmBox("지급 완료를 취소할까요?", "다시 '줄 사람' 목록으로 돌아가요.", { ok: "취소하기" }))) return; try { await ops.giveReward(ub.dataset.undo, false); } catch (err) { toast("바꾸지 못했어요", true); } }
   }
   function rewardsHtml() {
     if (V.err && !V.rewards) return `<p class="note danger">${icon("alert")}<span>추가 간식 목록을 불러오지 못했어요 (${esc(V.err)}).</span></p>`;
@@ -423,7 +495,13 @@ function mainView(app, ctx) {
   function readyShell() {
     readyDrawn = true;
     let checks = {}; try { checks = JSON.parse(localStorage.getItem("ks-check") || "{}"); } catch (e) {}
-    box.innerHTML = `<div class="ad-grid ready-grid">
+    const doneN = CHECK.filter(([k]) => checks[k]).length;
+    box.innerHTML = `<section class="card panel ck-panel" data-ckp>
+        <div class="ck-head"><h2>${icon("list")}발표회 30분 전 점검표</h2><span class="ck-prog"><b class="num" data-ckn>${doneN}</b> / ${CHECK.length} 완료</span><span class="ck-bar" aria-hidden="true"><i data-ckbar style="width:${Math.round((doneN / CHECK.length) * 100)}%"></i></span></div>
+        <p class="mini-hint">위에서부터 차례로 확인하고 체크해요. 체크 표시는 이 기기에만 저장돼요.</p>
+        <ul class="checklist big">${CHECK.map(([k, l], i) => `<li><label><input type="checkbox" data-ck="${k}" ${checks[k] ? "checked" : ""}><span class="ck-n num">${i + 1}</span><span>${esc(l)}</span></label></li>`).join("")}</ul>
+        <div class="row-acts"><button class="btn sm ghost" data-ckreset>점검표 지우기</button></div></section>
+      <div class="ad-grid ready-grid">
       <section class="card panel"><h2>${icon("wifi")}기기 신호 <small>좌석 PC는 1분마다 신호를 보내요</small></h2>
         <div data-pings></div>
         <p class="mini-hint">'신호 없음'이면 그 PC에서 포털이 안 열렸거나 자리 번호가 지워진 거예요. 그 PC 주소창에 <b class="num">…/#/seat/번호</b>를 붙여 열고 운영 코드를 넣으면 다시 정해져요. 좌석 기능이 켜져 있고 사이트가 공개 중일 때만 신호를 보내요.</p></section>
@@ -437,10 +515,7 @@ function mainView(app, ctx) {
             <label class="field"><span>전광판 아래 띠 문구 <small>한 줄에 하나 · 400자까지</small></span><textarea class="input" name="ticker" rows="5" maxlength="400" placeholder="예: 게임 한 판마다 도장 하나!"></textarea></label>
             <div class="row-acts"><button class="btn primary" type="submit">${icon("check")}저장</button><button class="btn ghost" type="button" data-sample>예시 문구 넣기</button><button class="btn" type="button" data-test>${icon("sparkle")}시험 축하 화면</button></div>
           </form>
-          <p class="mini-hint">띠에는 이 문구와 함께 남은 키캡 수, 빈자리 수, 게임 만든 사람이 자동으로 지나가요. '시험 축하 화면'은 전광판에만 잠깐 떠요.</p></section>
-        <section class="card panel"><h2>${icon("list")}30분 전 점검표 <small>이 기기에만 저장</small></h2>
-          <ul class="checklist">${CHECK.map(([k, l]) => `<li><label><input type="checkbox" data-ck="${k}" ${checks[k] ? "checked" : ""}><span>${esc(l)}</span></label></li>`).join("")}</ul>
-          <button class="btn sm ghost" data-ckreset>점검표 지우기</button></section></div></div>`;
+          <p class="mini-hint">띠에는 이 문구와 함께 남은 키캡 수, 빈자리 수, 게임 만든 사람이 자동으로 지나가요. '시험 축하 화면'은 전광판에만 잠깐 떠요.</p></section></div></div>`;
     const f = $("[data-livef]", box);
     f.addEventListener("input", () => { formDirty = true; });
     f.addEventListener("submit", async (e) => {
@@ -461,7 +536,11 @@ function mainView(app, ctx) {
       try { await ops.saveLive({}, { kind: "test", n: 0 }); toast("전광판에 시험 축하 화면을 보냈어요"); } catch (err) { toast("보내지 못했어요", true); }
       busy(b, false);
     });
-    const saveChecks = () => { const ck = {}; $$("[data-ck]", box).forEach((x) => { if (x.checked) ck[x.dataset.ck] = true; }); try { localStorage.setItem("ks-check", JSON.stringify(ck)); } catch (e) {} };
+    const saveChecks = () => {
+      const ck = {}; $$("[data-ck]", box).forEach((x) => { if (x.checked) ck[x.dataset.ck] = true; }); try { localStorage.setItem("ks-check", JSON.stringify(ck)); } catch (e) {}
+      const n = Object.keys(ck).length; $("[data-ckn]", box).textContent = n; $("[data-ckbar]", box).style.width = Math.round((n / CHECK.length) * 100) + "%";
+      $("[data-ckp]", box).classList.toggle("all", n === CHECK.length);
+    };
     $$("[data-ck]", box).forEach((c) => c.addEventListener("change", saveChecks));
     $("[data-ckreset]", box).addEventListener("click", () => { $$("[data-ck]", box).forEach((x) => { x.checked = false; }); saveChecks(); });
   }

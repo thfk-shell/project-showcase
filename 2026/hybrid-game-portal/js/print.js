@@ -1,48 +1,105 @@
-/* 관리자 → 인쇄물: 도장판 앞·뒷면, 자리 번호표, 역할 카드 (A4 한 장에 여러 개, 잘라서 씀)
+/* 관리자 → 인쇄물: 도장판 앞·뒷면, 자리 번호표, 문 카드, 도우미 카드, 당일 준비 가이드 (A4 한 장에 여러 개, 잘라서 씀)
    인쇄할 때는 미리보기만 따로 떼어 내 A4 그대로 찍는다 */
-import { $, $$, esc, icon, LOGO_MARK, SEAT, STAMP, DEFAULT_RULES } from "./lib.js";
+import { $, $$, esc, icon, LOGO_MARK, SEAT, STAMP } from "./lib.js";
 
 const SITE = "thfk-shell.github.io/project-showcase/2026/hybrid-game-portal";
 const KINDS = [
   ["front", "도장판 앞면", "stamp", "11칸 도장판 · 1칸은 입장 선물로 미리 찍힘 · A4 한 장에 6개 (105×99mm)"],
   ["back", "도장판 뒷면", "grid", "게임 목록 + 포털 QR · 앞면 뒤에 양면 인쇄 (모든 칸이 같아서 뒤집는 방향 상관없음)"],
   ["seats", "자리 번호표", "seat", "PC 모니터 위에 붙이는 번호 · A4 한 장에 6개"],
-  ["roles", "역할 카드", "users", "뒷문 · 앞문 · 컴퓨터실 도우미 · 총괄 · A4 한 장에 4개 (A6)"]
+  ["doors", "문 카드 (뒷문 · 앞문)", "users", "태블릿 옆 책상에 붙여 두는 큰 카드 · 순서대로 말할 문장 + '이럴 땐' · A4 한 장에 2개"],
+  ["helper", "컴퓨터실 도우미 카드", "pad", "'만약 ~라면 → 이렇게' 카드 · 도우미 한 명에 한 장씩 · A4 한 장에 4개"],
+  ["guide", "당일 준비 가이드 (1시간)", "list", "2학년이 1학년과 함께 따라 하는 준비 순서 · 좌석 PC·태블릿·TV 설정 방법 · A4 2장"]
 ];
-const ROLES = [
-  { k: "뒷문 · 자리 안내", n: "2명", ic: "seat", steps: [
-    "줄 선 사람에게 <b>“몇 명이 같이 왔어요?”</b> → 운영 화면 <b>좌석·대기</b>에서 그 숫자를 눌러요.",
-    "처음 온 사람에게 <b>도장판</b>과 <b>입장 선물 간식</b>을 줘요. (1칸은 미리 찍혀 있어요)",
-    "차례가 오면 <b>자리 안내</b> → 추천 자리를 확인하고 눌러요. 바꾸고 싶으면 빈자리를 눌러요.",
-    "<b>“N번 자리로 가세요. 학번·이름·입장 코드를 넣고, 한 판 하고 별점까지 남기면 끝!”</b>"
-  ], tip: "1명은 통로 옆 1인석, 2명은 가운데 짝 자리, 3~4명은 한 줄로 추천돼요." },
-  { k: "앞문 · 도장·선물", n: "2명", ic: "stamp", steps: [
-    "<b>“몇 번 자리였어요?”</b> → 운영 화면 <b>앞문</b>에서 그 자리와 게임을 확인해요.",
-    "도장판에 도장을 찍고 <b>도장 줌</b>을 눌러요. 게임 한 판 = 도장 하나.",
-    "방금 찍은 칸이 <b>3·7·9칸이면 간식, 5칸이면 더 좋은 간식</b>을 줘요.",
-    "<b>11칸</b>을 다 채우면 <b>키캡 1개 드림</b>을 눌러요. 전광판에 축하 화면이 떠요.",
-    "<b>“다른 게임도 하고 싶으면 뒷문 줄에 다시 서 주세요!”</b>"
-  ], tip: "키캡이 다 떨어지면 11칸은 더 좋은 간식으로 줘요. 랭킹 추가 간식도 앞문 탭에 올라와요." },
-  { k: "컴퓨터실 도우미", n: "2~3명", ic: "pad", steps: [
-    "자리를 돌며 입장을 못 하는 학생을 도와요. 입장 코드는 <b>TV 위쪽</b>에 있어요.",
-    "게임이 멈추면 오른쪽 위 <b>처음 화면으로</b>를 누르고, 다시 입장해서 다른 게임을 하게 해요.",
-    "운영 화면에서 <b>주황 테두리</b> 자리는 10분 넘게 사용 중인 자리예요. 가서 확인해요.",
-    "다 한 학생은 <b>별점을 남기고</b> 앞문으로 가게 안내해요."
-  ], tip: "학생 개인 정보(학번·이름)는 화면에 보여 주거나 말로 묻지 않아요." },
-  { k: "총괄 · 전광판", n: "기획자", ic: "tv", steps: [
-    "30분 전: 운영 화면 <b>준비 점검</b>의 점검표를 모두 체크해요.",
-    "TV에 <b>랭킹 전광판</b>을 띄우고 전체 화면, <b>시험 축하 화면</b>으로 연결을 확인해요.",
-    "<b>키캡 수</b>와 <b>띠 문구</b>를 넣어요. 남은 수는 앞문에서 줄 때마다 저절로 줄어요.",
-    "인터넷이 끊기면 화면 아래 알림이 떠요. 연결되면 기록은 이어서 저장돼요."
-  ], tip: "문제가 생기면 혼자 고치지 말고 선생님께 먼저 알려요." }
+// 문 카드: 왼쪽은 순서대로(말할 문장은 말풍선), 오른쪽은 '이럴 땐'
+const DOORS = [
+  { k: "뒷문 · 자리 안내", ic: "seat", where: "뒷문 태블릿 옆에 붙여 두세요 · 2명", steps: [
+    ["인사하고 사람 수 묻기", "안녕하세요! 몇 명이 같이 왔어요?", "운영 화면 <b>좌석·대기</b>에서 그 숫자를 눌러 줄에 넣어요."],
+    ["처음 왔는지 확인", "도장판 있어요?", "없으면 <b>도장판 + 입장 선물 간식</b>을 줘요. 1칸은 이미 찍혀 있어요."],
+    ["차례가 오면 자리 안내", "", "<b>자리 안내</b> → 추천 자리를 확인하고 눌러요. 바꾸려면 빈자리를 눌러요."],
+    ["자리로 보내기", "N번 자리에 앉아서 학번·이름, TV에 보이는 입장 코드를 넣어 주세요. 한 판 하고 별점까지 남기면 앞문에서 도장을 받아요!", ""]
+  ], ifs: [
+    ["“게임 여러 개 하고 싶어요”", "“한 번 앉으면 게임 하나예요. 앞문에서 도장 받고 다시 줄 서 주세요!”"],
+    ["빈자리가 없어요", "“금방 자리가 나요. 잠시만 기다려 주세요!” 줄 순서대로 불러요."],
+    ["친구랑 붙어 앉고 싶어요", "같이 온 사람 수로 넣으면 붙은 자리를 추천해 줘요."],
+    ["선생님이 오셨어요", "“학번 칸에 선생님 번호를, 입장 코드는 TV 코드를 넣으시면 돼요.” 선생님 번호는 기획자에게 받아 둬요."],
+    ["화면이 멈췄어요", "새로 고침(F5). 그래도 안 되면 기획자를 불러요."]
+  ] },
+  { k: "앞문 · 도장 · 선물", ic: "stamp", where: "앞문 태블릿 옆에 붙여 두세요 · 2명", steps: [
+    ["자리 번호 묻기", "몇 번 자리였어요?", "<b>앞문</b> 탭에서 그 자리 번호를 눌러요. 방금 한 게임이 보여요."],
+    ["도장 찍기", "", "화면의 <b>‘도장판 N칸째’</b>에 도장을 찍고 <b>도장 줌</b>을 눌러요. 게임 한 판 = 도장 하나."],
+    ["선물 주기", "", "<b>3·7·9칸 간식 · 5칸 더 좋은 간식 · 11칸 키캡</b>(<b>키캡 1개 드림</b> 누르기). 화면에 무엇을 줄지 떠요."],
+    ["마무리 인사", "다른 게임도 하고 싶으면 뒷문 줄에 다시 서 주세요!", ""]
+  ], ifs: [
+    ["“게임 2개 했어요”", "“게임은 한 번에 하나만 할 수 있어요. 도장은 기록이 남은 판만큼 찍어 드릴게요.”"],
+    ["목록에 자리가 없어요", "“별점까지 남겨야 기록이 와요. 자리로 돌아가서 별점을 남겨 주세요.”"],
+    ["자리 번호를 몰라요", "<b>학번·이름으로 찾기</b>를 열어 넣어요. 화면에는 학번·이름이 보이지 않아요."],
+    ["도장판을 잃어버렸어요", "새 도장판에 화면의 ‘몇 칸째’만큼 찍어 줘요."],
+    ["키캡이 다 떨어졌어요", STAMP.keycapNote]
+  ] }
+];
+// 컴퓨터실 도우미: 순서가 없으니 '만약 ~라면 → 이렇게'
+const HELP_IFS = [
+  ["입장 코드가 틀렸대요", "TV 위쪽 코드를 다시 보고 넣게 해요. 2분마다 바뀌지만 바뀐 뒤 1분은 전 코드도 돼요. 학번·이름은 그대로 남아 있어요."],
+  ["학번·이름을 잘못 넣었대요", "오른쪽 위 <b>처음 화면으로</b> → 다시 입장해요."],
+  ["게임이 멈췄거나 이상해요", "위쪽 <b>나가기</b> → 별점 화면으로 가요. 그래도 이상하면 기획자를 불러요."],
+  ["게임 방법을 몰라요", "나가기 전에 게임 소개 화면의 <b>플레이 방법</b>을 같이 읽어 줘요. 대신 해 주지는 않아요."],
+  ["다 했는데 앉아 있어요", "“별점까지 남기면 앞문에서 도장 받아요!”"],
+  ["다른 게임도 하고 싶대요", "“앞문에서 도장 받고 뒷문 줄에 다시 서 주세요!”"],
+  ["화면이 하얗거나 인터넷 오류", "F5로 새로 고침. 계속되면 기획자를 불러요."],
+  ["장난치거나 시끄러워요", "부드럽게 한 번 말하고, 계속되면 선생님께 알려요."]
+];
+// 당일 준비 1시간: [시간, 제목, 누가, 할 일[]]
+const GUIDE = [
+  ["0:00", "모이기 · 역할 나누기", "모두 (10분)", [
+    "2학년 팀장이 1학년을 팀에 넣어요: <b>좌석 PC팀</b>(2학년 1 + 1학년 2~3) · <b>문·물품팀</b>(2학년 1 + 1학년 2) · <b>TV</b>(기획자)",
+    "문 카드는 뒷문·앞문 맡은 사람에게, <b>도우미 카드는 도우미 한 명에 한 장</b>씩 나눠 줘요.",
+    "기획자에게 <b>운영 코드</b>를 받아요. (학생에게는 알려 주지 않아요)"]],
+  ["0:10", "설치", "팀별로 동시에 (25분)", [
+    "<b>좌석 PC팀</b>: 뒷면 '좌석 PC 설정'대로 모든 PC에 자리 번호를 넣고, 모니터 위에 자리 번호표를 붙여요. 벽 쪽 자리(1·6·7·12·13·18·19·24번)는 쓰지 않아요.",
+    "<b>문·물품팀</b>: 태블릿 2대 설정(뒷면) → 뒷문 태블릿 <b>좌석·대기</b>에서 <b>좌석 24개 만들기</b>를 한 번 눌러요. 앞문 책상에 도장판·도장·인주·간식·키캡을 놓고 문 카드를 붙여요.",
+    "<b>TV</b>: 관리자 계정 컴퓨터로 <b>랭킹 전광판</b> → 전체 화면. 위쪽에 입장 코드가 보이는지 확인해요."]],
+  ["0:35", "한 바퀴 연습", "2학년 1명이 학생 역할 (10분)", [
+    "뒷문에서 줄 서기 → 자리 안내 → 입장 → <b>테스트 게임</b> 한 판 → 별점 → 앞문에서 자리 번호 말하기 → 도장.",
+    "운영 화면 좌석 지도에서 그 자리가 <b>사용 중 → 빈자리</b>로 바뀌는지, 앞문 목록에 뜨는지 봐요.",
+    "막힌 곳이 있으면 지금 기획자에게 말해요."]],
+  ["0:45", "마지막 점검", "팀장 2명 + 기획자 (10분)", [
+    "운영 화면 <b>준비 점검</b>의 점검표 10개를 하나씩 직접 눌러 체크해요. 모두 체크되면 초록색이 돼요.",
+    "기획자는 연습 기록을 지우고(관리자 → 랭킹·좌석 → 기록 모두 지우기) 키캡 수를 넣어요.",
+    "좌석 PC 소리 끄기 · 입장 화면 띄워 두기 · 자기 자리로 가기."]],
+  ["0:55", "문 열기", "모두", [
+    "뒷문 맡은 사람부터 “안녕하세요!” 첫 손님을 받아요. 오늘 하루 잘 부탁해요!"]]
+];
+const SETUP = [
+  ["좌석 PC (자리마다)", "monitor", [
+    "Chrome을 열고 주소창에 <b class=\"mono\">" + SITE + "/#/seat/자리번호</b> 를 넣어요. (예: 9번 자리면 <b class=\"mono\">…/#/seat/9</b>)",
+    "<b>운영 코드</b>를 넣어요 → <b>‘이 컴퓨터는 N번 자리예요’</b>가 보이면 성공.",
+    "<b>입장 화면으로</b>를 누르고 F11로 전체 화면. 입장 화면에 자리 번호가 보이면 끝이에요.",
+    "컴퓨터를 다시 켜면 번호가 지워질 수 있어요. 준비 점검의 <b>기기 신호</b>가 초록인지 마지막에 봐요."]],
+  ["태블릿 (뒷문 · 앞문)", "tablet", [
+    "Chrome에서 <b class=\"mono\">" + SITE + "/#/staff</b> 를 열고 <b>운영 코드</b>를 넣어요.",
+    "기기 이름을 ‘뒷문 태블릿’ · ‘앞문 태블릿’처럼 넣어요. 관리자 화면에 이 이름으로 보여요.",
+    "뒷문: <b>좌석·대기</b> 탭 → <b>뒷문 전체 화면</b>. 앞문: <b>앞문</b> 탭을 열어 둬요.",
+    "화면이 꺼지지 않게 태블릿 설정에서 화면 자동 꺼짐을 길게 해 둬요."]],
+  ["TV (전광판)", "tv", [
+    "관리자 계정으로 로그인한 컴퓨터에서 <b>관리자 → 랭킹·좌석 → 랭킹 전광판</b>.",
+    "F11 전체 화면 → 운영 화면 준비 점검에서 <b>시험 축하 화면</b>을 눌러 TV가 반응하는지 봐요.",
+    "입장 코드는 TV 위쪽에 크게 보이고 2분마다 바뀌어요. 이 화면이 켜져 있어야 코드가 바뀌어요."]]
+];
+const TROUBLE = [
+  ["운영 코드가 틀렸대요", "기획자에게 다시 확인해요. 운영 코드는 입장 코드(4자리)와 달라요."],
+  ["좌석 지도에 자리가 안 바뀌어요", "그 PC 주소가 #/seat/번호로 열렸는지, 입장 화면에 자리 번호가 보이는지 확인해요."],
+  ["앞문 목록에 안 떠요", "학생이 별점까지 남겼는지 확인해요. 별점을 남겨야 기록이 와요."],
+  ["전광판 입장 코드가 안 바뀌어요", "관리자 홈에서 ‘2분마다 새 코드로 자동 바꾸기’가 켜져 있는지 봐요."]
 ];
 
 export function printTab(box, C) {
   const games = (C.ctx.games ? C.ctx.games() : []).filter((g) => !g.isTest).sort((a, b) => a.title.localeCompare(b.title, "ko"));
-  const st = { kind: "front", walls: false };
+  const st = { kind: "front", walls: false, helpers: 6 };
   box.innerHTML = `<div class="ad-grid print-grid">
     <section class="card panel"><h2>${icon("print")}무엇을 인쇄할까요</h2>
       <div class="pk-list" role="radiogroup" aria-label="인쇄물 종류">${KINDS.map(([k, l, ic, d]) => `<label class="pk"><input type="radio" name="pk" value="${k}" ${k === st.kind ? "checked" : ""}><span>${icon(ic)}<b>${l}</b><small>${d}</small></span></label>`).join("")}</div>
+      <label class="field" data-helpopt hidden><span>도우미 카드 몇 장 뽑을까요 <small>도우미 한 명에 한 장</small></span><input class="input num" type="number" name="helpers" min="1" max="24" value="6" style="max-width:120px"></label>
       <label class="switch-row" data-wallopt hidden><input type="checkbox" name="walls"><span><b>벽 쪽 자리도 만들기</b><small>보통은 ${SEAT.wall.join("·")}번을 안 써서 빼요.</small></span></label>
       <div class="row-acts"><button class="btn primary" data-print>${icon("print")}인쇄하기</button></div>
       <p class="mini-hint">인쇄 창에서 <b>용지 A4 · 배율 100%(실제 크기) · 여백 없음</b>으로 해 주세요. 도장판은 양면 인쇄하거나 앞·뒷면을 따로 뽑아 붙여요. 게임 목록은 지금 공개 중인 게임 ${games.length}개예요.</p></section>
@@ -50,6 +107,7 @@ export function printTab(box, C) {
   const area = $("[data-area]", box);
   const draw = () => {
     $("[data-wallopt]", box).hidden = st.kind !== "seats";
+    $("[data-helpopt]", box).hidden = st.kind !== "helper";
     const pages = build(st, games);
     area.innerHTML = pages.join("");
     $("[data-pcount]", box).textContent = `A4 ${pages.length}장`;
@@ -64,6 +122,7 @@ export function printTab(box, C) {
   box.addEventListener("change", (e) => {
     if (e.target.name === "pk") { st.kind = e.target.value; draw(); }
     if (e.target.name === "walls") { st.walls = e.target.checked; draw(); }
+    if (e.target.name === "helpers") { st.helpers = Math.max(1, Math.min(24, Number(e.target.value) || 1)); draw(); }
   });
   $("[data-print]", box).addEventListener("click", () => {
     const root = document.createElement("div");
@@ -90,7 +149,9 @@ function build(st, games) {
     const ns = Array.from({ length: SEAT.count }, (_, i) => i + 1).filter((n) => st.walls || !SEAT.wall.includes(n));
     return chunk(ns, 6).map((g) => sheet(g.map(seatCard).concat(Array.from({ length: 6 - g.length }, () => `<div class="pc blank"></div>`)), "six"));
   }
-  return [sheet(ROLES.map(roleCard), "four")];
+  if (st.kind === "doors") return [sheet(DOORS.map(doorCard), "two")];
+  if (st.kind === "helper") return chunk(Array.from({ length: st.helpers }, (_, i) => i + 1), 4).map((g) => sheet(g.map(helperCard).concat(Array.from({ length: 4 - g.length }, () => `<div class="pc blank"></div>`)), "four"));
+  return [guidePage1(), guidePage2()];
 }
 
 function front() {
@@ -116,9 +177,30 @@ function seatCard(n) {
     <p>다 하면 <b>별점</b>을 남기고, 앞문에서 <b>“${n}번”</b>이라고 말해 주세요.</p>
     <small>${LOGO_MARK}하이브리드 게임 포털</small></div>`;
 }
-function roleCard(r) {
-  return `<div class="pc role-card"><header class="pc-h">${icon(r.ic)}<span><b>${esc(r.k)}</b><small>${esc(r.n)}</small></span></header>
-    <ol class="rs">${r.steps.map((s) => `<li>${s}</li>`).join("")}</ol>
-    <p class="pc-fine">${icon("info")}${esc(r.tip)}</p>
-    <p class="pc-rules">${DEFAULT_RULES.split("\n").map(esc).join(" · ")}</p></div>`;
+function doorCard(r) {
+  return `<div class="pc door-card"><header class="pc-h">${icon(r.ic)}<span><b>${esc(r.k)}</b><small>${esc(r.where)}</small></span></header>
+    <div class="dc-cols"><ol class="dc-steps">${r.steps.map(([t, say, how]) => `<li><b class="dc-t">${t}</b>${say ? `<span class="say">“${say}”</span>` : ""}${how ? `<span class="how">${how}</span>` : ""}</li>`).join("")}</ol>
+      <div class="dc-ifs"><h4>이럴 땐 이렇게</h4><dl>${r.ifs.map(([q, a]) => `<dt>${q}</dt><dd>${a}</dd>`).join("")}</dl></div></div>
+    <p class="pc-rules">학번·이름은 말로 묻거나 화면을 보여 주지 않아요 · 모르면 혼자 고치지 말고 기획자에게</p></div>`;
+}
+function helperCard(n) {
+  return `<div class="pc helper-card"><header class="pc-h">${icon("pad")}<span><b>컴퓨터실 도우미</b><small>자리를 천천히 돌며 손 든 학생을 도와요 · ${n}</small></span></header>
+    <dl class="hc-ifs">${HELP_IFS.map(([q, a]) => `<div><dt><i>만약</i>${q}</dt><dd>${a}</dd></div>`).join("")}</dl>
+    <p class="pc-rules">입장 코드는 TV 위쪽 · 학번·이름은 묻지 않아요 · 큰 문제는 선생님께</p></div>`;
+}
+function guidePage1() {
+  return `<div class="sheet full"><div class="gp">
+    <header class="gp-h">${LOGO_MARK}<div><b>발표회 당일 준비 가이드</b><small>12월 30일(수) · 준비 시간 1시간 · 2학년이 1학년과 함께</small></div><span class="gp-tag">1 / 2</span></header>
+    <p class="gp-lead">문 열기 <b>1시간 전</b>에 모여서 이 순서대로 해요. 막히면 혼자 고치지 말고 <b>기획자</b>에게 바로 말해요. 뒷면에 기기 설정 방법이 있어요.</p>
+    <ol class="gp-time">${GUIDE.map(([t, h, who, items]) => `<li><span class="gp-at num">${t}</span><div><h3>${h} <small>${who}</small></h3><ul>${items.map((x) => `<li><span class="box"></span><span>${x}</span></li>`).join("")}</ul></div></li>`).join("")}</ol>
+    <div class="gp-team"><div><b>좌석 PC팀</b><span>자리 번호 넣기 · 번호표 붙이기 · 끝나면 도우미</span></div><div><b>문·물품팀</b><span>태블릿 · 도장판 · 간식 · 키캡 · 문 카드</span></div><div><b>기획자</b><span>TV 전광판 · 키캡 수 · 연습 기록 지우기</span></div></div>
+  </div></div>`;
+}
+function guidePage2() {
+  return `<div class="sheet full"><div class="gp">
+    <header class="gp-h">${LOGO_MARK}<div><b>기기 설정 방법</b><small>주소는 Chrome 주소창에 그대로 넣어요</small></div><span class="gp-tag">2 / 2</span></header>
+    ${SETUP.map(([h, ic, steps]) => `<section class="gp-sec"><h3>${icon(ic)}${h}</h3><ol>${steps.map((x) => `<li>${x}</li>`).join("")}</ol></section>`).join("")}
+    <section class="gp-sec gp-trouble"><h3>${icon("alert")}막히면</h3><dl>${TROUBLE.map(([q, a]) => `<dt>${q}</dt><dd>${a}</dd>`).join("")}</dl></section>
+    <p class="gp-foot">운영 코드는 부원끼리만 · 학생 학번·이름은 화면에 보여 주거나 말로 묻지 않아요</p>
+  </div></div>`;
 }
