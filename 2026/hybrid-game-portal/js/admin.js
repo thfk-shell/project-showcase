@@ -1,6 +1,30 @@
 /* 관리자: 홈(상태·단계·할 일·입장 코드) · 검토 · 게임 · 개발자 · 홍보판 · 한줄평 · 데이터 */
-import { $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV, ops, FEAT_DEFAULT, rankList, relTime } from "./lib.js";
+import { $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV, ops, FEAT_DEFAULT, rankList, relTime, SEAT } from "./lib.js";
 const SITE_URL = "https://thfk-shell.github.io/project-showcase/2026/hybrid-game-portal/";
+/* 관리자 홈 '화면 바로가기': 주소를 외우지 않고 각 화면으로 (관리자 계정은 운영 화면도 바로 열려요) */
+const JUMPS = [
+  ["#/", "home", "홈", "방문자 첫 화면"], ["#/rank", "podium", "랭킹", "게임별 TOP 5"], ["#/rank/tv", "tv", "전광판", "컴퓨터실 큰 화면"],
+  ["#/staff", "seat", "뒷문 · 좌석", "대기 줄 · 자리 안내"], ["#/staff/door", "stamp", "앞문 · 도장", "도장 · 키캡 · 상품"], ["#/staff/ready", "check", "준비 점검", "PC 신호 · 체크리스트"],
+  ["#/studio", "code", "개발자 스튜디오", "부원이 게임을 올리는 곳"], ["#/admin/print", "print", "인쇄물", "도장판 · 자리 번호표"]
+];
+function jumpCard() {
+  const seats = Array.from({ length: SEAT.count }, (_, i) => i + 1).filter((n) => !SEAT.wall.includes(n));
+  return `<section class="card panel jump-card"><h2>${icon("bolt")}화면 바로가기 <small>주소를 외우지 않아도 돼요</small></h2>
+    <div class="jump-grid">${JUMPS.map(([h, ic, t, s]) => `<div class="jump"><a class="jump-go" href="${h}"><span class="todo-ic">${icon(ic)}</span><span class="todo-t"><b>${esc(t)}</b><small>${esc(s)}</small></span></a><button type="button" class="btn sm icon ghost" data-copy-jump="${h}" aria-label="${esc(t)} 주소 복사">${icon("copy")}</button></div>`).join("")}</div>
+    <div class="jump-seat"><label class="field"><span>자리 등록 링크 <small>그 자리 PC에서 열고 운영 코드를 넣어요</small></span><select class="select" data-seatn>${seats.map((n) => `<option value="${n}">${n}번 자리</option>`).join("")}</select></label>
+      <code class="jump-url" data-seat-url>${esc(SITE_URL)}#/seat/${seats[0]}</code>
+      <div class="row-acts"><button type="button" class="btn" data-copy-seat>${icon("copy")}링크 복사</button></div></div></section>`;
+}
+function wireJumps(box) {
+  const sel = $("[data-seatn]", box), out = $("[data-seat-url]", box);
+  if (sel) sel.addEventListener("change", () => { out.textContent = SITE_URL + "#/seat/" + sel.value; });
+  box.addEventListener("click", async (e) => {
+    const c = e.target.closest("[data-copy-jump]"), cs = e.target.closest("[data-copy-seat]");
+    if (!c && !cs) return;
+    const url = c ? SITE_URL + c.dataset.copyJump : out.textContent;
+    const ok = await copyText(url); toast(ok ? "주소를 복사했어요" : "복사하지 못했어요", !ok);
+  });
+}
 
 const TABS = [["ops", "홈", "home"], ["review", "검토", "check"], ["games", "게임", "pad"], ["devs", "개발자", "users"], ["ads", "홍보판", "megaphone"], ["reviews", "한줄평", "message"], ["live", "랭킹·좌석", "podium"], ["print", "인쇄물", "print"], ["data", "데이터", "download"]];
 const TAB_HINT = {
@@ -83,6 +107,7 @@ async function opsTab(box) {
   }
   const lock = cfg.devLockAt && cfg.devLockAt.toDate ? cfg.devLockAt.toDate() : LOCK_DEFAULT;
   box.innerHTML = `<div data-top></div>
+    ${jumpCard()}
     <div class="ad-grid">
       <div class="card panel"><h2>${icon("check")}할 일</h2><ul class="todo-list" data-todo><li class="skel" style="height:56px"></li><li class="skel" style="height:56px"></li></ul></div>
       <div class="ad-col"><div class="card panel code-card"><h2>${icon("shield")}입장 코드 <small>발표회 당일에 써요</small></h2>
@@ -120,6 +145,7 @@ async function opsTab(box) {
         <li>끝나면 <b>데이터</b> 탭에서 평가 데이터를 내려받아 선생님께 드리고, 원하면 '모두에게 공개'로 바꿔요.</li>
       </ol></details>`;
   const top = $("[data-top]", box), f = $("[data-f]", box);
+  wireJumps(box);
   let cur = { siteOpen: !!cfg.siteOpen, playMode: cfg.playMode || "dev" };
   const drawTop = () => {
     const ph = phaseOf(cur), rec = recommendedPhase(), P = PHASES.find((p) => p.k === ph);

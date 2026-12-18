@@ -141,7 +141,12 @@ export function hashPick(s, n) { let h = 2166136261; for (let i = 0; i < s.lengt
 /* ---------- 화면 전환: 지원하는 브라우저는 View Transitions로 부드럽게, 아니면 바로 ---------- */
 export function swap(fn) {
   if (!document.startViewTransition || reduced()) { fn(); return Promise.resolve(); }
-  try { return document.startViewTransition(fn).finished.catch(() => {}); } catch (e) { fn(); return Promise.resolve(); }
+  try {
+    const t = document.startViewTransition(fn);
+    // 화면이 빨리 두 번 바뀌면 앞의 전환은 건너뛴다(오류 아님): 기다리는 약속들의 실패를 조용히 처리
+    t.ready.catch(() => {}); if (t.updateCallbackDone) t.updateCallbackDone.catch(() => {});
+    return t.finished.catch(() => {});
+  } catch (e) { fn(); return Promise.resolve(); }
 }
 /* 화면에 들어올 때 차례로 나타나기 (IntersectionObserver) */
 let revealIO = null;
@@ -447,7 +452,7 @@ export const ops = {
 };
 
 /* ---------- 4차: 도장판 · 전광판 · 자리 추천 ---------- */
-export const APP_V = "4.0";
+export const APP_V = "4.1";
 /* 도장판 11칸: 1칸은 입장 선물로 미리 찍혀 있다. 게임 한 판 = 도장 하나 */
 export const STAMP = {
   cells: 11,

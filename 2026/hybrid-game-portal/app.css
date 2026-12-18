@@ -1440,3 +1440,15 @@ details.panel > summary .ic { color: var(--violet); }
   html.print-mode .sheet { box-shadow: none; break-after: page; page-break-after: always; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   html.print-mode .sheet:last-child { break-after: auto; page-break-after: auto; }
 }
+
+/* 관리자 홈: 화면 바로가기 */
+.jump-card { margin: 18px 0; }
+.jump-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 8px; margin-top: 12px; }
+.jump { display: flex; align-items: center; gap: 4px; padding: 4px 6px 4px 4px; border-radius: var(--r); background: var(--bg); border: 1px solid var(--line); transition: border-color var(--t) var(--e-out); }
+.jump:hover, .jump:focus-within { border-color: var(--violet); }
+.jump-go { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px; color: inherit; text-decoration: none; border-radius: var(--r-sm); }
+.jump-go:focus-visible { outline: none; box-shadow: var(--ring); }
+.jump .btn.icon { flex: none; }
+.jump-seat { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line-2); display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr) auto; gap: 12px; align-items: end; }
+.jump-url { display: block; padding: 11px 12px; border-radius: var(--r-sm); background: var(--bg); border: 1px solid var(--line); font-size: var(--fs-13); overflow-wrap: anywhere; color: var(--ink-2); }
+@media (max-width: 720px) { .jump-seat { grid-template-columns: minmax(0, 1fr); } }

@@ -1,0 +1,40 @@
+/* 미리보기 조작판 (실제 포털에는 없음) */
+.pv-root{position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:2147483000;font-family:var(--font,system-ui);display:flex;flex-direction:column-reverse;align-items:flex-end;gap:10px;max-width:calc(100vw - 24px)}
+.pv-fab{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:#1c1932;color:#fff;font:700 14px/1 var(--font,system-ui);box-shadow:0 10px 30px -8px rgba(28,25,50,.55);cursor:pointer;opacity:.94}
+.pv-fab:hover{opacity:1}
+.pv-dot{width:9px;height:9px;border-radius:50%;background:#ffd23f;box-shadow:0 0 0 3px rgba(255,210,63,.3)}
+.pv-panel{width:min(380px,calc(100vw - 24px));max-height:min(78vh,640px);overflow:auto;background:#fff;color:#1c1932;border-radius:20px;padding:14px 16px 16px;box-shadow:0 30px 80px -24px rgba(28,25,50,.55),0 0 0 1px #e8e5f2;animation:pvIn .18s ease-out}
+@keyframes pvIn{from{transform:translateY(8px);opacity:0}}
+.pv-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pv-head b{font-size:16px}
+.pv-x{width:44px;height:44px;border:0;background:#f3f1fa;border-radius:12px;font-size:16px;cursor:pointer;color:#1c1932}
+.pv-note{margin:4px 0 6px;font-size:13px;color:#625e7c;line-height:1.5}
+.pv-panel h3{margin:14px 0 6px;font-size:13px;color:#625e7c;font-weight:700}
+.pv-seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:#f3f1fa;padding:4px;border-radius:14px}
+.pv-seg button{min-height:40px;border:0;border-radius:10px;background:transparent;font:600 13px/1.2 var(--font,system-ui);color:#47435f;cursor:pointer;padding:4px}
+.pv-seg button[aria-pressed=true]{background:#fff;color:#5233e0;font-weight:800;box-shadow:0 1px 3px rgba(28,25,50,.12)}
+.pv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pv-grid button{min-height:52px;border:1.5px solid #e8e5f2;border-radius:12px;background:#fff;font:600 13px/1.25 var(--font,system-ui);color:#1c1932;cursor:pointer;padding:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}
+.pv-grid button:hover{border-color:#6a4cf0}
+.pv-grid button[aria-current=page]{border-color:#6a4cf0;background:#efeaff;color:#5233e0}
+.pv-grid small{font-size:11px;color:#8a84a8;font-weight:500}
+.pv-acts{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pv-acts button{background:#fff4d4;border-color:#ffe08a}
+.pv-acts button[aria-pressed=true]{background:#ffd23f}
+.pv-link{margin-top:12px;min-height:40px;border:0;background:none;color:#625e7c;text-decoration:underline;font:500 13px var(--font,system-ui);cursor:pointer;padding:0 4px}
+.pv-root button:focus-visible,.pv-pick button:focus-visible{outline:3px solid #6a4cf0;outline-offset:2px}
+.pv-flash{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:2147483001;background:#1c1932;color:#fff;font:700 14px var(--font,system-ui);padding:10px 16px;border-radius:999px;box-shadow:0 12px 30px -10px rgba(0,0,0,.5);animation:pvIn .2s ease-out;max-width:calc(100vw - 32px);text-align:center}
+.pv-pick{position:fixed;inset:0;z-index:2147483002;background:rgba(28,25,50,.45);display:grid;place-items:center;padding:16px;backdrop-filter:blur(3px)}
+.pv-pick-card{width:min(440px,100%);background:#fff;border-radius:24px;padding:22px 20px 16px;box-shadow:0 40px 100px -30px rgba(0,0,0,.6);animation:pvIn .2s ease-out;color:#1c1932}
+.pv-eyebrow{margin:0;font-size:13px;font-weight:700;color:#6a4cf0}
+.pv-pick-card h2{margin:4px 0 14px;font-size:24px;font-weight:800}
+.pv-pick-list{display:grid;gap:8px}
+.pv-pick-b{display:grid;gap:3px;text-align:left;padding:14px 16px;border-radius:16px;border:1.5px solid #e8e5f2;background:#fff;cursor:pointer;font-family:var(--font,system-ui);color:#1c1932;min-height:64px}
+.pv-pick-b b{font-size:17px}
+.pv-pick-b span{font-size:14px;color:#625e7c}
+.pv-pick-b:hover{border-color:#6a4cf0;background:#faf9fe}
+.pv-admin b{color:#5233e0}.pv-dev b{color:#0f8f6d}.pv-student b{color:#1f7fe0}
+@media (prefers-reduced-motion:reduce){.pv-panel,.pv-flash,.pv-pick-card{animation:none}}
+@media print{.pv-root,.pv-flash{display:none!important}}
+body.tv-on .pv-fab{min-height:36px;padding:0 12px;font-size:12px;opacity:.55}
+body.tv-on .pv-root{bottom:max(64px,env(safe-area-inset-bottom,0px))}
