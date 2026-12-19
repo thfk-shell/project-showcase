@@ -1,6 +1,6 @@
 /* 안내 부원 운영 화면 (#/staff): 좌석·대기 줄 · 앞문(도장·키캡·추가 간식) · 준비 점검 · 이 기기
-   + 좌석 PC 빠른 설정 (#/seat/9). 운영 코드로 등록한 기기와 관리자 계정만 쓸 수 있다. 학번·이름은 이 화면에 나오지 않는다 */
-import { $, $$, esc, safeImg, icon, nf, scoreText, relTime, toast, openDialog, confirmBox, busy, auth, ops, SEAT, STAMP, APP_V, mySeat, setMySeat, elapsedMin, ms, pickSeats, whoKey } from "./lib.js";
+   + 좌석 PC 빠른 설정 (#/seat → 숫자판, 또는 #/seat/9). 운영 코드로 등록한 기기와 관리자 계정만 쓸 수 있다. 학번·이름은 이 화면에 나오지 않는다 */
+import { $, $$, esc, safeImg, icon, nf, scoreText, runText, relTime, toast, openDialog, confirmBox, busy, auth, ops, SEAT, STAMP, APP_V, mySeat, setMySeat, elapsedMin, ms, pickSeats, whoKey } from "./lib.js";
 
 const TABS = [["", "좌석·대기", "seat"], ["door", "앞문", "stamp"], ["ready", "준비 점검", "list"], ["device", "이 기기", "monitor"]];
 const STATE = { free: "빈자리", held: "안내 중", busy: "사용 중", off: "사용 안 함" };
@@ -78,21 +78,90 @@ function joinView(app, ctx) {
 }
 
 /* ---------- 좌석 PC 빠른 설정: 주소 #/seat/9 → 운영 코드 확인 후 이 컴퓨터를 9번 자리로 ---------- */
+/* 다 정한 뒤 화면. auto: 몇 초 뒤 학생용 입장 화면으로 저절로 (좌석 PC는 운영 기기로 남지 않는다) */
+const SEAT_AUTO = 4;
+function seatDone(app, ctx, n, auto) {
+  const { S, header, footer } = ctx;
+  app.innerHTML = header() + `<main class="gate" id="main"><div class="gate-card card seat-setup">
+    <div class="seat-big num" aria-hidden="true">${n}</div>
+    <h1>이 컴퓨터는 ${n}번 자리예요</h1>
+    <p>입장한 학생이 플레이하면 운영 화면 좌석 지도에서 ${n}번이 '사용 중'으로 바뀌어요.</p>
+    ${S.feat.seatOn ? "" : `<p class="note warn">${icon("info")}<span>지금은 좌석 기능이 꺼져 있어요. 관리자가 켜면 자리 번호가 입장 화면에 보여요.</span></p>`}
+    <p class="mini-hint">번호는 이 브라우저에만 저장돼요. 학교 컴퓨터를 다시 켜면 지워질 수 있으니 발표회 날 아침에 운영 화면 '준비 점검'에서 확인해 주세요.</p>
+    ${auto ? `<p class="seat-auto" aria-live="off"><b class="num" data-left>${SEAT_AUTO}</b>초 뒤에 학생용 입장 화면으로 가요</p>` : ""}
+    <a class="btn primary big" href="#/">${icon("check")}<span>입장 화면으로</span></a></div></main>` + footer();
+  if (!auto) return;
+  const card = $(".seat-setup", app);
+  let left = SEAT_AUTO;
+  const t = setInterval(() => {
+    if (!document.contains(card)) return clearInterval(t);
+    left -= 1; const el = $("[data-left]", card); if (el) el.textContent = String(Math.max(0, left));
+    if (left <= 0) { clearInterval(t); location.hash = "#/"; }
+  }, 1000);
+}
+/* 숫자판: 주소 #/seat (번호 없이) → 운영 코드 확인 → 자리 번호 누르기 → 저절로 입장 화면 */
+function seatPad(app, ctx, isStaffNow) {
+  const { S, header, footer } = ctx;
+  const padView = () => {
+    const cur = mySeat(), rows = Math.ceil(SEAT.count / SEAT.cols);
+    let grid = "";
+    for (let row = 0; row < rows; row++) {
+      grid += `<div class="seat-row">`;
+      for (let c = 1; c <= SEAT.cols; c++) {
+        const n = row * SEAT.cols + c, wall = SEAT.wall.includes(n);
+        grid += n > SEAT.count ? "<span></span>" : `<button type="button" class="sp-n num${wall ? " sp-wall" : ""}${n === cur ? " sp-cur" : ""}" data-n="${n}" aria-label="${n}번 자리${wall ? " (벽 쪽)" : ""}${n === cur ? " (지금 정해진 자리)" : ""}">${n}</button>`;
+        if (c % 2 === 0 && c < SEAT.cols) grid += `<span class="aisle" aria-hidden="true"></span>`;
+      }
+      grid += `</div>`;
+    }
+    app.innerHTML = header() + `<main class="gate" id="main"><div class="gate-card card seat-pick">
+      <div class="maint-art">${icon("seat")}</div>
+      <h1>이 컴퓨터는 몇 번 자리인가요?</h1>
+      <p>모니터에 붙은 번호표와 같은 번호를 눌러 주세요. 누르면 바로 정해져요.</p>
+      ${cur ? `<p class="note">${icon("info")}<span>지금은 <b class="num">${cur}번</b>으로 정해져 있어요. 다른 번호를 누르면 바뀌어요.</span></p>` : ""}
+      <div class="seatpad" role="group" aria-label="자리 번호 고르기">${grid}</div>
+      <p class="mini-hint">점선 칸은 벽 쪽 자리예요. 잘못 눌렀으면 이 주소를 다시 열어 고칠 수 있어요.</p>
+      <div class="gate-foot"><a class="linkbtn" href="#/">정하지 않고 나가기</a></div></div></main>` + footer();
+    $(".seatpad", app).addEventListener("click", (e) => {
+      const b = e.target.closest("[data-n]"); if (!b) return;
+      const n = Number(b.dataset.n);
+      if (!setMySeat(n)) return toast("이 브라우저에 저장하지 못했어요. 시크릿 창이 아닌지 확인해 주세요.", true);
+      toast(`이 컴퓨터를 ${n}번 자리로 정했어요`);
+      seatDone(app, ctx, n, !isStaffNow);
+    });
+    const first = $(".sp-n.sp-cur", app) || $(".sp-n", app); if (first) first.focus({ preventScroll: true });
+  };
+  if (isStaffNow) return padView();
+  app.innerHTML = header() + `<main class="gate" id="main">${codeForm("이 컴퓨터의 자리 번호 정하기", "운영 코드를 넣으면 자리 번호를 고르는 숫자판이 나와요. 이 컴퓨터는 운영 기기로 남지 않아요.", "숫자판 열기")}</main>` + footer();
+  const f = $("form", app), err = $(".err", f);
+  $("[data-labelf]", f).hidden = true;
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault(); err.hidden = true;
+    const code = f.code.value.trim();
+    if (!code) { err.textContent = "운영 코드를 넣어 주세요."; err.hidden = false; f.code.focus(); return; }
+    const btn = $("button[type=submit]", f); busy(btn, true, "확인하는 중…");
+    S.entering = true;
+    try {
+      ["ks-entered", "ks-who", "ks-seat-on", "ks-me", "ks-snh"].forEach((k) => sessionStorage.removeItem(k));
+      await ops.staffJoin(code, "좌석 번호 설정");
+      await ops.staffLeave(); // 코드 확인만 하고 바로 운영 등록을 지운다
+      S.user = null; S.role = { kind: "visitor" }; S.entering = false;
+      padView();
+    } catch (ex) {
+      try { if (auth.currentUser) await ops.staffLeave(); } catch (_) {}
+      S.user = null; S.role = { kind: "visitor" }; S.entering = false; busy(btn, false);
+      err.textContent = codeErr(ex); err.hidden = false; f.code.focus();
+    }
+  });
+}
 function seatSetup(app, ctx, isStaffNow) {
   const { S, r, header, footer } = ctx;
+  if (!r.b) return seatPad(app, ctx, isStaffNow);
   const n = Number(r.b);
   const valid = Number.isInteger(n) && n >= 1 && n <= SEAT.count;
-  const doneView = () => {
-    app.innerHTML = header() + `<main class="gate" id="main"><div class="gate-card card seat-setup">
-      <div class="seat-big num" aria-hidden="true">${n}</div>
-      <h1>이 컴퓨터는 ${n}번 자리예요</h1>
-      <p>입장한 학생이 플레이하면 운영 화면 좌석 지도에서 ${n}번이 '사용 중'으로 바뀌어요.</p>
-      ${S.feat.seatOn ? "" : `<p class="note warn">${icon("info")}<span>지금은 좌석 기능이 꺼져 있어요. 관리자가 켜면 자리 번호가 입장 화면에 보여요.</span></p>`}
-      <p class="mini-hint">번호는 이 브라우저에만 저장돼요. 학교 컴퓨터를 다시 켜면 지워질 수 있으니 발표회 날 아침에 운영 화면 '준비 점검'에서 확인해 주세요.</p>
-      <a class="btn primary big" href="#/">${icon("check")}<span>입장 화면으로</span></a></div></main>` + footer();
-  };
+  const doneView = () => seatDone(app, ctx, n, !isStaffNow);
   if (!valid) {
-    app.innerHTML = header() + `<main class="gate" id="main"><div class="gate-card card"><div class="maint-art">${icon("alert")}</div><h1>자리 번호를 확인해 주세요</h1><p>주소 끝은 <b class="num">#/seat/1</b>부터 <b class="num">#/seat/${SEAT.count}</b>까지예요.</p><a class="btn" href="#/">포털 홈으로</a></div></main>` + footer();
+    app.innerHTML = header() + `<main class="gate" id="main"><div class="gate-card card"><div class="maint-art">${icon("alert")}</div><h1>자리 번호를 확인해 주세요</h1><p>주소를 <b class="num">#/seat</b>로만 열면 숫자판에서 고를 수 있어요. 번호를 붙일 때는 <b class="num">#/seat/1</b>부터 <b class="num">#/seat/${SEAT.count}</b>까지예요.</p><a class="btn" href="#/">포털 홈으로</a></div></main>` + footer();
     return;
   }
   if (isStaffNow) { setMySeat(n); return doneView(); }
@@ -106,7 +175,7 @@ function seatSetup(app, ctx, isStaffNow) {
     const btn = $("button[type=submit]", f); busy(btn, true, "확인하는 중…");
     S.entering = true;
     try {
-      ["ks-entered", "ks-who", "ks-seat-on"].forEach((k) => sessionStorage.removeItem(k));
+      ["ks-entered", "ks-who", "ks-seat-on", "ks-me", "ks-snh"].forEach((k) => sessionStorage.removeItem(k));
       await ops.staffJoin(code, `좌석 ${n}번 설정`);
       if (!setMySeat(n)) throw Object.assign(new Error("storage"), { code: "storage" });
       await ops.staffLeave();
@@ -451,7 +520,7 @@ function mainView(app, ctx) {
       return `<li class="rw card${over ? " over" : ""}" data-id="${esc(x.id)}">
         <span class="rw-seat"><b class="num">${x.seat || "?"}</b><small>번 자리</small></span>
         <span class="rw-main"><span class="rw-g">${g ? `<img src="${safeImg(g.icon)}" alt="" width="28" height="28">` : ""}<b>${esc(g ? g.title : "게임")}</b><span class="chip c-rank">${icon("medal")}${x.rank}등</span></span>
-          <span class="rw-sub"><span class="num">${esc(scoreText(x.score, g && g.scoreRule))}</span> · ${esc(x.nick || "닉네임 없음")} · ${esc(relTime(x.at))}</span>
+          <span class="rw-sub"><span class="num">${esc(runText(x, g && g.scoreRule))}</span> · ${esc(x.nick || "닉네임 없음")} · ${esc(relTime(x.at))}</span>
           ${x.who ? `<span class="rw-cap${over ? " warn" : ""}">${over ? `${icon("alert")}이 학생은 이미 ${n}개 받았어요 (한 사람당 최대 ${cap}개)` : n ? `이 학생은 지금까지 ${n}개 받았어요${cap ? ` (최대 ${cap}개)` : ""}` : "처음 받는 학생이에요"}</span>` : `<span class="rw-cap">학번 없이 입장한 기록이에요 (선생님·외부)</span>`}</span>
         <button class="btn primary" data-give="${esc(x.id)}">${icon("gift")}<span>지급 완료</span></button></li>`;
     };
@@ -504,7 +573,7 @@ function mainView(app, ctx) {
       <div class="ad-grid ready-grid">
       <section class="card panel"><h2>${icon("wifi")}기기 신호 <small>좌석 PC는 1분마다 신호를 보내요</small></h2>
         <div data-pings></div>
-        <p class="mini-hint">'신호 없음'이면 그 PC에서 포털이 안 열렸거나 자리 번호가 지워진 거예요. 그 PC 주소창에 <b class="num">…/#/seat/번호</b>를 붙여 열고 운영 코드를 넣으면 다시 정해져요. 좌석 기능이 켜져 있고 사이트가 공개 중일 때만 신호를 보내요.</p></section>
+        <p class="mini-hint">'신호 없음'이면 그 PC에서 포털이 안 열렸거나 자리 번호가 지워진 거예요. 그 PC 주소창에 <b class="num">…/#/seat</b>를 붙여 열고 운영 코드를 넣은 뒤 숫자판에서 번호를 누르면 다시 정해져요. 좌석 기능이 켜져 있고 사이트가 공개 중일 때만 신호를 보내요.</p></section>
       <div class="st-side">
         <section class="card panel"><h2>${icon("shield")}설정 상태</h2><ul class="flags" data-flags></ul></section>
         <section class="card panel"><h2>${icon("tv")}전광판 · 키캡</h2>
@@ -554,7 +623,7 @@ function mainView(app, ctx) {
         <p>컴퓨터실 PC마다 한 번씩, 그 컴퓨터에 붙은 번호를 넣어 주세요. 학생이 입장하면 그 자리가 자동으로 '사용 중'이 되고, 별점까지 끝내면 '빈자리'가 돼요.</p>
         <p class="status-line"><span class="chip">${seat ? `지금: <b class="num">${seat}</b>번 자리` : "아직 정하지 않았어요"}</span></p>
         <form class="row-acts" data-seatf novalidate><input class="input num" name="n" type="number" min="1" max="${SEAT.count}" value="${seat || ""}" inputmode="numeric" aria-label="자리 번호" style="max-width:120px"><button class="btn primary" type="submit">${icon("check")}저장</button>${seat ? `<button class="btn ghost" type="button" data-clear>지우기</button>` : ""}</form>
-        <p class="mini-hint">더 빠른 방법: 각 PC 주소창에 <b class="num">${esc(base)}#/seat/9</b> 처럼 번호를 붙여 열고 운영 코드만 넣으면 돼요. 운영 모드는 저절로 끝나요.</p>
+        <p class="mini-hint">더 빠른 방법: 각 PC 주소창에 <b class="num">${esc(base)}#/seat</b> 를 열고 운영 코드를 넣은 뒤 숫자판에서 자리 번호를 누르면 돼요. 운영 모드는 저절로 끝나요.</p>
         <p class="mini-hint">번호는 이 브라우저에만 저장돼요. 학교 컴퓨터를 다시 켜면 지워질 수 있으니, 발표회 날 아침에 '준비 점검'에서 확인해 주세요. 다 정했으면 아래 '운영 모드 끝내기'를 눌러 입장 화면으로 돌려 두세요.</p></section>
       <section class="card panel"><h2>${icon("tv")}큰 화면</h2><p>컴퓨터실 TV에는 실시간 랭킹 전광판을 띄워요. 새 1~3등과 키캡 지급 때 축하 화면이 떠요.</p>
         <div class="row-acts"><a class="btn" href="#/rank/tv">${icon("podium")}랭킹 전광판 열기</a></div>

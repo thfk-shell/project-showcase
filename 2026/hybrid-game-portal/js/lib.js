@@ -85,7 +85,74 @@ export function safeImg(src) { return typeof src === "string" && /^data:image\/(
 export const nf = new Intl.NumberFormat("ko-KR");
 const nf1 = new Intl.NumberFormat("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 export function avg(st) { return st && st.count ? nf1.format(Math.round((st.sum / st.count) * 10) / 10) : ""; }
-export function scoreText(v, rule) { return v == null ? "" : nf.format(v) + (rule && rule.unit ? rule.unit : "점"); }
+/* ---------- 점수 규칙 (7차) ----------
+   한 가지(높을수록·낮을수록) 또는 우선순위 2가지(① 먼저 비교 → 같으면 ② → 그래도 같으면 먼저 기록한 사람).
+   항목 종류: pt(숫자·정수) · time(시간: 게임은 초를 보내고, 포털은 0.1초 단위 정수로 저장) · clear(깼으면 1, 못 깼으면 0) */
+export const SCORE_UNITS = ["점", "초", "개", "m", "회", "단계"];
+export const SC = { A: 89999999, B: 99999999, M: 100000000 }; // 2가지 규칙의 정렬 키 = ①×1억 + ② (두 값 모두 이 범위 안으로)
+export function scoreItem(r) {
+  r = r || {};
+  const kind = r.kind === "time" || r.kind === "clear" ? r.kind : "pt";
+  return { kind, better: kind === "clear" ? "high" : r.better === "low" ? "low" : "high", unit: kind === "pt" ? String(r.unit || "점") : "", max: kind === "clear" ? 1 : kind === "time" ? 0 : Math.max(0, Number(r.max) | 0), label: String(r.label || "").slice(0, 10) };
+}
+const UNIT_LABEL = { 단계: "단계", 개: "개수", m: "거리", 회: "횟수", 초: "기록" };
+export function itemLabel(it) { it = scoreItem(it); return it.label || (it.kind === "clear" ? "클리어" : it.kind === "time" ? "시간" : UNIT_LABEL[it.unit] || "점수"); }
+const josa = (w, a, b) => { const c = String(w).charCodeAt(String(w).length - 1); return c >= 0xac00 && c <= 0xd7a3 ? ((c - 0xac00) % 28 ? a : b) : a + "(" + b + ")"; };
+/* 게임이 보낸 값 → 저장할 정수 (잘못된 값은 null) */
+export function toStore(raw, it, cap) {
+  it = scoreItem(it);
+  if (raw == null || raw === "") return null;
+  let v;
+  if (it.kind === "clear") v = raw === true || (typeof raw === "string" ? /^(1|true|clear|yes|클리어)$/i.test(raw.trim()) : Number(raw) > 0) ? 1 : 0;
+  else if (it.kind === "time") { const t = Number(raw); if (!isFinite(t) || t <= 0) return null; v = Math.round(t * 10); }
+  else { const n = Number(raw); if (!isFinite(n)) return null; v = Math.max(0, Math.floor(n)); }
+  return cap ? Math.min(v, cap) : v;
+}
+function timeText(t) {
+  if (t < 600) return (t / 10).toFixed(1) + "초";
+  const m = Math.floor(t / 600), s = (t % 600) / 10;
+  return m + ":" + s.toFixed(1).padStart(4, "0");
+}
+export function itemText(v, it) {
+  it = scoreItem(it);
+  if (v == null) return "–";
+  if (it.kind === "clear") return v ? "클리어" : "미클리어";
+  if (it.kind === "time") return timeText(v);
+  return it.unit === "단계" && it.max ? nf.format(v) + "/" + nf.format(it.max) + "단계" : nf.format(v) + (it.unit || "점");
+}
+/* 기록 글자: "클리어 · 3:12.4", "7/10단계 · 1,240점" */
+export function scoreText(v, rule, v2) {
+  if (v == null) return "";
+  return itemText(v, rule) + (rule && rule.two ? " · " + itemText(v2, rule.two) : "");
+}
+export function runText(x, rule) { return x ? scoreText(x.score, rule, x.score2) : ""; }
+/* 2가지 규칙의 정렬 키 (클수록 위). 보안 규칙에서도 같은 식으로 확인한다 */
+export function rankKey(s1, s2, rule) {
+  const a = scoreItem(rule), b = scoreItem(rule && rule.two);
+  const A = a.better === "low" ? SC.A - s1 : s1;
+  const B = s2 == null ? 0 : b.better === "low" ? SC.B - s2 : s2;
+  return A * SC.M + B;
+}
+/* 이 기록이 앞선 기록보다 좋은가 (1등 축하·최고 기록용) */
+export function betterThan(x, y, rule) {
+  if (!y) return true;
+  if (rule && rule.two) return rankKey(x.score, x.score2, rule) > rankKey(y.score, y.score2, rule);
+  return scoreItem(rule).better === "low" ? x.score < y.score : x.score > y.score;
+}
+/* 점수 산정 방식 설명 (상세 화면·플레이 전 화면) */
+export function ruleSteps(rule) {
+  const one = (it, first) => {
+    it = scoreItem(it); const L = itemLabel(it), low = it.better === "low";
+    if (it.kind === "clear") return first ? "끝까지 깬 사람이 먼저" : "깬 사람이 위";
+    if (it.kind === "time") return `${L}${josa(L, "이", "가")} ${low ? "짧은" : "긴"} 사람이 위`;
+    return `${L}${josa(L, "이", "가")} ${low ? "낮은" : "높은"} 사람이 위`;
+  };
+  const s = [one(rule, true)];
+  if (rule && rule.two) s.push("같으면 " + one(rule.two, false));
+  s.push((rule && rule.two ? "그래도 같으면" : "같으면") + " 먼저 기록한 사람이 위");
+  return s;
+}
+export function ruleShort(rule) { const s = ruleSteps(rule); return s.slice(0, -1).join(" → "); }
 export const TZ = "Asia/Seoul"; // 학교 컴퓨터의 시간대 설정과 상관없이 항상 한국 시간
 const dtf = new Intl.DateTimeFormat("ko-KR", { timeZone: TZ, month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 /* 한국 시간 "YYYY-MM-DDTHH:mm" ↔ Date */
@@ -413,7 +480,7 @@ export const api = {
     d("portal_counts/" + gid).set({ plays: firebase.firestore.FieldValue.increment(1) }, { merge: true }).catch(() => {});
     return pid;
   },
-  endPlay(pid, score) { return d("portal_plays/" + pid).update({ score: score == null ? null : score, ended: true, endedAt: TS() }); },
+  endPlay(pid, score, score2) { return d("portal_plays/" + pid).update({ score: score == null ? null : score, ...(score2 !== undefined ? { score2 } : {}), ended: true, endedAt: TS() }); },
   /* 별점 + 통계: 트랜잭션으로 동시에 올려도 합계가 어긋나지 않게 */
   async review({ pid, gid, stars, text, nick, score, rule, tags }) {
     try { return await api._review({ pid, gid, stars, text, nick, score, rule, tags }); }
@@ -425,7 +492,8 @@ export const api = {
     await db.runTransaction(async (tx) => {
       const s = await tx.get(sRef), all = s.exists ? s.data() : {};
       const o = all[gid] || { sum: 0, count: 0, best: null, bestNick: "" };
-      const better = score != null && (o.best == null || (rule && rule.better === "low" ? score < o.best : score > o.best));
+      // 2가지 규칙 게임은 최고 기록을 랭킹에서만 보여 준다 (여기서는 그대로 둔다)
+      const better = score != null && !(rule && rule.two) && (o.best == null || (scoreItem(rule).better === "low" ? score < o.best : score > o.best));
       isRecord = better;
       const sk = "s" + stars;
       const n = { ...o, sum: o.sum + stars, count: o.count + 1, best: better ? score : o.best, bestNick: better ? nick : o.bestNick, [sk]: (o[sk] || 0) + 1 };
@@ -463,7 +531,9 @@ export const api = {
 /* 컴퓨터실: 6열 × 4줄 = 24자리. 한 줄의 번호는 왼쪽부터 1·2 | 3·4 | 5·6 (짝 사이가 통로).
    벽 쪽 자리(1·7·13·19, 6·12·18·24)는 통로가 없어 기본으로 '사용 안 함' */
 export const SEAT = { count: 24, cols: 6, wall: [1, 6, 7, 12, 13, 18, 19, 24], longMin: 10, doneMin: 5 };
-export const FEAT_DEFAULT = { rankOn: false, seatOn: false, rewardTop: 3, rewardCap: 2, rankDup: false, devPlay: false, sfx: true };
+export const FEAT_DEFAULT = { rankOn: false, seatOn: false, rewardTop: 3, rewardCap: 2, rankDup: false, devPlay: false, sfx: true, rankOff: [], rvHide: false, autoPub: false };
+/* 7차: 게임별 랭킹 끄기 (같은 최고 점수가 너무 많을 때) */
+export function rankOffFor(feat, gid) { return !!(feat && Array.isArray(feat.rankOff) && feat.rankOff.includes(gid)); }
 /* 같은 사람 구분용 표시: 학번·이름을 그대로 두지 않고 짧은 해시로만 (랭킹에서 한 사람은 최고 기록 하나만) */
 export async function whoKey(sn, name) {
   try {
@@ -474,21 +544,24 @@ export async function whoKey(sn, name) {
 /* 이 컴퓨터의 자리 번호 (운영 화면에서 정함, 이 브라우저에만 저장) */
 export function mySeat() { try { const n = Number(localStorage.getItem("ks-seat")); return Number.isInteger(n) && n >= 1 && n <= 39 ? n : 0; } catch (e) { return 0; } }
 export function setMySeat(n) { try { if (n) localStorage.setItem("ks-seat", String(n)); else localStorage.removeItem("ks-seat"); return true; } catch (e) { return false; } }
-/* 랭킹 정리: 점수 순(같으면 먼저 낸 기록이 위) → 같은 사람은 최고 기록 하나만 → 같은 점수는 같은 등수 */
-export function rankList(runs, better, n = 10, dup = false) {
-  const low = better === "low";
-  const sorted = runs.slice().sort((a, b) => (low ? a.score - b.score : b.score - a.score) || ms(a.at) - ms(b.at));
+/* 랭킹 정리 (7차): 점수 순 → 같으면 먼저 기록한 사람이 위 → 같은 사람은 최고 기록 하나만. 같은 점수라도 등수는 모두 다르다
+   rule: 게임의 scoreRule (예전처럼 "high"/"low" 글자만 넘겨도 된다) */
+const asRule = (r) => (typeof r === "string" ? { better: r } : r || { better: "high" });
+export function rankList(runs, rule, n = 10, dup = false) {
+  rule = asRule(rule);
+  const two = !!rule.two, low = scoreItem(rule).better === "low";
+  const key = (x) => (two ? rankKey(x.score, x.score2, rule) : low ? -x.score : x.score);
+  const sorted = runs.filter((x) => x && typeof x.score === "number").sort((a, b) => key(b) - key(a) || ms(a.at) - ms(b.at) || String(a.id).localeCompare(String(b.id)));
   const seen = new Set(), out = [];
   for (const r of sorted) {
     if (r.who && !dup) { if (seen.has(r.who)) continue; seen.add(r.who); }
-    const prev = out[out.length - 1];
-    out.push({ ...r, rank: prev && prev.score === r.score ? prev.rank : out.length + 1 });
+    out.push({ ...r, rank: out.length + 1 });
     if (out.length >= n) break;
   }
   return out;
 }
 export function rankRows(top, rule, { mine = "" } = {}) {
-  return top.map((x) => `<li class="rk-row r${x.rank <= 3 ? x.rank : ""}${x.id === mine ? " me" : ""}"><span class="rk-n num" aria-label="${x.rank}등">${x.rank <= 3 ? icon("medal") : ""}<b>${x.rank}</b></span><span class="rk-nick">${esc(x.nick || "익명")}</span><span class="rk-score num">${esc(scoreText(x.score, rule))}</span><span class="rk-when">${esc(relTime(x.at))}</span></li>`).join("");
+  return top.map((x) => `<li class="rk-row r${x.rank <= 3 ? x.rank : ""}${x.id === mine ? " me" : ""}"><span class="rk-n num" aria-label="${x.rank}등">${x.rank <= 3 ? icon("medal") : ""}<b>${x.rank}</b></span><span class="rk-nick">${esc(x.nick || "익명")}</span><span class="rk-score num">${esc(runText(x, rule))}</span><span class="rk-when">${esc(relTime(x.at))}</span></li>`).join("");
 }
 export function elapsedMin(ts) { const t = ms(ts); return t ? Math.max(0, Math.floor((Date.now() - t) / 60000)) : 0; }
 export const ops = {
@@ -496,21 +569,32 @@ export const ops = {
   // 5차 규칙 전이면 새 스위치(rankDup·devPlay·sfx)를 빼고 저장하고 "v4"를 돌려준다
   async saveFeatures(f) {
     const base = { rankOn: !!f.rankOn, seatOn: !!f.seatOn, rewardTop: f.rewardTop | 0, rewardCap: f.rewardCap | 0, updatedAt: TS() };
-    try { await d("portal/features").set({ ...base, rankDup: !!f.rankDup, devPlay: !!f.devPlay, sfx: f.sfx !== false }); return "v5"; }
+    try { await d("portal/features").set({ ...base, rankDup: !!f.rankDup, devPlay: !!f.devPlay, sfx: f.sfx !== false }, { merge: true }); return "v5"; }
     catch (e) { if (!(e && e.code === "permission-denied")) throw e; await d("portal/features").set(base); return "v4"; }
   },
+  // 7차 스위치(게임별 랭킹 끄기·평가 숨기기·바로 공개)는 따로 저장한다 (다른 설정을 건드리지 않게)
+  setFeat(part) { return d("portal/features").set({ ...part, updatedAt: TS() }, { merge: true }); },
   runsRef(gid) { return db.collection("portal_ranks").doc(gid).collection("runs"); },
-  async runs(gid, better, n = 15) {
-    const qs = await ops.runsRef(gid).orderBy("score", better === "low" ? "asc" : "desc").limit(n).get();
+  // 2가지 규칙은 정렬 키(rk) 하나로, 한 가지 규칙은 점수로 정렬해서 가져온다 (색인을 따로 만들 필요 없음)
+  // 같은 점수가 많아도 '먼저 기록한 사람'이 빠지지 않게 넉넉히 가져온다
+  runsQuery(gid, rule, n) {
+    rule = asRule(rule);
+    return rule.two ? ops.runsRef(gid).orderBy("rk", "desc").limit(n) : ops.runsRef(gid).orderBy("score", scoreItem(rule).better === "low" ? "asc" : "desc").limit(n);
+  },
+  async runs(gid, rule, n = 60) {
+    const qs = await ops.runsQuery(gid, rule, n).get();
     return qs.docs.map((x) => ({ id: x.id, ...x.data() }));
   },
-  watchRuns(gid, better, n, cb, onErr) {
-    return ops.runsRef(gid).orderBy("score", better === "low" ? "asc" : "desc").limit(n)
-      .onSnapshot((qs) => cb(qs.docs.map((x) => ({ id: x.id, ...x.data() })), qs), onErr || (() => {}));
+  watchRuns(gid, rule, n, cb, onErr) {
+    return ops.runsQuery(gid, rule, n).onSnapshot((qs) => cb(qs.docs.map((x) => ({ id: x.id, ...x.data() })), qs), onErr || (() => {}));
   },
-  addRun(gid, pid, { score, who, seat }) { return ops.runsRef(gid).doc(pid).set({ score, nick: "", who: who || "", seat: seat || 0, uid: auth.currentUser.uid, at: TS() }); },
+  addRun(gid, pid, { score, score2, rule, who, seat }) {
+    const d = { score, nick: "", who: who || "", seat: seat || 0, uid: auth.currentUser.uid, at: TS() };
+    if (rule && rule.two) { d.score2 = score2 == null ? null : score2; d.rk = rankKey(score, score2, rule); }
+    return ops.runsRef(gid).doc(pid).set(d);
+  },
   runNick(gid, pid, nick) { return ops.runsRef(gid).doc(pid).update({ nick }); },
-  addReward(pid, { gid, rank, score, who, seat }) { return d("portal_rewards/" + pid).set({ gid, rank, score, nick: "", who: who || "", seat: seat || 0, uid: auth.currentUser.uid, at: TS(), given: false, givenAt: null }); },
+  addReward(pid, { gid, rank, score, score2, who, seat }) { return d("portal_rewards/" + pid).set({ gid, rank, score, ...(score2 !== undefined ? { score2 } : {}), nick: "", who: who || "", seat: seat || 0, uid: auth.currentUser.uid, at: TS(), given: false, givenAt: null }); },
   rewardNick(pid, nick) { return d("portal_rewards/" + pid).update({ nick }); },
   watchRewards(cb, onErr) { return db.collection("portal_rewards").orderBy("at", "desc").limit(300).onSnapshot((qs) => cb(qs.docs.map((x) => ({ id: x.id, ...x.data() }))), onErr); },
   giveReward(pid, given) { return d("portal_rewards/" + pid).update({ given, givenAt: given ? TS() : null }); },
@@ -720,6 +804,29 @@ export const media = {
 };
 
 /* ---------- 게임 파일 검사 ---------- */
+/* 공개 목록(catalog)에 들어가는 게임 정보 (관리자 공개·개발자 바로 공개 공용) */
+export function catalogEntry(g) { return { title: g.title, tagline: g.tagline || "", desc: g.desc || "", howto: g.howto || "", captions: g.captions || [], scoreRule: g.scoreRule, icon: g.icon, devName: g.devName, devUid: g.devUid || "", playTime: g.playTime || "", keys: g.keys || "", controls: g.keys ? [] : (g.controls || []).filter((k) => CONTROL[k]).slice(0, 12), isTest: !!g.isTest, ...(g.devHash ? { devHash: g.devHash } : {}) }; }
+/* 만든 사람 표시: 학번을 그대로 두지 않고 짧은 해시로만 (발표회 날 자기 게임에 별점을 남기지 못하게) */
+export async function devHash(sn) {
+  try {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("hgp26dev|" + String(sn || "").trim()));
+    return Array.from(new Uint8Array(buf).slice(0, 6), (b) => b.toString(16).padStart(2, "0")).join("");
+  } catch (e) { return ""; }
+}
+// 홈 카드용 작은 그림(대표 이미지 640×360)과 마우스를 올렸을 때 보이는 플레이 화면(480px, 최대 4장)을 만든다
+export async function cardMedia(md) {
+  const thumb = md.cover ? await shrinkUrl(md.cover, { w: 640, h: 360, maxChars: BUDGET.thumb }) : "";
+  const shots = [];
+  for (const s of (md.howto || []).slice(0, 4)) { const u = await shrinkUrl(s, { w: 480, h: 300, maxChars: BUDGET.peek }).catch(() => ""); if (u) shots.push(u); }
+  return { thumb, shots };
+}
+/* 점수 신호 확인 표시: 게임 파일 + 점수 규칙이 같으면 다시 확인하지 않아도 된다 */
+export async function sigHash(html, rule) {
+  try {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(html) + "|" + JSON.stringify(rule || {})));
+    return "v1-" + Array.from(new Uint8Array(buf).slice(0, 12), (b) => b.toString(16).padStart(2, "0")).join("");
+  } catch (e) { return ""; }
+}
 export async function readGameFile(file) {
   if (!file) throw new Error("파일을 골라 주세요.");
   if (!/\.html?$/i.test(file.name)) throw new Error(".html 파일만 올릴 수 있어요.");
@@ -736,6 +843,7 @@ export function scanHtml(html) {
   const warns = [];
   if (!hasDef) warns.push("점수 전송 함수(sendScoreToClub)가 없어요. 점수가 기록되지 않아요.");
   else if (calls < 1) warns.push("점수 전송 함수가 있지만 부르지 않아요. 게임이 끝날 때 한 번 불러야 해요.");
+  if (/\.key\s*[!=]==?\s*["'`]/.test(html) && !/\.code\s*[!=]==?\s*["'`]/.test(html)) warns.push("키를 e.key로 확인하고 있어요. 한글 입력 상태에서는 키가 안 먹을 수 있어요. AI에게 “키 확인을 e.code(KeyA, Space, ArrowLeft)로 바꿔 줘”라고 요청하세요.");
   if (/\b(new\s+Audio|AudioContext|<audio)/i.test(html)) warns.push("소리 코드가 있어요. 발표회 규칙상 소리는 넣지 않아요.");
   return { hosts: Array.from(hosts).slice(0, 30), warns };
 }
@@ -755,25 +863,32 @@ export function srcdoc(html) {
   if (h) return s.slice(0, h.index + h[0].length) + "<head>" + SHIM + "</head>" + s.slice(h.index + h[0].length);
   return "<!DOCTYPE html><html><head><meta charset=\"utf-8\">" + SHIM + "</head><body>" + s + "</body></html>";
 }
-export function mountGame(container, html, { onScore, onError } = {}) {
+/* rule: 게임의 점수 규칙 (값 바꾸기용) · onScore(점수, 두 번째 값): 첫 점수 한 번만 · onSignal(신호): 점수 신호가 올 때마다 (스튜디오 확인용) */
+export function mountGame(container, html, { onScore, onError, onSignal, rule } = {}) {
   const fr = document.createElement("iframe");
   fr.setAttribute("sandbox", "allow-scripts allow-pointer-lock");
   fr.setAttribute("referrerpolicy", "no-referrer");
   fr.setAttribute("title", "게임 화면");
   fr.setAttribute("allow", "autoplay 'none'; camera 'none'; microphone 'none'; geolocation 'none'");
-  let score = null;
+  let score = null, score2 = null, t0 = performance.now();
+  const two = !!(rule && rule.two);
   const onMsg = (e) => {
     if (e.source !== fr.contentWindow || !e.data || typeof e.data !== "object") return;
     if (e.data.type === "club-game-over") {
-      const v = Math.max(0, Math.floor(Number(e.data.score) || 0));
-      if (score == null) { score = v; onScore && onScore(v); }
+      const it = scoreItem(rule);
+      const raw = it.kind === "pt" ? Number(e.data.score) || 0 : e.data.score;
+      const v = toStore(raw, it, two ? SC.A : 0);
+      const v2 = two ? toStore(e.data.score2, rule.two, SC.B) : null;
+      onSignal && onSignal({ score: v, score2: v2, raw: e.data.score, raw2: e.data.score2, has2: e.data.score2 != null, sec: (performance.now() - t0) / 1000, first: score == null });
+      if (v == null) return; // 시간 0초처럼 잘못된 값은 기록하지 않는다
+      if (score == null) { score = v; score2 = v2; onScore && onScore(v, v2); }
     } else if (e.data.type === "club-error" && onError) onError(String(e.data.message || "").slice(0, 200));
   };
   window.addEventListener("message", onMsg);
   fr.srcdoc = srcdoc(html);
-  fr.addEventListener("load", () => { try { fr.focus(); } catch (e) {} });
+  fr.addEventListener("load", () => { t0 = performance.now(); try { fr.focus(); } catch (e) {} });
   container.appendChild(fr);
-  return { frame: fr, get score() { return score; }, destroy() { window.removeEventListener("message", onMsg); fr.srcdoc = ""; fr.remove(); } };
+  return { frame: fr, get score() { return score; }, get score2() { return score2; }, destroy() { window.removeEventListener("message", onMsg); fr.srcdoc = ""; fr.remove(); } };
 }
 
 /* ---------- CSV ---------- */

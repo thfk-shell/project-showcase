@@ -2,6 +2,7 @@
 import {
   $, $$, esc, safeImg, icon, LIMITS, MENU_URL, PLAY_TIMES, nf, when, relTime, starRow, avatarHtml, avg, ms, countUp,
   toast, openDialog, confirmBox, copyText, busy, db, auth, TS, media, readGameFile, scanHtml, mountGame, scoreText,
+  scoreItem, ruleSteps, SCORE_UNITS, sigHash, catalogEntry, cardMedia, devHash,
   AV_PARTS, AV_RE, avKey, avParts, randomAvatar, hasBad, BAD_MSG, nickErr, stickySide, CONTROL
 } from "./lib.js";
 
@@ -249,7 +250,7 @@ async function profileEdit(c) {
 async function editorView(c, gid) {
   c.shell(`<div class="console-head"><div><h1>${gid ? "게임 고치기" : "새 게임 만들기"}</h1><p>필수 항목을 채우고 "검토 요청"을 누르면 기획자가 확인한 뒤 공개해요.</p></div></div><div class="card panel"><p>불러오는 중…</p></div>`);
   const isNew = !gid;
-  E = { gid: gid || db.collection("portal_games").doc().id, isNew, g: null, iconUrl: "", cover: "", shots: [], html: "", hosts: [], warns: [], size: 0, dirty: false, publishedAt: null, status: "draft", keys: "", devName: "", tried: false };
+  E = { gid: gid || db.collection("portal_games").doc().id, isNew, g: null, iconUrl: "", cover: "", shots: [], html: "", hosts: [], warns: [], size: 0, dirty: false, publishedAt: null, status: "draft", keys: "", devName: "", tried: false, sig: "", sigOk: false, c };
   if (!isNew) {
     try {
       const [gs, msn, fs] = await Promise.all([db.doc("portal_games/" + gid).get(), db.doc("portal_draftMedia/" + gid).get(), db.doc("portal_draftFiles/" + gid).get()]);
@@ -260,6 +261,7 @@ async function editorView(c, gid) {
       E.shots = (m.howto || []).map((img, i) => ({ img, caption: (g.captions || [])[i] || "" }));
       E.html = fs.exists ? fs.data().html || "" : ""; E.size = g.htmlSize || 0; E.hosts = g.hosts || [];
       if (E.html) E.warns = scanHtml(E.html).warns;
+      E.sig = g.sig || "";
     } catch (e) { toast("게임을 불러오지 못했어요", true); location.hash = "#/studio"; return; }
   }
   const prof = await myProfile(c);
@@ -283,11 +285,7 @@ async function editorView(c, gid) {
         <button type="button" class="help" data-help="keys">${icon("sparkle")}조작 방법을 어떻게 써야 할지 모르겠어요</button>
         <label class="field" data-req="howto"><span>플레이 방법 ${req} <small>목표 · 점수 얻는 법 · 끝나는 조건 (조작은 위 칸에)</small></span><textarea class="textarea" name="howto" maxlength="${LIMITS.howto}" rows="4" placeholder="예: 떨어지는 별을 바구니로 받아요. 별 하나에 10점, 폭탄에 닿으면 끝나요." ${ro}>${esc(g.howto)}</textarea></label>
         <button type="button" class="help" data-help="howto">${icon("sparkle")}플레이 방법을 어떻게 써야 할지 모르겠어요</button>
-        <div class="sub-sec"><h3>${icon("trophy")}점수 규칙</h3>
-          <fieldset class="field" style="border:0;margin:0"><legend>어떤 기록이 1등인가요?</legend><div class="seg" role="group" data-better>${[["high", "높을수록 좋아요"], ["low", "낮을수록 좋아요 (시간 기록)"]].map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${g.scoreRule.better === k}" ${ro}>${l}</button>`).join("")}</div></fieldset>
-          <div class="cols"><label class="field"><span>단위</span><select class="select" name="unit" ${ro}>${["점", "초", "개", "m", "회"].map((u) => `<option ${g.scoreRule.unit === u ? "selected" : ""}>${u}</option>`).join("")}</select></label>
-            <label class="field"><span>나올 수 있는 최고 점수 <small>모르면 0 (제한 없음)</small></span><input class="input num" name="max" type="number" inputmode="numeric" min="0" step="1" value="${Number(g.scoreRule.max) || 0}" ${ro}></label></div>
-          <p class="note">${icon("info")}<span>최고 점수를 정하면 그보다 큰 점수는 잘못된 기록으로 보고 저장하지 않아요.</span></p></div>
+        <div class="sub-sec" data-rule-ed><h3>${icon("trophy")}점수 규칙 <small>랭킹 순서를 정해요</small></h3>${ruleEditor(g.scoreRule, ro)}</div>
       </section>
       <section class="card panel step-sec"><h2><span class="step-n num">2</span>이미지</h2>
         <div class="sub-sec" data-req="icon"><h3>${icon("image")}아이콘 ${req}</h3><p>앱 아이콘처럼 꽉 찬 정사각형 그림이에요. 투명한 배경은 안 돼요.</p>
@@ -313,9 +311,10 @@ async function editorView(c, gid) {
       </section>
     </div>
     <aside class="editor-side">
-      <div class="card panel"><h2>${icon("eye")}미리 해 보기</h2><p>올린 파일로 직접 플레이하고 점수가 잘 전달되는지 확인해요. 기록은 남지 않아요.</p><button type="button" class="btn soft" data-preview>${icon("play")}미리 해 보기</button></div>
+      <div class="card panel"><h2>${icon("eye")}미리 해 보기</h2><p>올린 파일로 끝까지 플레이해서 <b>점수 신호 확인 ✓</b>를 받아요. 이게 있어야 ${autoPub(c) ? "공개" : "검토 요청"}할 수 있어요. 기록은 남지 않아요.</p><div data-sig></div><button type="button" class="btn soft" data-preview>${icon("play")}미리 해 보기</button></div>
       <div class="card panel"><h2>${icon("check")}저장</h2><div data-check></div>
-        ${c.locked ? "" : `<button type="button" class="btn" data-save="draft">${icon("download")}임시 저장</button><button type="button" class="btn primary" data-save="review">${icon("upload")}검토 요청</button>`}
+        ${c.locked ? "" : `<button type="button" class="btn" data-save="draft">${icon("download")}임시 저장</button><button type="button" class="btn primary" data-save="review">${icon("upload")}${autoPub(c) ? "공개하기" : "검토 요청"}</button>`}
+        ${!c.locked && autoPub(c) ? `<p class="note">${icon("info")}<span>지금은 <b>바로 공개</b> 기간이에요. 누르면 기획자 검토 없이 바로 공개되고, 기획자에게 알림이 가요.</span></p>` : ""}
         ${c.isAdmin ? `<label class="check"><input type="checkbox" name="isTest" ${g.isTest ? "checked" : ""}><span>테스트 게임 (무작위·홍보판·전광판에서 빠짐)</span></label>` : ""}
       </div>
     </aside>
@@ -323,6 +322,18 @@ async function editorView(c, gid) {
   const f = $("[data-form]");
   drawShots(c); drawFile(); drawCheck(f);
   const markDirty = () => { E.dirty = true; drawCheck(f); };
+  // 점수 규칙을 바꾸면 미리보기 문장을 바로 다시 그리고, 점수 신호 확인을 다시 해야 한다
+  const ruleBox = $("[data-rule-ed]", f);
+  const reRule = () => { const r = readRule(f); ruleBox.innerHTML = `<h3>${icon("trophy")}점수 규칙 <small>랭킹 순서를 정해요</small></h3>` + ruleEditor(r, ro); refreshSig(f); markDirty(); };
+  ruleBox.addEventListener("change", (e) => {
+    if (!e.target.matches("select")) return;
+    const k = /^k([12])$/.exec(e.target.name); // 종류를 바꾸면 순서(높을수록/짧을수록)는 그 종류의 기본값으로
+    if (k) $$(`[data-rv="b${k[1]}"]`, ruleBox).forEach((x) => x.setAttribute("aria-pressed", "false"));
+    reRule();
+  });
+  ruleBox.addEventListener("click", (e) => { const b = e.target.closest("[data-rv]"); if (!b || b.disabled) return; $$(`[data-rv="${b.dataset.rv}"]`, ruleBox).forEach((x) => x.setAttribute("aria-pressed", x === b)); reRule(); });
+  ruleBox.addEventListener("input", (e) => { if (e.target.matches("[name^=m],[name^=l]")) { const pv = $("[data-rule-pv]", ruleBox); if (pv) pv.innerHTML = rulePreview(readRule(f)); refreshSig(f); } });
+  refreshSig(f);
   f.addEventListener("input", markDirty);
   f.desc.addEventListener("input", () => { $("[data-desc-cnt]", f).textContent = f.desc.value.length + " / " + LIMITS.desc; });
   f.keys.addEventListener("input", () => { $("[data-keys-cnt]", f).textContent = f.keys.value.length + " / " + LIMITS.keys; });
@@ -330,7 +341,7 @@ async function editorView(c, gid) {
   leaveGuard = (e) => { if (E && E.dirty) { e.preventDefault(); e.returnValue = ""; } };
   window.addEventListener("beforeunload", leaveGuard);
   const segPick = (sel, toggle) => $(sel, f).addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (!b || b.disabled) return; const on = toggle && b.getAttribute("aria-pressed") === "true"; $$(sel + " [data-v]", f).forEach((x) => x.setAttribute("aria-pressed", !on && x === b)); markDirty(); });
-  segPick("[data-better]", false); segPick("[data-time]", true);
+  segPick("[data-time]", true);
   f.addEventListener("change", async (e) => {
     const inp = e.target.closest("[data-up]"); if (!inp || !inp.files || !inp.files.length) return;
     const kind = inp.dataset.up, files = Array.from(inp.files); inp.value = "";
@@ -343,7 +354,7 @@ async function editorView(c, gid) {
         if (files.length > room) toast("4장까지만 넣었어요");
         drawShots(c);
       }
-      if (kind === "html") { const r = await readGameFile(files[0]); E.html = r.html; E.size = r.size; E.hosts = r.hosts; E.warns = r.warns; drawFile(); }
+      if (kind === "html") { const r = await readGameFile(files[0]); E.html = r.html; E.size = r.size; E.hosts = r.hosts; E.warns = r.warns; drawFile(); refreshSig(f); }
       markDirty();
     } catch (err) { toast(err.message || "파일을 처리하지 못했어요", true); }
   });
@@ -380,7 +391,7 @@ function collect(f) {
   return {
     title: f.title.value.trim().slice(0, LIMITS.title), tagline: f.tagline.value.trim().slice(0, LIMITS.tagline), desc: f.desc.value.trim().slice(0, LIMITS.desc),
     devName: (E.devName || "").slice(0, LIMITS.devName), howto: f.howto.value.trim().slice(0, LIMITS.howto), playTime: pick("[data-time]", ""), keys: f.keys.value.trim().slice(0, LIMITS.keys),
-    scoreRule: { better: pick("[data-better]", "high"), unit: f.unit.value, max: Math.max(0, Math.floor(Number(f.max.value) || 0)) }, consent: f.consent.checked
+    scoreRule: readRule(f), consent: f.consent.checked
   };
 }
 const REQ = { devName: "프로필 닉네임", title: "게임 제목", playTime: "한 판 시간", keys: "조작 방법", howto: "플레이 방법", shots: "플레이 화면", icon: "아이콘", cover: "대표 이미지", html: "게임 파일" };
@@ -410,6 +421,11 @@ function drawCheck(f) {
 }
 async function save(c, f, kind, btn) {
   const v = collect(f), m = missing(v);
+  if (kind === "review" && !m.length && !c.isAdmin && !E.sigOk) {
+    toast("먼저 '미리 해 보기'로 끝까지 플레이해서 점수 신호 확인 ✓를 받아 주세요", true);
+    const sb = $("[data-sig]", f); if (sb) sb.scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
   if (kind === "review" && m.length) {
     E.tried = true; drawCheck(f);
     const first = $(".miss", f); if (first) first.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -433,6 +449,7 @@ async function save(c, f, kind, btn) {
     const devUid = !c.isAdmin ? c.uid : (E.g ? (E.g.devUid || (ownerSn === c.mySn ? c.uid : "")) : c.uid);
     const doc = { ...v, devSn: ownerSn, devUid, captions: E.shots.map((s) => s.caption.slice(0, LIMITS.caption)), status, reviewNote: E.g ? (E.g.reviewNote || "") : "",
       icon: E.iconUrl, isTest, hosts: E.hosts.slice(0, 30), htmlSize: E.size || 0, updatedAt: TS() };
+    if (E.sig) doc.sig = E.sig; // 점수 신호를 확인한 파일·규칙의 표시 (다시 열어도 확인을 또 하지 않게)
     if (E.isNew) doc.createdAt = TS(); else if (E.g && E.g.createdAt) doc.createdAt = E.g.createdAt;
     if (status === "review") doc.submittedAt = TS(); else if (E.g && E.g.submittedAt) doc.submittedAt = E.g.submittedAt;
     if (E.publishedAt) doc.publishedAt = E.publishedAt;
@@ -448,12 +465,21 @@ async function save(c, f, kind, btn) {
     catch (e1) {
       // 예전 규칙(조작 방법 글을 모름)이면 조작 방법을 플레이 방법 앞에 붙여서 저장. 4차 규칙이면 2분·7분도 가까운 값으로
       if (!(e1 && e1.code === "permission-denied")) throw e1;
-      const old = { ...doc }; delete old.keys;
+      const old = { ...doc }; delete old.keys; delete old.sig;
+      // 6차 규칙은 두 가지 점수 규칙을 모른다 → 첫 번째 항목만
+      old.scoreRule = { better: doc.scoreRule.better, unit: doc.scoreRule.unit || "점", max: doc.scoreRule.max | 0 };
       if (doc.keys) old.howto = ("조작: " + doc.keys + "\n" + doc.howto).slice(0, LIMITS.howto);
       try { await commit(old); }
       catch (e2) { if (!(e2 && e2.code === "permission-denied")) throw e2; old.playTime = { 2: "3", 7: "5" }[old.playTime] || old.playTime; await commit(old); }
     }
     E.dirty = false; E.isNew = false; E.g = { ...doc, createdAt: doc.createdAt };
+    // 바로 공개 기간: 검토 요청 대신 내가 바로 공개한다 (이전 공개본은 관리자가 되돌릴 수 있게 남김)
+    if (kind === "review" && autoPub(c) && !c.isAdmin) {
+      busy(btn, true, "공개하는 중…");
+      try { await selfPublish(c, doc); toast("공개했어요! 기획자에게도 알림이 갔어요."); }
+      catch (e3) { busy(btn, false); toast("저장은 됐지만 공개하지 못했어요. 잠시 뒤 다시 눌러 주세요. (" + ((e3 && e3.code) || "오류") + ")", true); return; }
+      busy(btn, false); await c.ctx.reload(); location.hash = "#/studio"; return;
+    }
     toast(kind === "review" ? "검토를 요청했어요. 기획자가 확인한 뒤 공개해요." : "저장했어요");
     if (location.hash !== "#/studio/" + E.gid) history.replaceState(null, "", "#/studio/" + E.gid);
     busy(btn, false);
@@ -479,21 +505,120 @@ function helpDialog(kind, f) {
   if (cp) cp.addEventListener("click", async () => { toast((await copyText(P.text)) ? "복사했어요" : "복사하지 못했어요. 직접 선택해서 복사해 주세요", false); });
 }
 
+/* ---------- 점수 규칙 편집 (7차) ---------- */
+const KIND_L = [["pt", "숫자 점수"], ["time", "걸린 시간"], ["clear", "클리어 여부"]];
+function itemFields(n, it, ro, two) {
+  it = scoreItem(it);
+  const kinds = n === 1 && !two ? KIND_L.filter(([k]) => k !== "clear") : KIND_L;
+  return `<div class="re-item"><span class="re-n num" aria-hidden="true">${two ? (n === 1 ? "①" : "②") : ""}</span><div class="re-f">
+    <label class="field"><span>${two ? (n === 1 ? "먼저 비교할 값" : "같으면 비교할 값") : "무엇을 기록하나요?"}</span><select class="select" name="k${n}" ${ro}>${kinds.map(([k, l]) => `<option value="${k}" ${it.kind === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    ${it.kind === "clear" ? `<p class="re-hint">${icon("info")}<span>끝까지 깼으면 1, 못 깼으면 0을 보내요. 깬 사람이 위예요.</span></p>` : `<div class="seg" role="group" aria-label="${n}번 값의 순서">${(it.kind === "time" ? [["low", "짧을수록 위"], ["high", "길수록 위"]] : [["high", "높을수록 위"], ["low", "낮을수록 위"]]).map(([k, l]) => `<button type="button" data-rv="b${n}" data-v="${k}" aria-pressed="${it.better === k}" ${ro}>${l}</button>`).join("")}</div>`}
+    ${it.kind === "pt" ? `<div class="cols"><label class="field"><span>단위</span><select class="select" name="u${n}" ${ro}>${SCORE_UNITS.map((u) => `<option ${it.unit === u ? "selected" : ""}>${u}</option>`).join("")}</select></label>
+      <label class="field"><span>${it.unit === "단계" ? "전체 단계 수" : "최고 점수"} <small>모르면 0</small></span><input class="input num" name="m${n}" type="number" inputmode="numeric" min="0" step="1" value="${it.max || 0}" ${ro}></label></div>` : ""}
+    ${it.kind === "time" ? `<p class="re-hint">${icon("clock")}<span>게임은 <b>초</b>를 보내요 (예: 192.4). 랭킹에는 0.1초까지 “3:12.4”처럼 보여요.</span></p>` : ""}
+    <label class="field"><span>이름 <small>선택 · 비우면 “${esc(it.kind === "clear" ? "클리어" : it.kind === "time" ? "시간" : "점수")}”</small></span><input class="input" name="l${n}" maxlength="10" value="${esc(it.label)}" placeholder="예: ${it.kind === "time" ? "걸린 시간" : it.kind === "clear" ? "탈출 성공" : "모은 별"}" ${ro}></label>
+  </div></div>`;
+}
+function ruleEditor(rule, ro) {
+  rule = rule || { better: "high", unit: "점", max: 0 };
+  const two = !!rule.two;
+  return `<div class="seg" role="group" aria-label="점수 방식"><button type="button" data-rv="two" data-v="0" aria-pressed="${!two}" ${ro}>한 가지로 순위</button><button type="button" data-rv="two" data-v="1" aria-pressed="${two}" ${ro}>두 가지로 순위 (우선순위)</button></div>
+    <p class="re-hint">${icon("info")}<span>${two ? "①을 먼저 비교하고, 같으면 ②를 비교해요. 그래도 같으면 먼저 기록한 사람이 위예요. 점수 항목은 2개까지예요." : "점수 하나로 순위를 정해요. 같은 점수가 많이 나올 게임(최고 점수가 정해진 게임)이면 '두 가지'를 골라 주세요."}</span></p>
+    ${itemFields(1, rule, ro, two)}${two ? itemFields(2, rule.two, ro, two) : ""}
+    <div class="re-pv" data-rule-pv>${rulePreview(rule)}</div>`;
+}
+function rulePreview(rule) {
+  const it = scoreItem(rule), ex1 = it.kind === "clear" ? "1" : it.kind === "time" ? "192.4" : "1240", ex2 = rule.two ? (scoreItem(rule.two).kind === "clear" ? "1" : scoreItem(rule.two).kind === "time" ? "75.3" : "1240") : "";
+  return `<b>방문자에게 이렇게 보여요</b><ol class="rb-steps">${ruleSteps(rule).map((x) => `<li>${esc(x)}</li>`).join("")}</ol>
+    <p class="re-code">${icon("code")}<span>게임이 끝날 때 한 번: <code>sendScoreToClub(${ex1}${rule.two ? ", " + ex2 : ""})</code> → 랭킹에 <b>${esc(scoreText(it.kind === "time" ? 1924 : it.kind === "clear" ? 1 : 1240, rule, rule.two ? (scoreItem(rule.two).kind === "time" ? 753 : scoreItem(rule.two).kind === "clear" ? 1 : 1240) : undefined))}</b></span></p>`;
+}
+function readRule(f) {
+  const v = (n) => { const b = $(`[data-rv="${n}"][aria-pressed="true"]`, f); return b ? b.dataset.v : ""; };
+  const item = (n) => {
+    const kind = f["k" + n] ? f["k" + n].value : "pt";
+    const r = { kind, better: kind === "clear" ? "high" : v("b" + n) || (kind === "time" ? "low" : "high"), unit: kind === "pt" ? (f["u" + n] ? f["u" + n].value : "점") : "", max: kind === "clear" ? 1 : kind === "pt" && f["m" + n] ? Math.max(0, Math.floor(Number(f["m" + n].value) || 0)) : 0 };
+    const l = f["l" + n] ? f["l" + n].value.trim().slice(0, 10) : "";
+    if (l) r.label = l;
+    return r;
+  };
+  const two = v("two") === "1";
+  const r = item(1);
+  if (two) { r.two = item(2); if (r.kind === "pt" && r.max > 89999999) r.max = 89999999; }
+  else if (r.kind === "clear") { r.kind = "pt"; r.max = 0; r.unit = "점"; }
+  if (r.kind === "pt" && !r.unit) r.unit = "점";
+  return r;
+}
+
+/* 점수 신호 확인: 지금 파일 + 점수 규칙으로 끝까지 해서 점수가 제대로 왔는지 */
+const autoPub = (c) => !!(c.S.feat && c.S.feat.autoPub);
+async function refreshSig(f) {
+  const want = E.html ? await sigHash(E.html, readRule(f)) : "";
+  E.sigOk = !!want && E.sig === want;
+  drawSig(f);
+}
+function drawSig(f, extra) {
+  const box = $("[data-sig]", f); if (!box) return;
+  box.innerHTML = (E.sigOk ? `<p class="sig ok">${icon("check")}<span><b>점수 신호 확인 ✓</b>지금 파일과 점수 규칙으로 확인했어요.</span></p>`
+    : `<p class="sig">${icon("alert")}<span><b>점수 신호 확인 전</b>${E.html ? "미리 해 보기로 끝까지 플레이해 주세요." : "게임 파일을 먼저 올려 주세요."}</span></p>`) + (extra || "");
+}
+/* ---------- 바로 공개 (관리자가 '바로 공개'를 켰을 때) ---------- */
+async function selfPublish(c, doc) {
+  const gid = E.gid, wasLive = !!c.S.catalog[gid];
+  const cm = await cardMedia({ cover: E.cover, howto: E.shots.map((s) => s.img) });
+  let prevHtml = "", prevMedia = null, prevEntry = null;
+  if (wasLive) {
+    try { const [pf, pm] = await Promise.all([db.doc("portal_files/" + gid).get(), db.doc("portal_media/" + gid).get()]); prevHtml = pf.exists ? pf.data().html || "" : ""; prevMedia = pm.exists ? pm.data() : null; } catch (e) {}
+    prevEntry = c.S.catalog[gid] || null;
+  }
+  const b = db.batch(), FP = (...a) => new firebase.firestore.FieldPath(...a);
+  b.set(db.doc("portal_prev/" + gid), { title: doc.title, html: prevHtml, entry: prevEntry, at: TS(), seen: false, by: c.uid });
+  if (prevMedia) b.set(db.doc("portal_prevMedia/" + gid), { cover: prevMedia.cover || "", howto: prevMedia.howto || [] });
+  b.set(db.doc("portal_media/" + gid), { cover: E.cover, howto: E.shots.map((s) => s.img) });
+  b.set(db.doc("portal_thumbs/" + gid), { img: cm.thumb });
+  b.set(db.doc("portal_peeks/" + gid), { shots: cm.shots });
+  b.set(db.doc("portal_files/" + gid), { html: E.html });
+  b.update(db.doc("portal/catalog"), FP("games", gid), catalogEntry({ ...doc, devHash: await devHash(c.mySn) }), "lastPub", gid);
+  b.update(db.doc("portal_games/" + gid), { status: "live", publishedAt: TS() });
+  await b.commit();
+}
+
 /* ---------- 미리 해 보기 ---------- */
 function previewDialog(f) {
   if (!E.html) { toast("먼저 게임 파일을 올려 주세요", true); return; }
-  const v = collect(f);
+  const v = collect(f), rule = v.scoreRule, two = !!rule.two;
   const d = openDialog(`<div class="confirm" style="gap:12px"><h3>${esc(v.title || "미리 해 보기")}</h3>
     <div class="preview-stage" data-stage></div>
     <div class="row-acts"><span class="score-pill" style="background:var(--bg-2);color:var(--ink-2)" data-pill>${icon("trophy")}<span>게임이 끝나면 여기에 점수가 떠요</span></span></div>
-    <div data-errs></div><div class="acts"><button class="btn" data-restart>${icon("refresh")}처음부터</button><button class="btn primary" data-close>닫기</button></div></div>`, { label: "미리 해 보기", onClose: () => runner && runner.destroy() });
-  let runner = null;
+    <div data-sigmsg></div><div data-errs></div><div class="acts"><button class="btn" data-restart>${icon("refresh")}처음부터</button><button class="btn primary" data-close>닫기</button></div></div>`, { label: "미리 해 보기", onClose: () => runner && runner.destroy() });
+  let runner = null, sigs = [];
+  const say = (cls, html) => { $("[data-sigmsg]", d.el).insertAdjacentHTML("beforeend", `<p class="note ${cls}" style="margin-top:6px">${icon(cls === "warn" || cls === "danger" ? "alert" : "check")}<span>${html}</span></p>`); };
   const start = () => {
     if (runner) runner.destroy();
+    sigs = [];
     $("[data-pill]", d.el).innerHTML = icon("trophy") + "<span>게임이 끝나면 여기에 점수가 떠요</span>";
-    $("[data-errs]", d.el).innerHTML = "";
+    $("[data-errs]", d.el).innerHTML = ""; $("[data-sigmsg]", d.el).innerHTML = "";
     runner = mountGame($("[data-stage]", d.el), E.html, {
-      onScore: (s) => { const p = $("[data-pill]", d.el); p.style.background = "var(--yellow)"; p.style.color = "#3b2a00"; p.innerHTML = icon("check") + `<span>포털이 받은 점수: ${esc(scoreText(s, v.scoreRule))}</span>`; if (v.scoreRule.max && s > v.scoreRule.max) toast("최고 점수보다 커서 실제로는 저장되지 않아요", true); },
+      rule,
+      onSignal: async (x) => {
+        sigs.push(x);
+        if (sigs.length === 2) say("warn", "점수 신호가 여러 번 왔어요. 포털은 <b>첫 번째 점수만</b> 기록해요. 게임이 끝날 때 한 번만 보내도록 고쳐 주세요.");
+        if (!x.first) return;
+        const p = $("[data-pill]", d.el);
+        const fail = (m) => { p.style.background = "var(--danger-soft)"; p.style.color = "var(--danger)"; p.innerHTML = icon("alert") + "<span>점수 신호 확인 실패</span>"; say("danger", m); };
+        if (x.score == null) return fail(scoreItem(rule).kind === "time" ? "시간이 0초이거나 숫자가 아니에요. 걸린 시간을 <b>초</b>로 보내 주세요 (예: 192.4)." : "점수가 숫자가 아니에요.");
+        if (x.sec < 2 && !x.score) return fail("게임이 시작하자마자 <b>0점</b>이 왔어요. 점수는 게임이 <b>끝날 때 한 번만</b> 보내야 해요. 시작할 때 sendScoreToClub을 부르지 않게 고쳐 주세요.");
+        if (two && !x.has2) return fail("두 번째 값이 오지 않았어요. <code>sendScoreToClub(①, ②)</code>처럼 두 값을 함께 보내 주세요.");
+        if (two && x.score2 == null) return fail("두 번째 값이 잘못됐어요 (" + esc(String(x.raw2)) + ").");
+        if (!two && x.has2) say("warn", "두 번째 값도 왔지만 지금 점수 규칙은 '한 가지'라서 쓰지 않아요.");
+        const it = scoreItem(rule);
+        if (it.max && x.score > it.max) return fail(`최고 점수(${it.max})보다 커서 실제로는 저장되지 않아요. 최고 점수를 바꾸거나 0(제한 없음)으로 해 주세요.`);
+        if (two && scoreItem(rule.two).max && x.score2 > scoreItem(rule.two).max) return fail("두 번째 값이 최고 점수보다 커요.");
+        p.style.background = "var(--yellow)"; p.style.color = "#3b2a00";
+        p.innerHTML = icon("check") + `<span>포털이 받은 점수: ${esc(scoreText(x.score, rule, x.score2))}</span>`;
+        E.sig = await sigHash(E.html, rule); E.sigOk = true; E.dirty = true;
+        say("ok", "<b>점수 신호 확인 ✓</b> 이제 " + (E.c && autoPub(E.c) ? "공개" : "검토 요청") + "할 수 있어요. (저장해야 남아요)");
+        drawSig(f);
+      },
       onError: (m) => { const box = $("[data-errs]", d.el); if (box && box.children.length < 3) box.insertAdjacentHTML("beforeend", `<p class="note danger" style="margin-top:6px">${icon("alert")}<span>게임 오류: ${esc(m)}</span></p>`); }
     });
   };

@@ -2,7 +2,7 @@
    전광판: 한 화면에 게임 3개(세로 기둥). 1~3등은 위에 고정, 4등부터는 일정한 속도로 흘러간다
    (4등에서 1초 → 끝까지 → 0.5초 → 4등으로 돌아와 0.5초). 아래 띠(키캡·빈자리·안내 문구·만든 사람),
    새 1~3등·키캡 지급 때 축하 화면(팡파르·꽃가루·가운데 꽃잎) 차례대로 */
-import { $, $$, esc, safeImg, icon, LOGO_MARK, scoreText, ops, rankList, rankRows, reduced, toast, ms, STAMP, mountLabCode } from "./lib.js";
+import { $, $$, esc, safeImg, icon, LOGO_MARK, scoreText, runText, ruleShort, rankOffFor, ops, rankList, rankRows, reduced, toast, ms, STAMP, mountLabCode } from "./lib.js";
 import { SFX } from "./sfx.js";
 import { rankerCut, RANK_LEN } from "./cine.js";
 
@@ -18,7 +18,8 @@ export function render(app, ctx) {
     app.innerHTML = header() + `<main class="wrap rank-page" id="main"><div class="empty"><div class="em-art">${icon("podium")}</div><h3>랭킹은 아직 준비 중이에요</h3><p>발표회가 가까워지면 여기에서 게임별 1등을 볼 수 있어요.</p><p><a class="btn" href="#/">${icon("back")}홈으로</a></p></div></main>` + footer();
     return;
   }
-  const real = games().filter((g) => !g.isTest), list = real.length ? real : games();
+  // 관리자가 랭킹을 꺼 둔 게임은 랭킹·전광판에서 뺀다
+  const all = games().filter((g) => !rankOffFor(S.feat, g.id)), real = all.filter((g) => !g.isTest), list = real.length ? real : all;
   const state = { cleanup: [] }; // gid → { top, known:Set, first:true }
   const unsubs = [], pend = {}; // pend: 닉네임을 기다리는 새 기록 (게임별 하나)
   state.cleanup.push(() => Object.values(pend).forEach((p) => clearTimeout(p.t)));
@@ -34,8 +35,8 @@ export function render(app, ctx) {
   list.forEach((g) => {
     const rule = g.scoreRule || { better: "high" };
     state[g.id] = { top: null, known: new Set(), first: true };
-    unsubs.push(ops.watchRuns(g.id, rule.better, tv ? 40 : 12, (runs) => {
-      const st = state[g.id], top = rankList(runs, rule.better, tv ? TV_N : 5, dup);
+    unsubs.push(ops.watchRuns(g.id, rule, tv ? 60 : 40, (runs) => {
+      const st = state[g.id], top = rankList(runs, rule, tv ? TV_N : 5, dup);
       if (!st.first && tv && state.announce) {
         // 새로 들어온 1~3등 기록 (가장 높은 등수 하나만). 닉네임은 별점 화면에서 적으니 조금 기다렸다가 알린다
         const fresh = top.filter((x) => x.rank <= 3 && !st.known.has(x.id)).sort((a, b) => a.rank - b.rank)[0];
@@ -64,7 +65,7 @@ export function render(app, ctx) {
 function cardHtml(g, i, tv) {
   const rule = g.scoreRule || { better: "high" };
   return `<article class="rk-card card${tv ? " tvc" : ""}" data-rk="${esc(g.id)}" style="--i:${i}">
-    <a class="rk-head" href="#/g/${encodeURIComponent(g.id)}"><img src="${safeImg(g.icon)}" alt="" width="48" height="48"><span><b>${esc(g.title)}</b><small>${rule.better === "low" ? "기록이 낮을수록 1등" : "점수가 높을수록 1등"}${rule.unit ? " · " + esc(rule.unit) : ""}</small></span></a>
+    <a class="rk-head" href="#/g/${encodeURIComponent(g.id)}"><img src="${safeImg(g.icon)}" alt="" width="48" height="48"><span><b>${esc(g.title)}</b><small>${esc(ruleShort(rule))}</small></span></a>
     <ol class="rk-list"><li class="rk-row skel"></li><li class="rk-row skel"></li><li class="rk-row skel"></li></ol>
     ${tv ? `<div class="tv-rest"><span class="tv-rest-lab">4등부터</span><div class="tv-rest-win"><ol class="rk-list tv-rest-in"></ol></div></div>` : ""}</article>`;
 }
@@ -89,14 +90,14 @@ function paintCard(g, top) {
 function renderPage(app, ctx, list) {
   const { S, header, footer } = ctx;
   app.innerHTML = header() + `<main class="rank-page" id="main"><div class="wrap">
-    <div class="rk-hero"><div><h1>${icon("podium")}게임별 랭킹</h1><p>게임마다 1등 기준이 달라요. 카드 위의 기준(점수가 높을수록 / 기록이 낮을수록)을 확인해 보세요.</p></div>
+    <div class="rk-hero"><div><h1>${icon("podium")}게임별 랭킹</h1><p>게임마다 1등 기준이 달라요. 카드 위의 기준을 확인해 보세요.</p></div>
       ${ctx.isAdmin() ? `<a class="btn" href="#/rank/tv">${icon("tv")}전광판으로 크게 보기</a>` : ""}</div>
     <details class="rk-rules card"><summary>${icon("info")}랭킹은 이렇게 정해져요</summary><ul>
-      <li><b>게임마다 1등 기준이 달라요.</b> 점수가 높을수록 1등인 게임도, 빨리 깰수록(기록이 낮을수록) 1등인 게임도 있어요.</li>
+      <li><b>게임마다 1등 기준이 달라요.</b> 점수가 높을수록 1등인 게임도, 빨리 깰수록 1등인 게임도 있어요. 두 가지를 차례로 보는 게임도 있어요 (예: 먼저 깼는지 → 같으면 시간이 짧은 사람).</li>
       ${S.feat.rankDup ? `<li><b>같은 사람의 기록도 여러 개 보여요.</b> 지금은 관리자가 '한 사람 여러 기록 보이기'를 켜 두었어요.</li>` : `<li><b>한 사람은 가장 좋은 기록 하나만 보여요.</b> 닉네임을 바꿔서 다시 해도, 같은 사람(입장한 학번·이름)이면 가장 좋은 기록 하나만 올라가요.</li>`}
       <li><b>닉네임은 겹쳐도 되고, 비워 두면 '익명'이에요.</b> 같은 닉네임이 여러 개 보이면 서로 다른 사람이에요.</li>
       <li><b>랭킹에 안 보이는 기록도 모두 저장돼요.</b> 이미 1~3등에 들어 있다면, 그보다 낮은 다음 기록은 랭킹에 따로 보이지 않을 뿐 닉네임·등수와 함께 그대로 남아요.</li>
-      <li>같은 점수면 먼저 낸 기록이 위로 가고, 등수는 같아요.</li></ul></details>
+      <li><b>같은 점수면 먼저 기록한 사람이 위예요.</b> 그래서 같은 등수는 없어요.</li></ul></details>
     ${!S.feat.rankOn ? `<p class="note warn">${icon("eye")}<span>지금은 방문자에게 랭킹이 보이지 않아요. 관리자라서 미리 보고 있어요. (관리자 → 랭킹·좌석에서 켜요)</span></p>` : ""}
     ${list.length ? `<div class="rk-grid">${list.map(cardHtml).join("")}</div>` : `<div class="empty"><div class="em-art">${icon("pad")}</div><h3>아직 공개된 게임이 없어요</h3><p>게임이 공개되면 여기에 랭킹이 생겨요.</p></div>`}
   </div></main>` + footer();
@@ -249,7 +250,7 @@ function renderTv(app, ctx, list, state, unsubs) {
     if (ev.kind === "record" && !still) {
       // 큰 연출(cine.js)이 그림을 맡고, 여기는 화면 읽기 프로그램용 한 줄만
       const { g, x } = ev;
-      return `<p class="sr">새 랭커! ${esc(g.title)} ${x.rank}등, ${esc(x.nick || "익명")}, ${esc(scoreText(x.score, g.scoreRule))}${x.seat ? `, ${x.seat}번 자리` : ""}</p>`;
+      return `<p class="sr">새 랭커! ${esc(g.title)} ${x.rank}등, ${esc(x.nick || "익명")}, ${esc(runText(x, g.scoreRule))}${x.seat ? `, ${x.seat}번 자리` : ""}</p>`;
     }
     if (ev.kind === "record") {
       const { g, x } = ev, rule = g.scoreRule;
@@ -257,7 +258,7 @@ function renderTv(app, ctx, list, state, unsubs) {
         <span class="cut-medal num" aria-hidden="true">${icon("medal")}<b>${x.rank}</b></span>
         <img class="cut-ic" src="${safeImg(g.icon)}" alt="" width="120" height="120">
         <h2>${esc(g.title)} <em>${x.rank}등</em></h2>
-        <p class="cut-who"><b>${esc(x.nick || "익명")}</b><span class="num">${esc(scoreText(x.score, rule))}</span>${x.seat ? `<span class="cut-seat">${x.seat}번 자리</span>` : ""}</p></div>`;
+        <p class="cut-who"><b>${esc(x.nick || "익명")}</b><span class="num">${esc(runText(x, rule))}</span>${x.seat ? `<span class="cut-seat">${x.seat}번 자리</span>` : ""}</p></div>`;
     }
     if (ev.kind === "keycap") return `${confetti()}<div class="cut-card ring kc"><span class="cut-badge">${icon("sparkle")}도장판 완성!</span><span class="cut-medal" aria-hidden="true">${icon("key")}</span><h2>키캡을 받았어요!</h2><p class="cut-who"><span>남은 키캡 <b class="num">${ev.n}</b>개</span></p></div>`;
     if (ev.kind === "soldout") return `${confetti()}<div class="cut-card kc out"><span class="cut-badge">${icon("sparkle")}마지막 키캡!</span><span class="cut-medal" aria-hidden="true">${icon("key")}</span><h2>키캡이 모두 나갔어요</h2><p class="cut-who"><span>${esc(STAMP.keycapNote)}</span></p></div>`;
@@ -276,7 +277,7 @@ function renderTv(app, ctx, list, state, unsubs) {
     if (cine) {
       const { g, x } = ev;
       cutEl.classList.add("cine-on");
-      stopCine = rankerCut(cutEl, { icon: safeImg(g.icon), title: esc(g.title), rank: x.rank, nick: esc(x.nick || "익명"), score: esc(scoreText(x.score, g.scoreRule)), seat: x.seat | 0 }, sound);
+      stopCine = rankerCut(cutEl, { icon: safeImg(g.icon), title: esc(g.title), rank: x.rank, nick: esc(x.nick || "익명"), score: esc(runText(x, g.scoreRule)), seat: x.seat | 0 }, sound);
     }
     if (ev.kind === "record") {
       // 축하 화면 뒤에는 그 게임이 있는 쪽을 보여 주고 카드를 반짝

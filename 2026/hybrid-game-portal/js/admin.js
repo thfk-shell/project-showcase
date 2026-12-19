@@ -1,5 +1,5 @@
 /* 관리자: 홈(상태·단계·할 일·입장 코드) · 검토 · 게임 · 개발자 · 홍보판 · 한줄평 · 데이터 */
-import { $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV, ops, FEAT_DEFAULT, rankList, relTime, SEAT, mountLabCode, LAB_ROT, TAG, CONTROL } from "./lib.js";
+import { $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, runText, catalogEntry, cardMedia, devHash, ruleShort, rankOffFor, scoreItem, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV, ops, FEAT_DEFAULT, rankList, relTime, SEAT, mountLabCode, LAB_ROT, TAG, CONTROL } from "./lib.js";
 const SITE_URL = "https://thfk-shell.github.io/project-showcase/2026/hybrid-game-portal/";
 /* 관리자 홈 '화면 바로가기': 주소를 외우지 않고 각 화면으로 (관리자 계정은 운영 화면도 바로 열려요) */
 const JUMPS = [
@@ -11,7 +11,8 @@ function jumpCard() {
   const seats = Array.from({ length: SEAT.count }, (_, i) => i + 1).filter((n) => !SEAT.wall.includes(n));
   return `<section class="card panel jump-card"><h2>${icon("bolt")}화면 바로가기 <small>주소를 외우지 않아도 돼요</small></h2>
     <div class="jump-grid">${JUMPS.map(([h, ic, t, s]) => `<div class="jump"><a class="jump-go" href="${h}"><span class="todo-ic">${icon(ic)}</span><span class="todo-t"><b>${esc(t)}</b><small>${esc(s)}</small></span></a><button type="button" class="btn sm icon ghost" data-copy-jump="${h}" aria-label="${esc(t)} 주소 복사">${icon("copy")}</button></div>`).join("")}</div>
-    <div class="jump-seat"><label class="field"><span>자리 등록 링크 <small>그 자리 PC에서 열고 운영 코드를 넣어요</small></span><select class="select" data-seatn>${seats.map((n) => `<option value="${n}">${n}번 자리</option>`).join("")}</select></label>
+    <div class="jump-seat"><p class="mini-hint">${icon("seat")}<span>가장 쉬운 방법: 모든 PC에서 같은 주소 <code class="num">${esc(SITE_URL)}#/seat</code> 를 열고 → 운영 코드 → 숫자판에서 그 자리 번호를 누르면 끝이에요. 저절로 학생용 입장 화면으로 가고, PC는 운영 기기로 남지 않아요.</span></p>
+      <label class="field"><span>번호가 붙은 링크 <small>그 자리 PC에서 열고 운영 코드만 넣어요</small></span><select class="select" data-seatn>${seats.map((n) => `<option value="${n}">${n}번 자리</option>`).join("")}</select></label>
       <code class="jump-url" data-seat-url>${esc(SITE_URL)}#/seat/${seats[0]}</code>
       <div class="row-acts"><button type="button" class="btn" data-copy-seat>${icon("copy")}링크 복사</button></div></div></section>`;
 }
@@ -110,14 +111,20 @@ async function opsTab(box) {
     ${jumpCard()}
     <div class="ad-grid">
       <div class="card panel"><h2>${icon("check")}할 일</h2><ul class="todo-list" data-todo><li class="skel" style="height:56px"></li><li class="skel" style="height:56px"></li></ul></div>
-      <div class="ad-col"><div class="card panel code-card"><h2>${icon("shield")}입장 코드 <small>발표회 당일에 써요</small></h2>
-        <p>컴퓨터실 큰 화면에만 띄워 주세요. 학생은 학번·이름과 이 코드를 넣고 입장해요.</p>
-        <div class="code-big num" data-code></div>
-        <label class="switch-row"><input type="checkbox" data-rot ${priv.labRotate ? "checked" : ""}><span><b>2분마다 새 코드로 자동 바꾸기</b><small>무작위 4자리로 바뀌어요. 바로 전 코드도 1분 동안은 받아 줘서, 입력하는 중에 바뀌어도 괜찮아요. 관리자 계정으로 띄운 전광판이나 '크게 띄우기' 화면이 켜져 있을 때만 바뀌어요.</small></span></label>
-        <div class="row-acts"><button type="button" class="btn primary" data-show-code>${icon("expand")}크게 띄우기</button><button type="button" class="btn" data-newcode>${icon("refresh")}지금 새 코드로 바꾸기</button></div>
-        <details class="mini-set"><summary>선생님 게스트 코드 <b class="num" data-guest-now>${esc(priv.guestCode || "01010")}</b> <span>바꾸기</span></summary>
-          <form class="row-acts" data-guest novalidate><input class="input num" name="guestCode" value="${esc(priv.guestCode || "01010")}" maxlength="5" inputmode="numeric" autocomplete="off" aria-label="게스트 코드" style="max-width:140px"><button class="btn sm" type="submit">${icon("check")}저장</button></form>
-          <p class="mini-hint">선생님은 입장 화면의 학번 칸에 이 번호를 넣어요. 선생님 별점은 평가 데이터에서 빠져요.</p></details>
+      <div class="ad-col"><div class="card panel code-card codes3"><h2>${icon("key")}코드 3개 <small>누가 · 어디에 넣는지</small></h2>
+        <div class="c3"><div class="c3-h"><b><span class="c3-n">1</span>입장 코드</b><span>학생 · 입장 화면의 <b>입장 코드</b> 칸 · 컴퓨터실 큰 화면에만 띄워요</span></div>
+          <div class="code-big num" data-code></div>
+          <label class="switch-row"><input type="checkbox" data-rot ${priv.labRotate ? "checked" : ""}><span><b>2분마다 새 코드로 자동 바꾸기</b><small>무작위 4자리로 바뀌어요. 바로 전 코드도 1분 동안은 받아 줘서, 입력하는 중에 바뀌어도 괜찮아요. 관리자 계정으로 띄운 전광판이나 '크게 띄우기' 화면이 켜져 있을 때만 바뀌어요.</small></span></label>
+          <div class="row-acts"><button type="button" class="btn primary" data-show-code>${icon("expand")}크게 띄우기</button><button type="button" class="btn" data-newcode>${icon("refresh")}지금 새 코드로 바꾸기</button></div></div>
+        <div class="c3"><div class="c3-h"><b><span class="c3-n">2</span>선생님 번호</b><span>선생님 · 입장 화면의 <b>학번</b> 칸 (0으로 시작) + 입장 코드 · 이름은 선택</span></div>
+          <form class="row-acts c3-row" data-guest novalidate><b class="code-mid num" data-guest-now>${esc(priv.guestCode || "01010")}</b><input class="input num" name="guestCode" value="${esc(priv.guestCode || "01010")}" maxlength="5" inputmode="numeric" autocomplete="off" aria-label="선생님 번호 바꾸기" style="max-width:120px"><button class="btn sm" type="submit">${icon("check")}바꾸기</button></form>
+          <p class="mini-hint">선생님 별점은 평가 데이터에서 빠져요.</p></div>
+        <div class="c3"><div class="c3-h"><b><span class="c3-n">3</span>운영 코드</b><span>운영 부원 · <b>운영 주소</b>(#/staff)와 <b>자리 설정</b>(#/seat)에서만 · 학생에게 보이지 않게</span></div>
+          <div class="row-acts c3-row"><b class="code-mid num" data-scode3>${esc(priv.staffCode || "없음")}</b><button type="button" class="btn sm" data-newscode3>${icon("refresh")}${priv.staffCode ? "새로 바꾸기" : "만들기"}</button></div></div>
+      </div>
+      <div class="card panel sw-card"><h2>${icon("bolt")}공개 · 평가 스위치 <small>누르면 바로 바뀌어요</small></h2>
+        <label class="switch-row"><input type="checkbox" data-sw="autoPub" ${C.S.feat.autoPub ? "checked" : ""}><span><b>바로 공개</b><small>끄면(기본) <b>검토 후 공개</b>: 개발자가 '검토 요청' → 관리자가 확인하고 공개. 켜면 개발자가 '공개하기'로 바로 공개하고 관리자에게 알림이 와요. 이전 공개본은 '검토' 탭에서 되돌릴 수 있어요. 마감 시각이 지나면 둘 다 잠겨요.</small></span></label>
+        <label class="switch-row"><input type="checkbox" data-sw="rvHide" ${C.S.feat.rvHide ? "checked" : ""}><span><b>평가 숨기기</b><small>켜면 방문자 화면에서 별점·한줄평이 안 보여요. 평가는 계속 저장되고, 끄면 그동안 쌓인 평가(이전 날 것까지)가 모두 보여요.</small></span></label>
       </div>
       <div class="card panel qr-card"><h2>${icon("megaphone")}홍보용 QR 코드 <small>홍보지·포스터에 넣어요</small></h2>
         <div class="qr-row"><img class="qr-img" src="assets/qr.png" alt="게임 포털 주소 QR 코드" width="112" height="112">
@@ -172,7 +179,9 @@ async function opsTab(box) {
   });
   // 할 일 (숫자를 못 불러와도 나머지 화면은 그대로)
   (async () => {
-    const [gs, dv, im] = await Promise.allSettled([allGames(), db.collection("portal_devs").get(), db.collection("idmap").get()]);
+    const [gs, dv, im, sp] = await Promise.allSettled([allGames(), db.collection("portal_devs").get(), db.collection("idmap").get(), db.collection("portal_prev").where("seen", "==", false).get()]);
+    const nSelf = sp.status === "fulfilled" ? sp.value.size : 0;
+    if (gs.status === "fulfilled") syncDevHash(gs.value);
     const list = gs.status === "fulfilled" ? gs.value : [];
     const rq = list.filter((g) => g.status === "review").length, live = Object.keys(C.S.catalog || {}).length;
     const nDev = (dv.status === "fulfilled" ? dv.value.size : 0), nRoster = (im.status === "fulfilled" ? im.value.size : 0);
@@ -180,6 +189,7 @@ async function opsTab(box) {
     const item = (href, ic, b, small, hot) => `<li><a class="todo${hot ? " hot" : ""}" href="${href}"><span class="todo-ic">${icon(ic)}</span><span class="todo-t"><b>${b}</b><small>${small}</small></span><span class="todo-go" aria-hidden="true">${icon("right")}</span></a></li>`;
     $("[data-todo]", box).innerHTML = [
       item("#/admin/review", "check", rq ? `검토 대기 ${rq}개` : "검토할 게임 없음", rq ? "개발자가 공개를 기다리고 있어요" : "새 요청이 오면 여기에 숫자가 떠요", rq > 0),
+      nSelf ? item("#/admin/review", "bell", `바로 공개된 게임 ${nSelf}개`, "확인하고, 문제가 있으면 이전 버전으로 되돌려요", true) : "",
       item("#/admin/games", "pad", `공개 중인 게임 ${nf.format(live)}개`, `전체 ${nf.format(list.length)}개 중`),
       item("#/admin/devs", "users", `개발자 ${nf.format(nRoster + nDev)}명`, `주제 선정 명단 자동 ${nRoster}명 + 직접 등록 ${nDev}명`),
       item("#/admin/reviews", "message", `별점·한줄평 ${nf.format(nRev)}개`, "심한 말은 숨길 수 있어요"),
@@ -213,8 +223,23 @@ async function opsTab(box) {
   });
   $("[data-guest]", box).addEventListener("submit", async (e) => {
     e.preventDefault(); const v = e.currentTarget.guestCode.value.trim();
-    if (!/^0\d{4}$/.test(v)) return toast("게스트 코드는 0으로 시작하는 5자리 숫자예요 (학번과 겹치지 않게)", true);
-    try { await savePriv({ guestCode: v }); priv.guestCode = v; $("[data-guest-now]", box).textContent = v; toast("게스트 코드를 바꿨어요"); } catch (err) { toast("저장하지 못했어요", true); }
+    if (!/^0\d{4}$/.test(v)) return toast("선생님 번호는 0으로 시작하는 5자리 숫자예요 (학번과 겹치지 않게)", true);
+    try { await savePriv({ guestCode: v }); priv.guestCode = v; $("[data-guest-now]", box).textContent = v; toast("선생님 번호를 바꿨어요"); } catch (err) { toast("저장하지 못했어요", true); }
+  });
+  // 공개 · 평가 스위치 (7차 규칙)
+  $$("[data-sw]", box).forEach((el) => el.addEventListener("change", async () => {
+    const k = el.dataset.sw, on = el.checked;
+    const msg = k === "autoPub" ? (on ? ["바로 공개로 바꿀까요?", "개발자가 검토 없이 바로 공개할 수 있어요. 공개되면 여기 '할 일'과 '검토' 탭에 알림이 떠요."] : ["검토 후 공개로 바꿀까요?", "이제부터 개발자는 '검토 요청'만 할 수 있어요. 이미 공개된 게임은 그대로예요."])
+      : (on ? ["평가를 숨길까요?", "방문자 화면에서 별점·한줄평이 사라져요. 평가는 계속 저장돼요."] : ["평가를 모두 보이게 할까요?", "그동안 쌓인 별점·한줄평이 모든 화면에 바로 보여요."]);
+    if (!(await confirmBox(msg[0], msg[1], { ok: "바꾸기" }))) { el.checked = !on; return; }
+    try { await ops.setFeat({ [k]: on }); toast("바꿨어요. 방문자 화면에 바로 반영돼요."); }
+    catch (err) { el.checked = !on; toast(err && err.code === "permission-denied" ? "7차 보안 규칙을 게시해야 이 스위치를 쓸 수 있어요" : "바꾸지 못했어요", true); }
+  }));
+  $("[data-newscode3]", box).addEventListener("click", async (e) => {
+    if (priv.staffCode && !(await confirmBox("운영 코드를 새로 만들까요?", "이미 등록된 운영 기기는 그대로 쓸 수 있어요. 새 기기만 새 코드를 넣어요.", { ok: "새로 만들기" }))) return;
+    const code = code6(), btn = e.currentTarget; busy(btn, true, "만드는 중…");
+    try { await db.doc("portal/private").set({ staffCode: code }, { merge: true }); priv.staffCode = code; $("[data-scode3]", box).textContent = code; busy(btn, false); toast("새 운영 코드: " + code); }
+    catch (err) { busy(btn, false); toast("만들지 못했어요", true); }
   });
   // 문구·마감: 고치면 아래에 저장 막대
   const snapshot = () => JSON.stringify(["welcome", "welcomeSub", "lockMessage", "rulesText", "devLockAt"].map((k) => f[k].value));
@@ -239,14 +264,17 @@ async function opsTab(box) {
 
 /* ---------- 게임 데이터 공용 ---------- */
 async function allGames() { const qs = await db.collection("portal_games").get(); return qs.docs.map((d) => ({ id: d.id, ...d.data() })); }
-function entry(g) { return { title: g.title, tagline: g.tagline || "", desc: g.desc || "", howto: g.howto || "", captions: g.captions || [], scoreRule: g.scoreRule, icon: g.icon, devName: g.devName, devUid: g.devUid || "", playTime: g.playTime || "", keys: g.keys || "", controls: g.keys ? [] : (g.controls || []).filter((k) => CONTROL[k]).slice(0, 12), isTest: !!g.isTest }; }
-// 홈 카드용 작은 그림(대표 이미지 640×360)과 마우스를 올렸을 때 보이는 플레이 화면(480px, 최대 4장)을 만든다
-async function makeCardMedia(gid, md) {
-  const thumb = md.cover ? await shrinkUrl(md.cover, { w: 640, h: 360, maxChars: BUDGET.thumb }) : "";
-  const shots = [];
-  for (const s of (md.howto || []).slice(0, 4)) { const u = await shrinkUrl(s, { w: 480, h: 300, maxChars: BUDGET.peek }).catch(() => ""); if (u) shots.push(u); }
-  return { thumb, shots };
+const entry = (g) => catalogEntry(g);
+// 공개 목록에 '만든 사람 표시'(학번을 줄인 값)를 넣는다: 발표회 날 자기 게임에는 별점을 못 남기게
+async function entryOf(g) { return catalogEntry({ ...g, devHash: g.devSn && g.devSn !== "00000" ? await devHash(g.devSn) : "" }); }
+async function syncDevHash(list) {
+  try {
+    const cat = C.S.catalog || {}, b = db.batch(); let n = 0;
+    for (const g of list) { if (cat[g.id] && !cat[g.id].devHash && g.devSn && g.devSn !== "00000") { b.update(db.doc("portal/catalog"), FP("games", g.id, "devHash"), await devHash(g.devSn)); n++; } }
+    if (n) await b.commit();
+  } catch (e) {}
 }
+const makeCardMedia = (gid, md) => cardMedia(md);
 function putCardMedia(b, gid, cm) {
   b.set(db.doc("portal_thumbs/" + gid), { img: cm.thumb });
   b.set(db.doc("portal_peeks/" + gid), { shots: cm.shots });
@@ -260,7 +288,7 @@ async function publish(g) {
   b.set(db.doc("portal_media/" + g.id), { cover: md.cover, howto: md.howto || [] });
   putCardMedia(b, g.id, cm);
   b.set(db.doc("portal_files/" + g.id), { html });
-  b.update(db.doc("portal/catalog"), FP("games", g.id), entry(g));
+  b.update(db.doc("portal/catalog"), FP("games", g.id), await entryOf(g));
   b.update(db.doc("portal_games/" + g.id), { status: "live", publishedAt: TS(), reviewNote: "" });
   await b.commit();
 }
@@ -276,7 +304,7 @@ async function republish(g) {
   const cm = await makeCardMedia(g.id, m.data());
   const b = db.batch();
   putCardMedia(b, g.id, cm);
-  b.update(db.doc("portal/catalog"), FP("games", g.id), entry(g));
+  b.update(db.doc("portal/catalog"), FP("games", g.id), await entryOf(g));
   b.update(db.doc("portal_games/" + g.id), { status: "live" });
   await b.commit();
 }
@@ -291,7 +319,8 @@ function gameItem(g, acts) {
 /* ---------- 검토 ---------- */
 const FIX_CHIPS = ["점수가 전송되지 않아요", "게임이 끝나지 않아요", "플레이 방법 설명이 부족해요", "대표 이미지가 잘 안 보여요", "글자가 너무 작아요", "너무 어려워요", "오류가 나요", "부적절한 표현이 있어요"];
 async function review(box) {
-  box.innerHTML = `<div class="card panel"><h2>${icon("check")}검토 대기</h2><p>개발자가 검토를 요청한 게임이에요. <b>직접 플레이해 보기</b>로 점수가 잘 들어오는지 확인한 뒤 공개해요. 고칠 점이 있으면 메모를 적어 <b>보완 요청</b>을 보내요. 개발자 스튜디오에 메모가 그대로 보이고, 고친 뒤 다시 검토 요청을 할 수 있어요.</p><ul class="list" data-l><li class="item skel" style="height:86px"></li></ul></div>`;
+  box.innerHTML = `<div data-selfpub></div><div class="card panel"><h2>${icon("check")}검토 대기</h2><p>개발자가 검토를 요청한 게임이에요. <b>직접 플레이해 보기</b>로 점수가 잘 들어오는지 확인한 뒤 공개해요. 고칠 점이 있으면 메모를 적어 <b>보완 요청</b>을 보내요. 개발자 스튜디오에 메모가 그대로 보이고, 고친 뒤 다시 검토 요청을 할 수 있어요.</p><ul class="list" data-l><li class="item skel" style="height:86px"></li></ul></div>`;
+  selfPubList($("[data-selfpub]", box));
   let list;
   try { list = (await allGames()).filter((g) => g.status === "review").sort((a, b) => ((a.submittedAt && a.submittedAt.toMillis()) || 0) - ((b.submittedAt && b.submittedAt.toMillis()) || 0)); }
   catch (e) { return fail(box, e); }
@@ -311,7 +340,7 @@ async function reviewDialog(g, done) {
     ${g.tagline ? `<p class="gd-tagline">${esc(g.tagline)}</p>` : ""}${g.desc ? `<p class="gd-text">${esc(g.desc)}</p>` : ""}
     <section class="gd-sec"><h3>${icon("pad")}플레이 방법</h3>${g.keys ? `<p class="gd-text"><b>조작:</b> ${esc(g.keys)}</p>` : (g.controls || []).length ? `<p class="rv-ctl">${g.controls.filter((k) => CONTROL[k]).map((k) => `<span class="chip">${esc(CONTROL[k].l)}</span>`).join("")}</p>` : ""}<p class="gd-text">${esc(g.howto || "(설명 없음)")}</p><div class="shots">${(md.howto || []).map((s, i) => `<figure class="shot"><img src="${safeImg(s)}" alt="" width="640" height="400">${(g.captions || [])[i] ? `<figcaption>${esc(g.captions[i])}</figcaption>` : ""}</figure>`).join("")}</div></section>
     <section class="gd-sec"><h3>${icon("code")}게임 파일 점검</h3>
-      <dl class="kv"><dt>크기</dt><dd class="num">${nf.format(Math.round((g.htmlSize || html.length) / 1024))}KB</dd><dt>점수 규칙</dt><dd>${g.scoreRule.better === "low" ? "낮을수록 1등" : "높을수록 1등"} · 단위 ${esc(g.scoreRule.unit)} · 최고 ${g.scoreRule.max ? nf.format(g.scoreRule.max) : "제한 없음"}</dd></dl>
+      <dl class="kv"><dt>크기</dt><dd class="num">${nf.format(Math.round((g.htmlSize || html.length) / 1024))}KB</dd><dt>점수 규칙</dt><dd>${esc(ruleShort(g.scoreRule))}${scoreItem(g.scoreRule).max ? ` · 최고 ${nf.format(scoreItem(g.scoreRule).max)}` : ""}${g.sig ? ` · <span class="badge live">점수 신호 확인 ✓</span>` : ""}</dd></dl>
       ${scan.warns.map((w) => `<p class="note warn">${icon("alert")}<span>${esc(w)}</span></p>`).join("")}
       ${scan.hosts.length ? `<p class="note warn">${icon("alert")}<span>인터넷에서 불러오는 주소: ${scan.hosts.map((h) => `<code>${esc(h)}</code>`).join(" ")}<br>알려진 라이브러리 주소(cdnjs, jsdelivr 등)인지 확인해 주세요.</span></p>` : `<p class="note">${icon("check")}<span>외부 주소 없음</span></p>`}
       <div class="preview-stage" data-stage></div><div class="row-acts"><button class="btn sm soft" data-run>${icon("play")}직접 플레이해 보기</button><span class="score-pill" style="background:var(--bg-2);color:var(--ink-2)" data-pill>점수 대기</span></div></section>
@@ -330,7 +359,7 @@ async function reviewDialog(g, done) {
   $("[data-run]", d.el).addEventListener("click", () => {
     if (!html) return toast("게임 파일이 없어요", true);
     if (runner) runner.destroy();
-    runner = mountGame($("[data-stage]", d.el), html, { onScore: (s) => { $("[data-pill]", d.el).textContent = "받은 점수: " + scoreText(s, g.scoreRule); } });
+    runner = mountGame($("[data-stage]", d.el), html, { rule: g.scoreRule, onScore: (s, s2) => { $("[data-pill]", d.el).textContent = "받은 점수: " + scoreText(s, g.scoreRule, s2); } });
   });
   $("[data-pub]", d.el).addEventListener("click", async (e) => {
     const btn = e.currentTarget;
@@ -347,6 +376,45 @@ async function reviewDialog(g, done) {
     try { await db.doc("portal_games/" + g.id).update({ status: "rejected", reviewNote: note.slice(0, 200) }); toast("보완 요청을 보냈어요"); d.close("ok"); done(); }
     catch (err) { busy(btn, false); toast("처리하지 못했어요", true); }
   });
+}
+
+/* 바로 공개된 게임 (7차): 확인 표시 · 이전 공개본으로 되돌리기 */
+async function selfPubList(box) {
+  let list = [];
+  try { list = (await db.collection("portal_prev").orderBy("at", "desc").limit(30).get()).docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { return; }
+  if (!list.length) { box.innerHTML = ""; return; }
+  const unseen = list.filter((x) => !x.seen).length;
+  box.innerHTML = `<div class="card panel selfpub"><h2>${icon("bell")}바로 공개된 게임 ${unseen ? `<span class="cnt">${unseen}</span>` : ""}</h2>
+    <p>'바로 공개' 동안 개발자가 직접 공개한 기록이에요. 직접 해 보고 문제가 있으면 <b>이전 버전으로 되돌리기</b>를 눌러요. 처음 공개한 게임이면 공개를 멈춰요.</p>
+    <ul class="list">${list.map((x) => { const live = C.S.catalog[x.id]; return `<li class="item${x.seen ? " seen" : ""}">${live && safeImg(live.icon) ? `<img class="ii" src="${safeImg(live.icon)}" alt="" width="48" height="48">` : `<span class="ii-ph">${icon("pad")}</span>`}
+      <div><h3>${esc(x.title || (live && live.title) || x.id)} ${x.seen ? '<span class="badge draft">확인함</span>' : '<span class="badge review">새로 공개됨</span>'}${x.rolled ? ' <span class="badge hidden">되돌림</span>' : ""}</h3><p>${esc(when(x.at))} · ${x.entry ? "수정본 공개 (이전 공개본 있음)" : "처음 공개"}</p></div>
+      <div class="row-acts">${live ? `<a class="btn sm ghost" href="#/g/${encodeURIComponent(x.id)}" target="_blank" rel="noopener">${icon("eye")}게임 보기</a>` : ""}${x.seen ? "" : `<button class="btn sm" data-seen="${esc(x.id)}">${icon("check")}확인했어요</button>`}${x.rolled ? "" : `<button class="btn sm danger" data-roll="${esc(x.id)}">${icon("history")}${x.entry ? "이전 버전으로 되돌리기" : "공개 멈추기"}</button>`}</div></li>`; }).join("")}</ul></div>`;
+  box.onclick = async (e) => {
+    const sn = e.target.closest("[data-seen]"), rb = e.target.closest("[data-roll]");
+    if (sn) { try { await db.doc("portal_prev/" + sn.dataset.seen).update({ seen: true }); selfPubList(box); } catch (err) { toast("처리하지 못했어요", true); } return; }
+    if (!rb) return;
+    const x = list.find((y) => y.id === rb.dataset.roll);
+    if (!(await confirmBox(x.entry ? "이전 공개본으로 되돌릴까요?" : "공개를 멈출까요?", x.entry ? "게임 파일·그림·소개가 바로 전 공개본으로 돌아가요. 개발자의 작업본은 그대로 남아서, 고친 뒤 다시 공개할 수 있어요." : "처음 공개한 게임이라 되돌릴 이전 버전이 없어요. 홈 목록에서 내려가고, 개발자가 고친 뒤 다시 공개할 수 있어요.", { ok: x.entry ? "되돌리기" : "공개 멈추기", danger: true }))) return;
+    busy(rb, true, "되돌리는 중…");
+    try { await rollback(x); toast(x.entry ? "이전 공개본으로 되돌렸어요" : "공개를 멈췄어요"); await C.ctx.reload(); selfPubList(box); }
+    catch (err) { busy(rb, false); toast("되돌리지 못했어요 (" + ((err && err.code) || err.message || "오류") + ")", true); }
+  };
+}
+async function rollback(x) {
+  const gid = x.id, b = db.batch();
+  const note = "관리자가 이전 공개본으로 되돌렸어요. 고친 뒤 다시 공개해 주세요.";
+  if (!x.entry || !x.html) {
+    b.update(db.doc("portal/catalog"), FP("games", gid), DEL());
+    b.update(db.doc("portal_games/" + gid), { status: "hidden", reviewNote: "관리자가 공개를 멈췄어요. 고친 뒤 다시 공개해 주세요." });
+  } else {
+    const pm = await db.doc("portal_prevMedia/" + gid).get(), md = pm.exists ? pm.data() : null;
+    b.set(db.doc("portal_files/" + gid), { html: x.html });
+    if (md && md.cover) { b.set(db.doc("portal_media/" + gid), { cover: md.cover, howto: md.howto || [] }); putCardMedia(b, gid, await cardMedia(md)); }
+    b.update(db.doc("portal/catalog"), FP("games", gid), x.entry);
+    b.update(db.doc("portal_games/" + gid), { status: "draft", reviewNote: note });
+  }
+  b.update(db.doc("portal_prev/" + gid), { seen: true, rolled: true });
+  await b.commit();
 }
 
 /* ---------- 게임 ---------- */
@@ -595,6 +663,9 @@ async function live(box) {
           <button type="button" class="btn danger sm" data-dropall hidden>${icon("logout")}모두 내보내기</button></div>
       </div>
     </div>
+    <section class="card panel"><h2>${icon("podium")}게임별 랭킹 끄기 <small>누르면 바로 바뀌어요</small></h2>
+      <p>같은 최고 점수가 너무 많아 순위를 가릴 수 없는 게임은 랭킹을 꺼요. 꺼도 도장은 받을 수 있고, 플레이 전에 사과 안내가 보여요. 꺼 둔 동안의 기록은 랭킹에 들어가지 않아요.</p>
+      ${gl.length ? `<ul class="roff-list">${gl.map((g) => `<li><label class="switch-row"><input type="checkbox" data-roff="${esc(g.id)}" ${rankOffFor(F, g.id) ? "checked" : ""}><span><b>${esc(g.title)} 랭킹 끄기</b><small>${esc(ruleShort(g.scoreRule || { better: "high" }))}</small></span></label></li>`).join("")}</ul>` : `<p class="empty-line">공개된 게임이 없어요</p>`}</section>
     <section class="card panel"><h2>${icon("podium")}랭킹 기록 관리</h2>
       <p>장난으로 남긴 기록은 지울 수 있어요. 지운 기록은 되돌릴 수 없어요. (닉네임 · 점수 · 자리 · 시간만 보여요)</p>
       ${gl.length ? `<div class="row-acts"><select class="input" data-rgame aria-label="게임 고르기" style="max-width:320px">${gl.map((g) => `<option value="${esc(g.id)}">${esc(g.title)}${g.isTest ? " (테스트)" : ""}</option>`).join("")}</select><button type="button" class="btn ghost" data-rclear>${icon("trash")}이 게임 랭킹 비우기</button></div>
@@ -606,7 +677,7 @@ async function live(box) {
         <li><b>전날까지:</b> 위에서 '랭킹 보이기'와 '좌석 자동 표시'를 켜고 저장해요. 운영 코드를 만들어 안내 부원에게만 알려요. '인쇄물' 탭에서 도장판·자리 번호표·문 카드·도우미 카드·당일 준비 가이드를 뽑아요.</li>
         <li><b>리허설(12/29) 뒤:</b> '랭킹·간식·도장 기록 모두 지우기'로 연습 기록을 지워요.</li>
         <li><b>당일 아침:</b> 운영 화면 '좌석·대기' 탭에서 '좌석 24개 만들기'를 한 번 눌러요. 벽 쪽 8자리는 '사용 안 함'으로 시작해요.</li>
-        <li><b>컴퓨터실 PC마다:</b> 포털 주소 뒤에 <code>#/seat/9</code>처럼 자리 번호를 붙여 열고 운영 코드만 넣어요. 입장 화면에 '9번 자리'가 보이면 끝이에요.</li>
+        <li><b>컴퓨터실 PC마다:</b> 포털 주소 뒤에 <code>#/seat</code>를 붙여 열고 운영 코드를 넣은 뒤, 숫자판에서 그 자리 번호를 눌러요. 입장 화면에 '9번 자리'처럼 보이면 끝이에요.</li>
         <li><b>TV:</b> 관리자 계정으로 로그인한 컴퓨터에서 '랭킹 전광판' → 전체 화면. 입장 코드도 함께 보여요. 새 1~3등과 키캡 지급 때 축하 화면이 떠요.</li>
         <li><b>30분 전:</b> 운영 화면 '준비 점검'에서 좌석 PC 신호(초록)·키캡 수·띠 문구를 확인하고 점검표를 체크해요.</li>
         <li><b>뒷문 태블릿:</b> '좌석·대기' 탭에서 같이 온 사람 수를 눌러 줄에 넣고, 차례가 오면 '자리 안내'로 추천 자리에 앉혀요.</li>
@@ -620,6 +691,15 @@ async function live(box) {
     try { await ops.saveFeatures({ rankOn: ff.rankOn.checked, seatOn: ff.seatOn.checked, rewardTop: Number(ff.rewardTop.value), rewardCap: Number(ff.rewardCap.value), rankDup: ff.rankDup.checked, devPlay: ff.devPlay.checked, sfx: ff.sfx.checked }).then((v) => { busy(btn, false); toast(v === "v4" ? "저장했어요. 단, 새 스위치 3개(여러 기록·개발자 플레이·효과음)는 5차 보안 규칙을 게시해야 저장돼요." : "저장했어요. 방문자 화면에 바로 반영돼요.", v === "v4"); }); }
     catch (err) { busy(btn, false); toast("저장하지 못했어요 (" + ((err && err.code) || "오류") + ")", true); }
   });
+  // 게임별 랭킹 끄기 (7차 규칙)
+  $$("[data-roff]", box).forEach((el) => el.addEventListener("change", async () => {
+    const id = el.dataset.roff, on = el.checked, g = gl.find((x) => x.id === id);
+    if (on && !(await confirmBox(`'${g.title}' 랭킹을 끌까요?`, "랭킹·전광판에서 빠지고, 플레이 전에 '지금은 랭킹에 오를 수 없어요' 안내가 보여요. 도장은 그대로 받아요.", { ok: "랭킹 끄기" }))) { el.checked = false; return; }
+    const cur = Array.isArray(C.S.feat.rankOff) ? C.S.feat.rankOff.slice() : [];
+    const next = on ? Array.from(new Set(cur.concat(id))) : cur.filter((x) => x !== id);
+    try { await ops.setFeat({ rankOff: next.slice(0, 80) }); toast(on ? "랭킹을 껐어요" : "랭킹을 다시 켰어요"); }
+    catch (err) { el.checked = !on; toast(err && err.code === "permission-denied" ? "7차 보안 규칙을 게시해야 쓸 수 있어요" : "바꾸지 못했어요", true); }
+  }));
   // 운영 코드
   $("[data-newscode]", box).addEventListener("click", async (e) => {
     if (priv.staffCode && !(await confirmBox("운영 코드를 새로 만들까요?", "이미 등록된 운영 기기는 그대로 쓸 수 있어요. 새 기기만 새 코드를 넣어요.", { ok: "새로 만들기" }))) return;
@@ -676,9 +756,9 @@ async function live(box) {
     const g = gl.find((x) => x.id === sel.value), rule = (g && g.scoreRule) || { better: "high" };
     rl.innerHTML = `<li class="skel" style="height:40px"></li>`;
     try {
-      const runs = await ops.runs(sel.value, rule.better, 100);
-      const best = new Set(rankList(runs, rule.better, 10).map((x) => x.id));
-      rl.innerHTML = runs.length ? runs.map((x) => `<li class="${best.has(x.id) ? "top" : ""}"><span class="num rk-score">${esc(scoreText(x.score, rule))}</span><span>${esc(x.nick || "익명")}</span><span class="dl-t">${x.seat ? x.seat + "번 자리 · " : ""}${esc(when(x.at))}</span>${best.has(x.id) ? `<span class="chip c-rank">TOP 10</span>` : ""}<button type="button" class="btn sm ghost" data-rdel="${esc(x.id)}">${icon("trash")}삭제</button></li>`).join("") : `<li class="empty-line">아직 기록이 없어요</li>`;
+      const runs = await ops.runs(sel.value, rule, 100);
+      const best = new Set(rankList(runs, rule, 10).map((x) => x.id));
+      rl.innerHTML = runs.length ? runs.map((x) => `<li class="${best.has(x.id) ? "top" : ""}"><span class="num rk-score">${esc(runText(x, rule))}</span><span>${esc(x.nick || "익명")}</span><span class="dl-t">${x.seat ? x.seat + "번 자리 · " : ""}${esc(when(x.at))}</span>${best.has(x.id) ? `<span class="chip c-rank">TOP 10</span>` : ""}<button type="button" class="btn sm ghost" data-rdel="${esc(x.id)}">${icon("trash")}삭제</button></li>`).join("") : `<li class="empty-line">아직 기록이 없어요</li>`;
     } catch (err) { rl.innerHTML = `<li class="empty-line">불러오지 못했어요 (${esc((err && err.code) || "오류")})</li>`; }
   };
   if (sel) { sel.addEventListener("change", drawRuns); drawRuns(); }
@@ -709,15 +789,15 @@ async function live(box) {
       busy(csv, true, "모으는 중…");
       try {
         let rew = {}; try { rew = Object.fromEntries((await db.collection("portal_rewards").get()).docs.map((d) => [d.id, d.data()])); } catch (_) {}
-        const rows = [["게임", "등수", "점수", "단위", "닉네임", "학번", "이름", "게스트", "자리", "기록 시간", "추가 간식"]];
+        const rows = [["게임", "등수", "기록", "점수①", "점수②", "닉네임", "학번", "이름", "게스트", "자리", "기록 시간", "추가 간식"]];
         for (const g of gl) {
           const rule = g.scoreRule || { better: "high" };
-          const top = rankList(await ops.runs(g.id, rule.better, 100), rule.better, 10);
+          const top = rankList(await ops.runs(g.id, rule, 100), rule, 10);
           for (const x of top) {
             let sn = "", name = "", guest = "";
             try { const p = await db.doc("portal_plays/" + x.id).get(); const u = p.exists && p.data().uid; if (u) { const s2 = await db.doc("portal_sessions/" + u).get(); if (s2.exists) { const v = s2.data(); sn = v.sn; name = v.name; guest = v.guest ? "예" : ""; } } } catch (_) {}
             const rw = rew[x.id];
-            rows.push([g.title, x.rank, x.score, (rule.unit || "점"), x.nick || "익명", sn, name, guest, x.seat || "", when(x.at), rw ? (rw.given ? "지급 완료" : "대기") : ""]);
+            rows.push([g.title, x.rank, runText(x, rule), x.score, x.score2 == null ? "" : x.score2, x.nick || "익명", sn, name, guest, x.seat || "", when(x.at), rw ? (rw.given ? "지급 완료" : "대기") : ""]);
           }
         }
         downloadCSV(`게임포털_랭킹_${stamp()}.csv`, rows); toast("내려받았어요");
