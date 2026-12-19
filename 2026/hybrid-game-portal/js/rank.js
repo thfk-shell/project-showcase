@@ -116,7 +116,7 @@ function renderTv(app, ctx, list, state, unsubs) {
       <span class="tv-free" data-free hidden></span>
       <span class="tv-code" data-code hidden><span class="tv-code-k">입장 코드</span><span data-lc></span></span>
       <span class="tv-clock num" data-clock></span>
-      <span class="tv-tools"><button class="btn sm" data-snd aria-pressed="false">${icon("mute")}<span>소리 꺼짐</span></button><button class="btn sm" data-fs>${icon("expand")}<span>전체 화면</span></button><a class="btn sm ghost" href="#/rank">${icon("close")}<span>나가기</span></a></span>
+      <span class="tv-tools"><button class="btn sm" data-snd aria-pressed="false">${icon("mute")}<span>소리 꺼짐</span></button><button class="btn sm" data-fs>${icon("expand")}<span>전체 화면</span></button><button class="btn sm" data-lock>${icon("lock")}<span>터치 잠금</span></button><a class="btn sm ghost" href="#/rank">${icon("close")}<span>나가기</span></a></span>
     </header>
     <div class="tv-stage">${list.length ? Array.from({ length: pages }, (_, p) => `<section class="tv-page${p === 0 ? " on" : ""}" data-page="${p}" aria-hidden="${p !== 0}">${list.slice(p * PAGE, p * PAGE + PAGE).map((g, i) => cardHtml(g, i, true)).join("")}</section>`).join("")
       : `<div class="tv-empty">${icon("pad")}<p>게임이 공개되면 여기에 랭킹이 나와요</p></div>`}</div>
@@ -126,6 +126,7 @@ function renderTv(app, ctx, list, state, unsubs) {
       ${pages > 1 ? `<span class="tv-dots" aria-hidden="true">${Array.from({ length: pages }, (_, p) => `<i class="${p === 0 ? "on" : ""}"></i>`).join("")}</span>` : ""}
     </footer>
     <div class="tv-cut" data-cut role="status" aria-live="assertive" hidden></div>
+    <div class="tv-lock" data-lockl hidden><button type="button" class="tv-unlock" data-unlock aria-label="터치 잠금 풀기: 3초 동안 길게 누르세요"><svg class="ul-ring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19"/><circle class="ul-p" cx="22" cy="22" r="19" pathLength="100"/></svg>${icon("lock")}<span>잠김 · 3초 길게 눌러 풀기</span></button></div>
   </main>`;
   const root = $(".tv", app);
   const V = { live: null, free: null };
@@ -312,10 +313,33 @@ function renderTv(app, ctx, list, state, unsubs) {
   timers.push(setInterval(() => { if (!document.hidden) ops.ping("tv").catch(() => {}); }, 60000));
   state.cleanup.push(() => { document.removeEventListener("visibilitychange", onVis); try { if (lock) lock.release(); } catch (e) {} });
 
+  /* ----- 터치 잠금: 터치스크린을 아무나 건드려도 화면이 바뀌지 않게. 전체 화면 위를 투명한 막이 덮고,
+     왼쪽 아래 자물쇠를 3초 동안 길게 눌러야 풀린다. 새로 고침해도 잠긴 채로 시작 ----- */
+  const lockL = $("[data-lockl]", root), unl = $("[data-unlock]", root), HOLD = 3000;
+  let holdT = 0;
+  const setLock = (on) => {
+    lockL.hidden = !on; document.body.classList.toggle("tv-locked", on);
+    try { localStorage.setItem("ks-tv-lock", on ? "1" : "0"); } catch (e) {}
+  };
+  const stopHold = () => { clearTimeout(holdT); holdT = 0; unl.classList.remove("hold"); };
+  $("[data-lock]", root).addEventListener("click", () => { setLock(true); toast("터치 잠금을 켰어요. 왼쪽 아래 자물쇠를 3초 동안 누르면 풀려요"); });
+  unl.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); stopHold(); unl.classList.add("hold");
+    try { unl.setPointerCapture(e.pointerId); } catch (x) {}
+    holdT = setTimeout(() => { stopHold(); setLock(false); toast("터치 잠금을 풀었어요"); }, HOLD);
+  });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach((ev) => unl.addEventListener(ev, stopHold));
+  // 잠긴 동안: 막 위에서 일어나는 누르기·끌기·확대·오른쪽 버튼을 모두 무시
+  ["pointerdown", "touchstart", "touchmove", "wheel", "contextmenu", "dblclick", "gesturestart"].forEach((ev) => lockL.addEventListener(ev, (e) => { if (e.target.closest && e.target.closest("[data-unlock]") && ev !== "contextmenu") return; e.preventDefault(); e.stopPropagation(); }, { passive: false }));
+  unl.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") e.preventDefault(); });
+  try { if (localStorage.getItem("ks-tv-lock") === "1") setLock(true); } catch (e) {}
+  state.cleanup.push(() => { stopHold(); document.body.classList.remove("tv-locked"); });
+
   $("[data-fs]", root).addEventListener("click", () => {
     try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => toast("이 기기에서는 전체 화면을 쓸 수 없어요", true)); } catch (e) { toast("이 기기에서는 전체 화면을 쓸 수 없어요", true); }
   });
   const onKey = (e) => {
+    if (document.body.classList.contains("tv-locked")) return;
     if (e.key === "Escape" && !document.fullscreenElement) location.hash = "#/rank";
     if (e.key === "ArrowRight") show(cur + 1);
     if (e.key === "ArrowLeft") show(cur - 1);

@@ -1928,3 +1928,41 @@ fieldset.field[data-req] > legend + * { clear: both; }
 .gp-sec ol { font-size: 3.75mm; gap: 2.2mm; }
 .gp-sec .mono { font-size: 3.3mm; }
 .gp-trouble dl { font-size: 3.5mm; gap: 2.2mm 5mm; }
+
+/* ---------- 6차: 상세 플레이 화면 넓게 · 조작 글 · 스튜디오 4단계 · 화면 순서 · 알림 배지 ---------- */
+.d-body > .d-gal { grid-column: 1 / -1; }
+.d-gal .g-item { flex-basis: min(560px, 86%); }
+.d-keys { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; padding: 14px 16px; margin-bottom: 12px; border-radius: var(--r); background: var(--violet-soft); }
+.d-keys-k { flex: none; display: inline-flex; align-items: center; gap: 6px; font-weight: 800; color: var(--violet-ink); font-size: var(--fs-14); }
+.d-keys-k .ic { width: 18px; height: 18px; }
+.d-keys .d-text { margin: 0; flex: 1 1 240px; }
+.step-sec > h2 { display: flex; align-items: center; gap: 12px; }
+.step-n { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--violet); color: #fff; font-size: 16px; font-weight: 800; box-shadow: 0 6px 14px -6px var(--violet); }
+.sub-sec { display: grid; gap: 12px; padding-top: 18px; margin-top: 6px; border-top: 1px dashed var(--line-2); }
+.sub-sec > h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: var(--fs-17); }
+.sub-sec > h3 .ic { color: var(--violet); width: 20px; height: 20px; }
+.sub-sec > p { margin: 0; color: var(--ink-2); }
+.step-sec > .sub-sec:first-of-type { border-top: 0; padding-top: 4px; }
+.howto-item { position: relative; }
+.howto-item .hi-n { position: absolute; top: 16px; left: 16px; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 999px; display: grid; place-items: center; background: rgba(28, 25, 50, .78); color: #fff; font-size: 13px; font-weight: 800; }
+.hi-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.hi-acts .danger { margin-left: auto; }
+.howto-item.moved { animation: hi-moved 520ms var(--e-pop); }
+@keyframes hi-moved { 0% { transform: scale(.94); box-shadow: 0 0 0 3px var(--violet); } 60% { transform: scale(1.02); } 100% { transform: none; box-shadow: none; } }
+.bell { margin-right: 10px; }
+.bell-dot { top: -4px; right: -10px; min-width: 17px; height: 17px; padding: 0 4px; font-size: 10px; box-shadow: 0 0 0 2px var(--surface); }
+@media (prefers-reduced-motion: reduce) { .howto-item.moved { animation: none; } }
+
+/* 전광판 터치 잠금: 화면 전체를 덮는 투명한 막 + 왼쪽 아래 자물쇠 (3초 길게 눌러 풀기) */
+.tv-lock { position: fixed; inset: 0; z-index: 60; background: transparent; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.tv-lock[hidden] { display: none; }
+body.tv-locked .tv-tools { visibility: hidden; }
+body.tv-locked { overscroll-behavior: none; touch-action: none; }
+.tv-unlock { position: absolute; left: 50%; top: 22px; translate: -50% 0; display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 16px 0 6px; border: 0; border-radius: 999px; background: rgba(28, 25, 50, .55); color: #fff; font: 700 14px/1 var(--font); opacity: .55; cursor: pointer; touch-action: none; transition: opacity var(--t), transform var(--t) var(--e-out); }
+.tv-unlock:hover, .tv-unlock.hold { opacity: 1; }
+.tv-unlock.hold { transform: scale(1.06); }
+.tv-unlock > .ic { position: absolute; left: 18px; width: 16px; height: 16px; }
+.ul-ring { width: 40px; height: 40px; transform: rotate(-90deg); }
+.ul-ring circle { fill: none; stroke: rgba(255, 255, 255, .28); stroke-width: 3; }
+.ul-ring .ul-p { stroke: #ffd54a; stroke-dasharray: 100; stroke-dashoffset: 100; stroke-linecap: round; }
+.tv-unlock.hold .ul-p { transition: stroke-dashoffset 3000ms linear; stroke-dashoffset: 0; }

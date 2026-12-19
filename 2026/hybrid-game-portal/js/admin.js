@@ -239,7 +239,7 @@ async function opsTab(box) {
 
 /* ---------- 게임 데이터 공용 ---------- */
 async function allGames() { const qs = await db.collection("portal_games").get(); return qs.docs.map((d) => ({ id: d.id, ...d.data() })); }
-function entry(g) { return { title: g.title, tagline: g.tagline || "", desc: g.desc || "", howto: g.howto || "", captions: g.captions || [], scoreRule: g.scoreRule, icon: g.icon, devName: g.devName, devUid: g.devUid || "", playTime: g.playTime || "", controls: (g.controls || []).filter((k) => CONTROL[k]).slice(0, 12), isTest: !!g.isTest }; }
+function entry(g) { return { title: g.title, tagline: g.tagline || "", desc: g.desc || "", howto: g.howto || "", captions: g.captions || [], scoreRule: g.scoreRule, icon: g.icon, devName: g.devName, devUid: g.devUid || "", playTime: g.playTime || "", keys: g.keys || "", controls: g.keys ? [] : (g.controls || []).filter((k) => CONTROL[k]).slice(0, 12), isTest: !!g.isTest }; }
 // 홈 카드용 작은 그림(대표 이미지 640×360)과 마우스를 올렸을 때 보이는 플레이 화면(480px, 최대 4장)을 만든다
 async function makeCardMedia(gid, md) {
   const thumb = md.cover ? await shrinkUrl(md.cover, { w: 640, h: 360, maxChars: BUDGET.thumb }) : "";
@@ -309,7 +309,7 @@ async function reviewDialog(g, done) {
     <div class="after-head"><img src="${safeImg(g.icon)}" alt="" width="64" height="64"><div><h2>${esc(g.title)}</h2><p>${esc(g.devName)} (${esc(g.devSn)})${g.playTime ? " · " + esc(PLAY_TIME[g.playTime] || "") : ""} · 외부 공개 ${g.consent ? "동의" : "동의 안 함"}</p></div></div>
     ${md.cover ? `<img class="prev-cover" src="${safeImg(md.cover)}" alt="대표 이미지" width="1600" height="900">` : `<p class="note warn">${icon("alert")}<span>대표 이미지가 없어요.</span></p>`}
     ${g.tagline ? `<p class="gd-tagline">${esc(g.tagline)}</p>` : ""}${g.desc ? `<p class="gd-text">${esc(g.desc)}</p>` : ""}
-    <section class="gd-sec"><h3>${icon("pad")}플레이 방법</h3>${(g.controls || []).length ? `<p class="rv-ctl">${g.controls.filter((k) => CONTROL[k]).map((k) => `<span class="chip">${esc(CONTROL[k])}</span>`).join("")}</p>` : ""}<p class="gd-text">${esc(g.howto || "(설명 없음)")}</p><div class="shots">${(md.howto || []).map((s, i) => `<figure class="shot"><img src="${safeImg(s)}" alt="" width="640" height="400">${(g.captions || [])[i] ? `<figcaption>${esc(g.captions[i])}</figcaption>` : ""}</figure>`).join("")}</div></section>
+    <section class="gd-sec"><h3>${icon("pad")}플레이 방법</h3>${g.keys ? `<p class="gd-text"><b>조작:</b> ${esc(g.keys)}</p>` : (g.controls || []).length ? `<p class="rv-ctl">${g.controls.filter((k) => CONTROL[k]).map((k) => `<span class="chip">${esc(CONTROL[k].l)}</span>`).join("")}</p>` : ""}<p class="gd-text">${esc(g.howto || "(설명 없음)")}</p><div class="shots">${(md.howto || []).map((s, i) => `<figure class="shot"><img src="${safeImg(s)}" alt="" width="640" height="400">${(g.captions || [])[i] ? `<figcaption>${esc(g.captions[i])}</figcaption>` : ""}</figure>`).join("")}</div></section>
     <section class="gd-sec"><h3>${icon("code")}게임 파일 점검</h3>
       <dl class="kv"><dt>크기</dt><dd class="num">${nf.format(Math.round((g.htmlSize || html.length) / 1024))}KB</dd><dt>점수 규칙</dt><dd>${g.scoreRule.better === "low" ? "낮을수록 1등" : "높을수록 1등"} · 단위 ${esc(g.scoreRule.unit)} · 최고 ${g.scoreRule.max ? nf.format(g.scoreRule.max) : "제한 없음"}</dd></dl>
       ${scan.warns.map((w) => `<p class="note warn">${icon("alert")}<span>${esc(w)}</span></p>`).join("")}
@@ -574,7 +574,7 @@ async function live(box) {
         <label class="switch-row"><input type="checkbox" name="rankOn" ${F.rankOn ? "checked" : ""}><span><b>랭킹 보이기</b><small>위쪽 메뉴에 '랭킹'이 생기고, 게임 상세에 TOP 10이 보여요. 꺼 두어도 기록은 계속 쌓여요.</small></span></label>
         <label class="switch-row"><input type="checkbox" name="rankDup" ${F.rankDup ? "checked" : ""}><span><b>한 사람 여러 기록 보이기</b><small>끄면(기본) 같은 학생은 가장 좋은 기록 하나만 랭킹에 올라가요. 켜면 같은 사람의 기록도 여러 줄 보여요.</small></span></label>
         <label class="switch-row"><input type="checkbox" name="devPlay" ${F.devPlay ? "checked" : ""}><span><b>개발자 계정으로 플레이 허용</b><small>컴퓨터실 모드에서도 개발자가 학교 계정으로 바로 게임을 해 볼 수 있어요. 개발자 계정 기록은 랭킹·도장에 들어가지 않아요.</small></span></label>
-        <label class="switch-row"><input type="checkbox" name="sfx" ${F.sfx !== false ? "checked" : ""}><span><b>포털 효과음</b><small>버튼·별점·도장 효과음이에요. 컴퓨터실 모드(발표회 당일)에서는 켜 두어도 자동으로 꺼져요. 게임에는 원래 소리가 없어요.</small></span></label>
+        <label class="switch-row"><input type="checkbox" name="sfx" ${F.sfx !== false ? "checked" : ""}><span><b>포털 효과음</b><small>버튼·별점·입장 효과음이에요. 발표회 당일에도 켜져 있어요 (학교 PC는 원래 소리가 꺼져 있어서 PC마다 조절해요). 끄면 모든 화면에서 소리가 안 나요.</small></span></label>
         <label class="switch-row"><input type="checkbox" name="seatOn" ${F.seatOn ? "checked" : ""}><span><b>좌석 자동 표시</b><small>자리 번호를 정해 둔 컴퓨터실 PC에서 학생이 입장하면 '사용 중', 별점까지 끝내면 '빈자리'로 바뀌어요.</small></span></label>
         <fieldset class="set-sec"><legend>랭킹 추가 간식 <small>컴퓨터실에서 입장한 학생만</small></legend>
           <div class="two">

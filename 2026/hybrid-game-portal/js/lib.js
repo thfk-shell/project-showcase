@@ -12,7 +12,7 @@ export const SCHOOL_RE = /^s26_(\d{5})@ssh\.hs\.kr$/i;
 export const MENU_URL = "https://claude.ai/artifact/ENNq4MeHZkCMjbH8D9xNTt";
 export const AD_SECONDS = 3;
 export const IDLE_MS = 3 * 60 * 1000;
-export const LIMITS = { title: 30, tagline: 60, desc: 1000, howto: 400, caption: 40, devName: 12, review: 100, nick: 12, lockMessage: 200, rulesText: 400, bio: 100, reply: 200, note: 100, notes: 5, welcome: 40, welcomeSub: 120 };
+export const LIMITS = { title: 30, tagline: 60, desc: 1000, howto: 400, caption: 40, devName: 12, review: 100, nick: 8, keys: 150, lockMessage: 200, rulesText: 400, bio: 100, reply: 200, note: 100, notes: 5, welcome: 40, welcomeSub: 120 };
 export const BUDGET = { icon: 40000, cover: 300000, shot: 160000, ad: 150000, html: 900 * 1024, avatar: 30000, thumb: 45000, peek: 24000 };
 /* 한 판에 걸리는 시간 (카드의 시계 배지) */
 export const PLAY_TIMES = [["1", "1분 이내"], ["2", "약 2분"], ["3", "약 3분"], ["5", "약 5분"], ["7", "약 7분"], ["10", "10분 이상"]];
@@ -39,6 +39,38 @@ export function hasBad(text) {
   return !!u && BAD.some((w) => u.includes(w));
 }
 const OK_WORDS = ["새끼손가락", "새끼고양이", "새끼강아지", "새끼오리", "새끼곰", "새끼새", "시바견"];
+/* 닉네임: 8자까지, 한글·영어·숫자와 _ - · 만 (띄어쓰기 안 됨). 보안 규칙(6차)도 같은 규칙으로 검사한다 */
+export const NICK_RE = /^[가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9_·-]*$/;
+export function nickErr(v, max = 8) {
+  const s = String(v || "");
+  if (!s) return "";
+  if (/\s/.test(s)) return "닉네임에는 띄어쓰기를 쓸 수 없어요.";
+  if (!NICK_RE.test(s)) return "닉네임은 한글·영어·숫자와 _ - · 만 쓸 수 있어요.";
+  if (s.length > max) return `닉네임은 ${max}자까지예요.`;
+  if (hasBad(s)) return BAD_MSG;
+  return "";
+}
+/* 옆 칸 '양방향 고정': 화면보다 짧으면 위에 고정, 길면 페이지와 함께 내려가다가 끝이 보이면 고정.
+   위로 올리면 다시 위쪽부터 보인다. 화면에서 빠지면 저절로 정리된다 */
+export function stickySide(el, gap = 16) {
+  if (!el) return;
+  const head = () => (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) || 72) + gap;
+  let top = head(), lastY = scrollY, raf = 0;
+  const apply = () => {
+    raf = 0;
+    if (!document.contains(el)) { off(); return; }
+    const max = head(), min = Math.min(max, innerHeight - el.offsetHeight - gap), dy = scrollY - lastY;
+    lastY = scrollY;
+    top = Math.max(min, Math.min(max, top - dy));
+    el.style.top = Math.round(top) + "px";
+  };
+  const on = () => { if (!raf) raf = requestAnimationFrame(apply); };
+  const ro = window.ResizeObserver ? new ResizeObserver(on) : null;
+  function off() { removeEventListener("scroll", on); removeEventListener("resize", on); if (ro) ro.disconnect(); }
+  addEventListener("scroll", on, { passive: true }); addEventListener("resize", on);
+  if (ro) ro.observe(el);
+  apply();
+}
 export const BAD_MSG = "비속어와 욕설은 사용하면 안 돼요. 다른 말로 바꿔 주세요.";
 export const PLAY_TIME = Object.fromEntries(PLAY_TIMES);
 export const DEFAULT_RULES = "한 자리에서 한 게임씩 플레이해요\n다 하면 별점을 남기고 자리를 비워 주세요\n앞문에서 자리 번호를 말하면 도장을 찍어 줘요\n도장판 3·5·7·9·11칸에 선물이 있어요";
@@ -76,6 +108,7 @@ const P = {
   grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>',
   pad: '<path d="M7 7h10a5 5 0 0 1 4.9 6l-.6 3a3 3 0 0 1-5.2 1.4L14.5 16h-5l-1.6 1.4a3 3 0 0 1-5.2-1.4l-.6-3A5 5 0 0 1 7 7Z"/><path d="M8 10.5v3M6.5 12h3"/><circle cx="15.5" cy="11" r=".6" fill="currentColor"/><circle cx="17.5" cy="13" r=".6" fill="currentColor"/>',
   code: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><path d="M12 15v2"/>',
   shield: '<path d="M12 3 5 6v5c0 4.5 3 8.2 7 10 4-1.8 7-5.5 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   play: '<path d="M8 5.5v13l11-6.5-11-6.5Z" fill="currentColor"/>',

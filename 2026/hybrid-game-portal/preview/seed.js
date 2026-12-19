@@ -56,6 +56,9 @@
     ["g24", "운동장 달리기", "친구를 제치고 결승선까지", "99907", "runner", "#e17055", "#ffe0d1", "#2d3436", ["low", "초", 0], "1", "rejected"]
   ].map((r) => ({ id: r[0], title: r[1], tagline: r[2], sn: r[3], motif: r[4], c1: r[5], c2: r[6], acc: r[7], rule: { better: r[8][0], unit: r[8][1], max: r[8][2] }, pt: r[9], status: r[10] }));
   const CTRL = { blocks: ["space"], stars: ["arrows"], space: ["wasd", "space"], target: ["click", "move"], lunch: ["arrows", "space"], numbers: ["click"], maze: ["arrows", "wasd"], ball: ["move"], cards: ["click"], snake: ["arrows"], tiles: ["letters"], fish: ["space"], garden: ["click", "drag"], quiz: ["click", "num"], runner: ["space"], colors: ["arrows"], plane: ["click", "drag"], mole: ["click"], stairs: ["space", "enter"], typing: ["letters", "enter"], snow: ["arrows"], books: ["drag"] };
+  // 조작 방법 글 (스튜디오에서 개발자가 적는 칸, 미리보기용 예시)
+  const KW = { arrows: "← → 방향키로 움직여요", wasd: "W A S D로 움직여요", space: "스페이스바로 점프해요", enter: "엔터로 정해요", letters: "글자 키를 눌러 입력해요", num: "숫자 키 1~4로 답을 골라요", click: "마우스로 눌러요", move: "마우스를 움직여 따라가요", drag: "마우스로 끌어서 옮겨요", r: "R을 누르면 처음부터 다시 해요" };
+  const keysOf = (m) => (CTRL[m] || ["click"]).map((k) => KW[k]).join(". ") + ". 태블릿에서는 화면을 눌러도 돼요.";
   const ALL = G.concat(EXTRA);
 
   /* ---------- 그림: 캔버스로 그리는 예시 장면 ---------- */
@@ -138,14 +141,14 @@ document.getElementById("go").onclick=function(){panel.style.display="none";hits
   const put = F.put;
   const catalog = {};
   G.forEach((g) => {
-    catalog[g.id] = { title: g.title, tagline: g.tagline, desc: `${g.tagline}.\n\n미리보기용으로 지어낸 게임 소개예요. 실제 게임은 부원이 스튜디오에서 직접 적은 설명이 여기에 나와요.`, howto: low(g) ? "화면에 나오는 동그라미를 최대한 빨리 눌러요." : "제한 시간 안에 동그라미를 최대한 많이 눌러요.", captions: ["시작 화면", "플레이 중", "결과 화면"], scoreRule: g.rule, icon: img.icon(g), devName: devName(g.sn), devUid: devUid(g.sn), playTime: g.pt, controls: CTRL[g.motif] || ["click"], isTest: false };
+    catalog[g.id] = { title: g.title, tagline: g.tagline, desc: `${g.tagline}.\n\n미리보기용으로 지어낸 게임 소개예요. 실제 게임은 부원이 스튜디오에서 직접 적은 설명이 여기에 나와요.`, howto: low(g) ? "화면에 나오는 동그라미를 최대한 빨리 눌러요." : "제한 시간 안에 동그라미를 최대한 많이 눌러요.", captions: ["시작 화면", "플레이 중", "결과 화면"], scoreRule: g.rule, icon: img.icon(g), devName: devName(g.sn), devUid: devUid(g.sn), playTime: g.pt, keys: keysOf(g.motif), controls: [], isTest: false };
   });
   function low(g) { return g.rule.better === "low"; }
   put("portal/catalog", { games: catalog });
   ALL.forEach((g, i) => {
     const live = !g.status;
     put("portal_games/" + g.id, {
-      title: g.title, tagline: g.tagline, desc: live ? catalog[g.id].desc : g.tagline, devName: devName(g.sn), howto: "동그라미를 눌러요.", playTime: g.pt, controls: CTRL[g.motif] || ["click"], scoreRule: g.rule, consent: true,
+      title: g.title, tagline: g.tagline, desc: live ? catalog[g.id].desc : g.tagline, devName: devName(g.sn), howto: "동그라미를 눌러요.", playTime: g.pt, keys: keysOf(g.motif), scoreRule: g.rule, consent: true,
       devSn: g.sn, devUid: devUid(g.sn), captions: ["시작 화면", "플레이 중", "결과 화면"], status: g.status || "live",
       reviewNote: g.status === "rejected" ? "게임이 끝나도 점수가 전송되지 않아요. sendScoreToClub을 불러 주세요." : "",
       icon: live ? catalog[g.id].icon : img.icon(g), isTest: false, hosts: [], htmlSize: 6200 + i * 311,
