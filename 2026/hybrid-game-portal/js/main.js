@@ -1070,6 +1070,7 @@ async function startPlayView(gid) {
   stage.innerHTML = `<div class="stage-bar"><button class="btn sm" data-exit>${icon("back")}<span>나가기</span></button><img src="${safeImg(g.icon)}" alt="" width="34" height="34"><span class="s-title">${esc(g.title)}</span><span class="grow"></span><span class="score-pill" data-pill aria-live="polite">${icon("trophy")}<span>게임이 끝나면 점수가 기록돼요</span></span></div>
     <div style="position:relative"><div class="stage-load" data-load><span class="loader" aria-hidden="true"><i></i><i></i><i></i></span><span>게임을 불러오는 중…</span></div></div>`;
   document.body.appendChild(stage); document.body.classList.add("no-scroll");
+  SFX.play("open"); // 게임 속으로 들어가는 바람 소리 (포털 효과음이 꺼져 있으면 안 남)
   S.play = { gid, g, stage, pid: null, runner: null, ended: false };
   $("[data-exit]", stage).addEventListener("click", () => exitPlay());
   stage.addEventListener("keydown", (e) => { if (e.key === "Escape" && e.target === stage) exitPlay(); });

@@ -1,7 +1,6 @@
-/* 화면 효과: 뒤에 떠다니는 파스텔 도형 · 누를 때 물결 · 마우스를 따라다니는 고리 · 게임 열기 '띠롱' · 입장 연출.
+/* 화면 효과: 뒤에 떠다니는 파스텔 도형 · 누를 때 물결 · 마우스를 따라다니는 고리 (게임 열기·입장 연출은 cine.js).
    모두 '움직임 줄이기' 설정이면 꺼진다. 화면 내용(글·버튼)은 건드리지 않는 장식 층이다 */
 import { reduced } from "./lib.js";
-import { SFX } from "./sfx.js";
 
 const fine = () => matchMedia("(hover: hover) and (pointer: fine)").matches;
 
@@ -73,62 +72,5 @@ export function mountPointer() {
   document.addEventListener("pointerdown", () => { ring.classList.remove("press"); void ring.offsetWidth; ring.classList.add("press"); }, { passive: true });
 }
 
-/* ---------- 3. 게임 열기: 아이콘이 화면 가득 커지며 살짝 기울고(띠롱) 조명 → 게임 화면으로 ---------- */
-let opening = false;
-export function openGameFx(src, from, go) {
-  if (reduced() || opening || !src) { go(); return; }
-  opening = true;
-  const r = from ? from.getBoundingClientRect() : { left: innerWidth / 2 - 40, top: innerHeight / 2 - 40, width: 80, height: 80 };
-  const size = Math.min(innerWidth, innerHeight) * (innerWidth < 720 ? 0.62 : 0.5);
-  const ox = r.left + r.width / 2 - innerWidth / 2, oy = r.top + r.height / 2 - innerHeight / 2, s0 = Math.max(0.12, r.width / size);
-  const el = document.createElement("div");
-  el.className = "gopen"; el.setAttribute("aria-hidden", "true");
-  el.style.setProperty("--sz", size + "px");
-  el.innerHTML = `<span class="go-vig"></span><span class="go-beam"></span><span class="go-card" style="--ox:${ox}px;--oy:${oy}px;--s0:${s0}"><img src="${src}" alt=""><i class="go-shine"></i></span><span class="go-spark s1"></span><span class="go-spark s2"></span><span class="go-spark s3"></span><span class="go-spark s4"></span>`;
-  document.body.appendChild(el);
-  SFX.play("open");
-  requestAnimationFrame(() => el.classList.add("in"));
-  // 아이콘이 자리 잡고 기울어진 뒤 → 화면을 바꾸고 → 아이콘이 확 다가오며 사라진다
-  setTimeout(() => { window.__noVT = true; go(); }, 520);
-  setTimeout(() => el.classList.add("out"), 600);
-  setTimeout(() => { el.remove(); opening = false; }, 1050);
-}
-
-/* ---------- 4. 입장 연출: 가운데로 모이는 속도선 + 한 바퀴 돌고 멈춰 커지는 네모 별 ---------- */
-export function portalIntro() {
-  return new Promise((resolve) => {
-    if (reduced()) return resolve();
-    const p = document.createElement("div");
-    p.className = "portal2"; p.setAttribute("role", "status");
-    p.innerHTML = `<canvas class="pt-lines" aria-hidden="true"></canvas><span class="pt-halo" aria-hidden="true"></span>
-      <svg class="pt-star" viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="ptg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#e3dbff"/></radialGradient></defs><path d="M50 2C53 33 67 47 98 50 67 53 53 67 50 98 47 67 33 53 2 50 33 47 47 33 50 2Z" fill="url(#ptg)"/></svg>
-      <p class="pt-text">게임 포털로 이동 중…</p>`;
-    document.body.appendChild(p);
-    SFX.play("enter");
-    const cv = p.querySelector("canvas"), x = cv.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1);
-    const W = innerWidth, H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; x.scale(dpr, dpr);
-    const R = Math.hypot(W, H) / 2, cols = ["#ffffff", "#cbbcff", "#ffc2d8", "#bfe0ff", "#fff1b8", "#b9f2e0"];
-    const lines = Array.from({ length: 150 }, () => ({ a: Math.random() * Math.PI * 2, r: R * (0.25 + Math.random() * 1.1), v: 0.4 + Math.random() * 0.9, w: 0.6 + Math.random() * 2.2, c: cols[(Math.random() * cols.length) | 0] }));
-    const t0 = performance.now(); let raf = 0, done = false;
-    const draw = (now) => {
-      const t = (now - t0) / 1000, speed = 0.35 + Math.pow(Math.min(t, 1.2), 2) * 2.6; // 점점 빨라진다
-      x.clearRect(0, 0, W, H);
-      x.globalCompositeOperation = "lighter";
-      for (const L of lines) {
-        L.r -= R * 0.012 * L.v * speed;
-        if (L.r < 18) { L.r = R * (0.95 + Math.random() * 0.4); L.a = Math.random() * Math.PI * 2; }
-        const len = Math.min(L.r - 12, 20 + L.v * speed * 70), ca = Math.cos(L.a), sa = Math.sin(L.a);
-        const g = x.createLinearGradient(W / 2 + ca * L.r, H / 2 + sa * L.r, W / 2 + ca * (L.r - len), H / 2 + sa * (L.r - len));
-        g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(1, L.c);
-        x.strokeStyle = g; x.lineWidth = L.w; x.lineCap = "round"; x.globalAlpha = Math.min(1, 0.25 + t);
-        x.beginPath(); x.moveTo(W / 2 + ca * L.r, H / 2 + sa * L.r); x.lineTo(W / 2 + ca * (L.r - len), H / 2 + sa * (L.r - len)); x.stroke();
-      }
-      if (!done) raf = requestAnimationFrame(draw);
-    };
-    raf = requestAnimationFrame(draw);
-    requestAnimationFrame(() => p.classList.add("in"));
-    const finish = () => { if (done) return; done = true; cancelAnimationFrame(raf); p.classList.add("done"); resolve(); setTimeout(() => p.remove(), 600); };
-    p.addEventListener("click", finish);
-    setTimeout(finish, 1750);
-  });
-}
+/* ---------- 3·4. 게임 열기 · 입장 연출은 cine.js (모션·사운드 확인실에서 고른 그대로) ---------- */
+export { openGameFx, portalIntro } from "./cine.js";

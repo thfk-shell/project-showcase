@@ -4,6 +4,7 @@
    새 1~3등·키캡 지급 때 축하 화면(팡파르·꽃가루·가운데 꽃잎) 차례대로 */
 import { $, $$, esc, safeImg, icon, LOGO_MARK, scoreText, ops, rankList, rankRows, reduced, toast, ms, STAMP, mountLabCode } from "./lib.js";
 import { SFX } from "./sfx.js";
+import { rankerCut, RANK_LEN } from "./cine.js";
 
 const PAGE = 3, PX_PER_S = 70, NICK_WAIT = 25000;
 // 4등부터 흐르기: 처음 멈춤 1초, 끝에서 0.5초, 다시 4등에서 0.5초. 속도는 일정(초당 px)
@@ -226,8 +227,10 @@ function renderTv(app, ctx, list, state, unsubs) {
   updateBand();
 
   /* ----- 축하 화면: 차례대로, 같은 게임은 하나로 합치고, 여러 개 밀리면 짧게 ----- */
-  const cutEl = $("[data-cut]", root), Q = [], BURST = 2500;
-  let cutT = 0, cutStart = 0, cutEnd = 0;
+  // 밀려 있을 때: 랭커 연출은 정보가 다 보일 때까지(4.8초), 나머지는 2.5초
+  const cutEl = $("[data-cut]", root), Q = [], BURST = 2500, BURST_REC = 4800;
+  let cutT = 0, cutStart = 0, cutEnd = 0, cutEv = null, stopCine = null;
+  const burstOf = (ev) => ev && ev.kind === "record" && !still ? BURST_REC : BURST;
   const enqueue = (ev) => {
     if (ev.kind === "record") {
       const i = Q.findIndex((e) => e.kind === "record" && e.g.id === ev.g.id);
@@ -236,13 +239,18 @@ function renderTv(app, ctx, list, state, unsubs) {
     Q.push(ev);
     if (!cutOn) return nextCut();
     // 기다리는 축하가 생기면 지금 것은 짧게 (마지막 것만 끝까지 보여 준다)
-    const end = Math.max(cutStart + BURST, Date.now() + 300);
+    const end = Math.max(cutStart + burstOf(cutEv), Date.now() + 300);
     if (end < cutEnd) { clearTimeout(cutT); cutEnd = end; cutT = setTimeout(nextCut, end - Date.now()); }
   };
   // 꽃가루(계속 내림) + 가운데에서 퍼지는 꽃잎(바닥에 닿기 전에 사라짐)
   const confetti = () => still ? "" : `<span class="cf" aria-hidden="true">${Array.from({ length: 44 }, (_, i) => `<i class="k${i % 3}" style="--x:${(i * 37 + 11) % 100};--d:${((i * 53) % 23) / 10};--t:${3.6 + ((i * 29) % 15) / 10};--r:${(i * 71) % 360}deg;--w:${(i * 13) % 5 - 2}"></i>`).join("")}</span>`
     + `<span class="petals" aria-hidden="true">${Array.from({ length: 26 }, (_, i) => `<i style="--a:${(i * 360 / 26 + (i % 2) * 7).toFixed(1)}deg;--dist:${44 + ((i * 17) % 15)}vmin;--dl:${((i * 7) % 5) * 40}ms;--sz:${1.4 + ((i * 11) % 7) / 10}"></i>`).join("")}</span>`;
   const cutHtml = (ev) => {
+    if (ev.kind === "record" && !still) {
+      // 큰 연출(cine.js)이 그림을 맡고, 여기는 화면 읽기 프로그램용 한 줄만
+      const { g, x } = ev;
+      return `<p class="sr">새 랭커! ${esc(g.title)} ${x.rank}등, ${esc(x.nick || "익명")}, ${esc(scoreText(x.score, g.scoreRule))}${x.seat ? `, ${x.seat}번 자리` : ""}</p>`;
+    }
     if (ev.kind === "record") {
       const { g, x } = ev, rule = g.scoreRule;
       return `${confetti()}<div class="cut-card ring r${x.rank}"><span class="cut-badge">${icon("sparkle")}새 기록!</span>
@@ -257,12 +265,19 @@ function renderTv(app, ctx, list, state, unsubs) {
   };
   function nextCut() {
     clearTimeout(cutT);
-    const ev = Q.shift();
-    if (!ev) { cutOn = false; cutEl.classList.remove("in"); cutEl.classList.add("leave"); cutT = setTimeout(() => { cutEl.hidden = true; cutEl.classList.remove("leave"); }, still ? 0 : 420); shownAt = Date.now(); return; }
+    if (stopCine) { stopCine(); stopCine = null; }
+    const ev = Q.shift(); cutEv = ev || null;
+    if (!ev) { cutOn = false; cutEl.classList.remove("in", "cine-on"); cutEl.classList.add("leave"); cutT = setTimeout(() => { cutEl.hidden = true; cutEl.classList.remove("leave"); }, still ? 0 : 420); shownAt = Date.now(); return; }
     cutOn = true;
-    const dur = Q.length ? BURST : ev.kind === "record" ? (ev.x.rank === 1 ? 6000 : 4000) : ev.kind === "soldout" ? 6000 : 4500;
+    const cine = ev.kind === "record" && !still;
+    const dur = Q.length ? burstOf(ev) : cine ? RANK_LEN[Math.min(3, ev.x.rank)] || 6000 : ev.kind === "record" ? (ev.x.rank === 1 ? 6000 : 4000) : ev.kind === "soldout" ? 6000 : 4500;
     cutStart = Date.now(); cutEnd = cutStart + dur;
-    cutEl.hidden = false; cutEl.classList.remove("leave", "in"); cutEl.innerHTML = cutHtml(ev); void cutEl.offsetWidth; cutEl.classList.add("in");
+    cutEl.hidden = false; cutEl.classList.remove("leave", "in", "cine-on"); cutEl.innerHTML = cutHtml(ev); void cutEl.offsetWidth; cutEl.classList.add("in");
+    if (cine) {
+      const { g, x } = ev;
+      cutEl.classList.add("cine-on");
+      stopCine = rankerCut(cutEl, { icon: safeImg(g.icon), title: esc(g.title), rank: x.rank, nick: esc(x.nick || "익명"), score: esc(scoreText(x.score, g.scoreRule)), seat: x.seat | 0 }, sound);
+    }
     if (ev.kind === "record") {
       // 축하 화면 뒤에는 그 게임이 있는 쪽을 보여 주고 카드를 반짝
       const idx = Math.max(0, Math.floor(list.findIndex((y) => y.id === ev.g.id) / PAGE));
@@ -273,7 +288,7 @@ function renderTv(app, ctx, list, state, unsubs) {
     cutT = setTimeout(nextCut, dur);
   }
   state.announce = (g, x) => enqueue({ kind: "record", g, x });
-  state.cleanup.push(() => clearTimeout(cutT));
+  state.cleanup.push(() => { clearTimeout(cutT); if (stopCine) { stopCine(); stopCine = null; } });
 
   /* ----- 소리 (기본은 꺼짐: 컴퓨터실 음악과 겹치지 않게). 켜면 1~3등 팡파르 ----- */
   let sound = false;
@@ -287,6 +302,7 @@ function renderTv(app, ctx, list, state, unsubs) {
   });
   function chime(ev) {
     if (!sound) return;
+    if (ev.kind === "record" && !still) return; // 랭커 연출은 cine.js가 음악까지 맡는다
     const name = ev.kind === "record" ? "fanfare" + Math.min(3, ev.x.rank) : ev.kind === "keycap" ? "keycap" : ev.kind === "soldout" ? "soldout" : "test";
     SFX.play(name, null, true);
   }
