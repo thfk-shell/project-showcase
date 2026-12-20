@@ -10,16 +10,28 @@ const PAGE = 3, PX_PER_S = 70, NICK_WAIT = 25000;
 // 4등부터 흐르기: 처음 멈춤 1초, 끝에서 0.5초, 다시 4등에서 0.5초. 속도는 일정(초당 px)
 const REST = { head: 1000, tail: 500, back: 500, speed: 46 }, PAGE_MIN = 10000, PAGE_MAX = 18000, TV_N = 20;
 
+/* 운영 기기(스태프): 운영 코드로 등록한 기기. 전광판을 띄울 수 있지만 입장 코드는 보이지 않는다 */
+export const staffDevice = () => { try { return localStorage.getItem("ks-staffdev") === "1"; } catch (e) { return false; } };
+const featSig = (f) => JSON.stringify([!!f.rankOn, !!f.rankHide, f.rankOff || [], !!f.rankDup]);
 export function render(app, ctx) {
   const { S, r, header, footer, games, isAdmin } = ctx;
   const tv = r.b === "tv";
   S.unmountFor = "rank/" + r.b;
+  // 관리자가 랭킹 켜기·숨기기·게임별 끄기를 바꾸면 이 화면을 바로 다시 그린다 (전광판에서 '공개' 순간이 보이게)
+  const sig = featSig(S.feat);
+  const watchFeat = () => { S.onFeat = (f) => { if (featSig(f) === sig || (() => { const p = ctx.parse(); return p.a + "/" + p.b; })() !== "rank/" + r.b) return; const u = S.unmount; S.unmount = null; try { if (u) u(); } catch (e) {} render(app, ctx); }; };
   if (!S.feat.rankOn && !isAdmin()) {
     app.innerHTML = header() + `<main class="wrap rank-page" id="main"><div class="empty"><div class="em-art">${icon("podium")}</div><h3>랭킹은 아직 준비 중이에요</h3><p>발표회가 가까워지면 여기에서 게임별 1등을 볼 수 있어요.</p><p><a class="btn" href="#/">${icon("back")}홈으로</a></p></div></main>` + footer();
-    return;
+    watchFeat(); return;
+  }
+  // 랭킹 숨기기(8차): 방문자 랭킹 화면은 가리고, 전광판은 누가 띄웠든 가린다 (관리자 TV에서 미리 보이지 않게)
+  const hid = !!S.feat.rankHide && (tv || !isAdmin());
+  if (hid && !tv) {
+    app.innerHTML = header() + `<main class="wrap rank-page" id="main"><div class="empty"><div class="em-art">${icon("eyeoff")}</div><h3>랭킹을 잠시 숨겨 두었어요</h3><p>기록은 그대로 쌓이고 있어요. 곧 한꺼번에 공개돼요!</p><p><a class="btn" href="#/">${icon("back")}홈으로</a></p></div></main>` + footer();
+    watchFeat(); return;
   }
   // 관리자가 랭킹을 꺼 둔 게임은 랭킹·전광판에서 뺀다
-  const all = games().filter((g) => !rankOffFor(S.feat, g.id)), real = all.filter((g) => !g.isTest), list = real.length ? real : all;
+  const all = hid ? [] : games().filter((g) => !rankOffFor(S.feat, g.id)), real = all.filter((g) => !g.isTest), list = real.length ? real : all;
   const state = { cleanup: [] }; // gid → { top, known:Set, first:true }
   const unsubs = [], pend = {}; // pend: 닉네임을 기다리는 새 기록 (게임별 하나)
   state.cleanup.push(() => Object.values(pend).forEach((p) => clearTimeout(p.t)));
@@ -29,7 +41,8 @@ export function render(app, ctx) {
     document.body.classList.remove("tv-on");
   };
 
-  if (tv) renderTv(app, ctx, list, state, unsubs); else renderPage(app, ctx, list, state);
+  if (tv) renderTv(app, ctx, list, state, unsubs, hid); else renderPage(app, ctx, list, state);
+  watchFeat();
   const dup = !!S.feat.rankDup;
 
   list.forEach((g) => {
@@ -91,21 +104,21 @@ function renderPage(app, ctx, list) {
   const { S, header, footer } = ctx;
   app.innerHTML = header() + `<main class="rank-page" id="main"><div class="wrap">
     <div class="rk-hero"><div><h1>${icon("podium")}게임별 랭킹</h1><p>게임마다 1등 기준이 달라요. 카드 위의 기준을 확인해 보세요.</p></div>
-      ${ctx.isAdmin() ? `<a class="btn" href="#/rank/tv">${icon("tv")}전광판으로 크게 보기</a>` : ""}</div>
+      ${ctx.isAdmin() || staffDevice() ? `<a class="btn" href="#/rank/tv">${icon("tv")}전광판으로 크게 보기</a>` : ""}</div>
     <details class="rk-rules card"><summary>${icon("info")}랭킹은 이렇게 정해져요</summary><ul>
       <li><b>게임마다 1등 기준이 달라요.</b> 점수가 높을수록 1등인 게임도, 빨리 깰수록 1등인 게임도 있어요. 두 가지를 차례로 보는 게임도 있어요 (예: 먼저 깼는지 → 같으면 시간이 짧은 사람).</li>
       ${S.feat.rankDup ? `<li><b>같은 사람의 기록도 여러 개 보여요.</b> 지금은 관리자가 '한 사람 여러 기록 보이기'를 켜 두었어요.</li>` : `<li><b>한 사람은 가장 좋은 기록 하나만 보여요.</b> 닉네임을 바꿔서 다시 해도, 같은 사람(입장한 학번·이름)이면 가장 좋은 기록 하나만 올라가요.</li>`}
       <li><b>닉네임은 겹쳐도 되고, 비워 두면 '익명'이에요.</b> 같은 닉네임이 여러 개 보이면 서로 다른 사람이에요.</li>
       <li><b>랭킹에 안 보이는 기록도 모두 저장돼요.</b> 이미 1~3등에 들어 있다면, 그보다 낮은 다음 기록은 랭킹에 따로 보이지 않을 뿐 닉네임·등수와 함께 그대로 남아요.</li>
       <li><b>같은 점수면 먼저 기록한 사람이 위예요.</b> 그래서 같은 등수는 없어요.</li></ul></details>
-    ${!S.feat.rankOn ? `<p class="note warn">${icon("eye")}<span>지금은 방문자에게 랭킹이 보이지 않아요. 관리자라서 미리 보고 있어요. (관리자 → 랭킹·좌석에서 켜요)</span></p>` : ""}
+    ${!S.feat.rankOn ? `<p class="note warn">${icon("eye")}<span>지금은 방문자에게 랭킹이 보이지 않아요. 관리자라서 미리 보고 있어요. (관리자 → 랭킹·좌석에서 켜요)</span></p>` : S.feat.rankHide ? `<p class="note warn">${icon("eyeoff")}<span>지금은 랭킹을 숨겨 두었어요. 관리자라서 미리 보고 있어요. 전광판에도 가려져 있어요. (관리자 → 홈 → 공개 · 숨기기)</span></p>` : ""}
     ${list.length ? `<div class="rk-grid">${list.map(cardHtml).join("")}</div>` : `<div class="empty"><div class="em-art">${icon("pad")}</div><h3>아직 공개된 게임이 없어요</h3><p>게임이 공개되면 여기에 랭킹이 생겨요.</p></div>`}
   </div></main>` + footer();
   if (ctx.armIdle) ctx.armIdle();
 }
 
 /* ---------- 전광판 ---------- */
-function renderTv(app, ctx, list, state, unsubs) {
+function renderTv(app, ctx, list, state, unsubs, hid) {
   const { isAdmin } = ctx;
   document.body.classList.add("tv-on");
   const pages = Math.max(1, Math.ceil(list.length / PAGE));
@@ -116,11 +129,12 @@ function renderTv(app, ctx, list, state, unsubs) {
       <h1>${icon("podium")}실시간 랭킹</h1>
       <span class="grow"></span>
       <span class="tv-free" data-free hidden></span>
-      <span class="tv-code" data-code hidden><span class="tv-code-k">입장 코드</span><span data-lc></span></span>
+      ${isAdmin() ? `<span class="tv-code" data-code hidden><span class="tv-code-k">입장 코드</span><span data-lc></span></span>`
+        : `<span class="tv-qr"><img src="assets/qr.png" alt="게임 포털 주소 QR 코드" width="64" height="64"><span><b>게임 포털</b><small>휴대폰 카메라로 찍어 보세요</small></span></span>`}
       <span class="tv-clock num" data-clock></span>
       <span class="tv-tools"><button class="btn sm" data-snd aria-pressed="false">${icon("mute")}<span>소리 꺼짐</span></button><button class="btn sm" data-fs>${icon("expand")}<span>전체 화면</span></button><button class="btn sm" data-lock>${icon("lock")}<span>터치 잠금</span></button><a class="btn sm ghost" href="#/rank">${icon("close")}<span>나가기</span></a></span>
     </header>
-    <div class="tv-stage">${list.length ? Array.from({ length: pages }, (_, p) => `<section class="tv-page${p === 0 ? " on" : ""}" data-page="${p}" aria-hidden="${p !== 0}">${list.slice(p * PAGE, p * PAGE + PAGE).map((g, i) => cardHtml(g, i, true)).join("")}</section>`).join("")
+    <div class="tv-stage">${hid ? `<div class="tv-empty tv-hid">${icon("sparkle")}<p><b>랭킹 공개를 기다리는 중!</b><br>지금도 기록은 쌓이고 있어요. 곧 한꺼번에 공개돼요.</p></div>` : list.length ? Array.from({ length: pages }, (_, p) => `<section class="tv-page${p === 0 ? " on" : ""}" data-page="${p}" aria-hidden="${p !== 0}">${list.slice(p * PAGE, p * PAGE + PAGE).map((g, i) => cardHtml(g, i, true)).join("")}</section>`).join("")
       : `<div class="tv-empty">${icon("pad")}<p>게임이 공개되면 여기에 랭킹이 나와요</p></div>`}</div>
     <footer class="tv-band">
       <span class="tv-kc" data-kc hidden></span>
@@ -327,7 +341,8 @@ function renderTv(app, ctx, list, state, unsubs) {
   const onVis = () => { if (document.visibilityState === "visible") { wake(); ops.ping("tv").catch(() => {}); } };
   wake(); document.addEventListener("visibilitychange", onVis);
   ops.ping("tv").catch(() => {});
-  timers.push(setInterval(() => { if (!document.hidden) ops.ping("tv").catch(() => {}); }, 60000));
+  // 관리자 계정 전광판(컴퓨터실 TV)은 tv, 운영 기기로 띄운 바깥 터치스크린은 kiosk로 신호를 남긴다
+  timers.push(setInterval(() => { if (!document.hidden) ops.ping(isAdmin() ? "tv" : "kiosk").catch(() => {}); }, 60000));
   state.cleanup.push(() => { document.removeEventListener("visibilitychange", onVis); try { if (lock) lock.release(); } catch (e) {} });
 
   /* ----- 터치 잠금: 터치스크린을 아무나 건드려도 화면이 바뀌지 않게. 전체 화면 위를 투명한 막이 덮고,
@@ -352,8 +367,19 @@ function renderTv(app, ctx, list, state, unsubs) {
   try { if (localStorage.getItem("ks-tv-lock") === "1") setLock(true); } catch (e) {}
   state.cleanup.push(() => { stopHold(); document.body.classList.remove("tv-locked"); });
 
-  $("[data-fs]", root).addEventListener("click", () => {
-    try { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => toast("이 기기에서는 전체 화면을 쓸 수 없어요", true)); } catch (e) { toast("이 기기에서는 전체 화면을 쓸 수 없어요", true); }
+  // 전체 화면: 한 번 누르면 켜지고, 한 번 더 누르면 꺼진다
+  const fsBtn = $("[data-fs]", root);
+  const fsPaint = () => { if (!document.contains(fsBtn)) return; const on = !!document.fullscreenElement; fsBtn.innerHTML = `${icon(on ? "shrink" : "expand")}<span>${on ? "전체 화면 끄기" : "전체 화면"}</span>`; fsBtn.setAttribute("aria-pressed", on); };
+  fsPaint();
+  document.addEventListener("fullscreenchange", fsPaint);
+  state.cleanup.push(() => document.removeEventListener("fullscreenchange", fsPaint));
+  fsBtn.addEventListener("click", () => {
+    const no = () => toast("이 기기에서는 전체 화면을 쓸 수 없어요", true);
+    try {
+      if (document.fullscreenElement) { const p = document.exitFullscreen && document.exitFullscreen(); if (p && p.catch) p.catch(() => {}); return; }
+      const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+      if (!p) no(); else if (p.catch) p.catch(no);
+    } catch (e) { no(); }
   });
   const onKey = (e) => {
     if (document.body.classList.contains("tv-locked")) return;

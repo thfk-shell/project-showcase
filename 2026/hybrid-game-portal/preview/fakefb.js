@@ -288,7 +288,7 @@
     async setPersistence() {}, useEmulator() {},
     async signInWithPopup() { if (!window.__pvLogin) throw err("auth/popup-closed-by-user"); const ok = await window.__pvLogin(); if (!ok) throw err("auth/popup-closed-by-user"); return { user: auth.currentUser }; },
     async signInWithRedirect() { return auth.signInWithPopup(); },
-    async signInWithCredential() { return auth.signInWithPopup(); },
+    async signInWithCredential() { return auth.currentUser && !auth.currentUser.isAnonymous ? { user: auth.currentUser } : auth.signInWithPopup(); },
     /* 미리보기 조작판에서 쓰는 빠른 로그인 */
     _as(u) { auth._set(u); }
   };
@@ -300,7 +300,13 @@
   FieldPath.documentId = () => Object.assign(new FieldPath("__name__"), { _isId: true });
   const authFn = () => auth;
   authFn.GoogleAuthProvider = GoogleAuthProvider; authFn.Auth = { Persistence: { LOCAL: "local", SESSION: "session", NONE: "none" } };
-  window.firebase = { initializeApp() { return {}; }, apps: [], firestore: firestoreFn, auth: authFn };
+  /* 개발자 로그인 '확인용 앱'(8차): 미리보기에서는 같은 가짜 로그인을 쓰고, 확인용 로그아웃은 하지 않는다 */
+  const probeAuth = {
+    get currentUser() { return auth.currentUser; },
+    async setPersistence() {}, useEmulator() {}, async signOut() {},
+    signInWithPopup: (p) => auth.signInWithPopup(p), signInWithCredential: (c) => auth.signInWithCredential(c)
+  };
+  window.firebase = { initializeApp(cfg, name) { return name ? { auth: () => probeAuth, firestore: () => db } : {}; }, apps: [], firestore: firestoreFn, auth: authFn };
 
   /* 미리보기 도구(seed.js, bar.js)가 쓰는 손잡이 */
   window.__fake = {

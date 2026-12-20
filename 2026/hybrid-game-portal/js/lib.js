@@ -220,6 +220,7 @@ const P = {
   history: '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v4.5h4.5M12 7.5V12l3 2"/>',
   bolt: '<path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12l1-8Z"/>',
   expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  shrink: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
   medal: '<circle cx="12" cy="15" r="5.5"/><path d="M8.5 10.3 6 3h4l2 4 2-4h4l-2.5 7.3M12 12.8v4.4M10.6 14h1.4"/>',
   podium: '<path d="M9 9h6v11H9zM3 13h6v7H3zM15 15h6v5h-6z"/><path d="m12 3 .9 1.8 2 .3-1.4 1.4.3 2L12 7.6l-1.8.9.3-2L9.1 5.1l2-.3L12 3Z"/>',
   gift: '<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12"/><path d="M12 8c-1.5-3.5-6-4-6-1.5C6 8 9 8 12 8Zm0 0c1.5-3.5 6-4 6-1.5C18 8 15 8 12 8Z"/>',
@@ -370,7 +371,7 @@ export function openDialog(html, { cls = "", label = "", onClose } = {}) {
 export function confirmBox(title, body, { ok = "확인", cancel = "취소", danger = false } = {}) {
   return new Promise((resolve) => {
     let answer = false;
-    const d = openDialog(`<div class="confirm"><h3>${esc(title)}</h3>${body ? `<p>${body}</p>` : ""}<div class="acts">${cancel ? `<button class="btn ghost" data-close>${esc(cancel)}</button>` : ""}<button class="btn ${danger ? "danger" : "primary"}" data-ok autofocus>${esc(ok)}</button></div></div>`,
+    const d = openDialog(`<div class="confirm"><h3>${esc(title)}</h3>${body ? (/<(ul|ol|p|div)\b/.test(body) ? `<div class="cf-body">${body}</div>` : `<p>${body}</p>`) : ""}<div class="acts">${cancel ? `<button class="btn ghost" data-close>${esc(cancel)}</button>` : ""}<button class="btn ${danger ? "danger" : "primary"}" data-ok autofocus>${esc(ok)}</button></div></div>`,
       { cls: "sm", label: title, onClose: () => resolve(answer) });
     d.el.querySelector("[data-ok]").addEventListener("click", () => { answer = true; d.close("ok"); });
   });
@@ -503,35 +504,81 @@ export const api = {
     return { isRecord };
   },
   signOut() { return auth.signOut(); },
+  /* 개발자 로그인 (8차): 화면에 쓰는 로그인과 따로 떨어진 '확인용' 앱에서 먼저 구글 로그인을 해 보고,
+     등록된 개발자·관리자일 때만 진짜로 로그인한다. 등록되지 않은 계정이면 확인용 앱만 로그아웃하고
+     { kind: "unregistered" }를 돌려준다 → 지금 화면(입장한 학생·구경 중)은 그대로 남는다 */
   async google() {
     const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" });
-    try { await auth.signInWithPopup(p); }
+    const P = probe();
+    let res;
+    try { res = await P.a.signInWithPopup(p); }
     catch (e) {
       const c = e && e.code;
-      if (c === "auth/popup-blocked" || c === "auth/operation-not-supported-in-this-environment") return auth.signInWithRedirect(p);
-      if (c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request") return;
+      if (c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request" || c === "auth/user-cancelled") return { kind: "cancel" };
+      // 팝업을 아예 못 쓰는 환경: 예전처럼 이동해서 로그인 (돌아온 뒤 등록 안 된 계정이면 main.js가 바로 로그아웃한다)
+      if (c === "auth/operation-not-supported-in-this-environment") { await auth.signInWithRedirect(p); return { kind: "redirect" }; }
       throw e;
     }
+    return api._afterProbe(P, res && res.credential);
   },
-  /* 로그인한 구글 계정이 관리자·개발자인지 확인 */
-  async role(user) {
+  async _afterProbe(P, cred) {
+    const u = P.a.currentUser, email = (u && u.email) || "";
+    let r = { kind: "other" };
+    try { r = await api.role(u, P.f); } catch (e) {}
+    if (r.kind !== "admin" && r.kind !== "dev") { try { await P.a.signOut(); } catch (e) {} return { kind: r.kind === "unknown" ? "unknown" : "unregistered", email }; }
+    try { if (!cred) throw new Error("no-cred"); await auth.signInWithCredential(cred); }
+    catch (e) { try { await P.a.signOut(); } catch (_) {} return { kind: "again", role: r.kind, email }; } // 한 번 더 눌러서 끝낸다
+    try { await P.a.signOut(); } catch (e) {}
+    return { kind: r.kind, email };
+  },
+  /* 확인을 마친 계정으로 한 번 더 로그인 (위에서 자격 증명을 넘기지 못했을 때, 사용자가 다시 눌러서) */
+  async googleDirect() {
+    const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" });
+    try { await auth.signInWithPopup(p); return { kind: "ok" }; }
+    catch (e) { const c = e && e.code; if (c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request") return { kind: "cancel" }; throw e; }
+  },
+  /* 로그인한 구글 계정이 관리자·개발자인지 확인 (f: 어느 앱의 Firestore로 볼지)
+     인터넷 문제로 확인하지 못하면 unknown (그때는 로그아웃시키지 않는다) */
+  async role(user, f) {
     if (!user || user.isAnonymous) return { kind: "visitor" };
+    const D = (p) => (f || db).doc(p);
+    const denied = (e) => e && e.code === "permission-denied";
     const m = SCHOOL_RE.exec((user.email || "").trim());
     if (m) {
-      try { const s = await d("portal_devs/" + m[1]).get(); if (s.exists) return { kind: "dev", sn: m[1], name: s.data().displayName || "" }; } catch (e) {}
+      let net = false;
+      try { const s = await D("portal_devs/" + m[1]).get(); if (s.exists) return { kind: "dev", sn: m[1], name: s.data().displayName || "" }; } catch (e) { if (!denied(e)) net = true; }
       // 주제 선정 게시판 명단에 있는 부원은 따로 등록하지 않아도 개발자
-      try { const s = await d("idmap/" + m[1]).get(); if (s.exists) return { kind: "dev", sn: m[1], name: "", roster: true }; } catch (e) {}
-      return { kind: "school", sn: m[1] };
+      try { const s = await D("idmap/" + m[1]).get(); if (s.exists) return { kind: "dev", sn: m[1], name: "", roster: true }; } catch (e) { if (!denied(e)) net = true; }
+      return net ? { kind: "unknown", email: user.email } : { kind: "school", sn: m[1], email: user.email };
     }
-    try { await d("portal/private").get(); return { kind: "admin", email: user.email }; } catch (e) { return { kind: "other", email: user.email }; }
+    try { await D("portal/private").get(); return { kind: "admin", email: user.email }; } catch (e) { return denied(e) ? { kind: "other", email: user.email } : { kind: "unknown", email: user.email }; }
   }
 };
+/* 확인용 앱: 로그인 정보를 저장하지 않는다 (NONE). 확인이 끝나면 늘 로그아웃 */
+let probeApp = null;
+function probe() {
+  if (!probeApp) {
+    probeApp = firebase.initializeApp(EMU ? { ...FIREBASE_CONFIG, projectId: "demo-portal" } : FIREBASE_CONFIG, "probe");
+    const a = probeApp.auth(), f = probeApp.firestore();
+    if (EMU) { f.useEmulator("127.0.0.1", 8085); a.useEmulator("http://127.0.0.1:9099"); }
+    a.setPersistence(firebase.auth.Auth.Persistence.NONE).catch(() => {});
+  }
+  return { a: probeApp.auth(), f: probeApp.firestore() };
+}
+/* 점검용 (에뮬레이터에서만): 팝업 대신 가짜 구글 자격 증명으로 개발자 로그인 과정을 그대로 밟는다 */
+export function emuDevLogin(email) {
+  const P = probe(), cred = firebase.auth.GoogleAuthProvider.credential(JSON.stringify({ sub: email.replace(/\W/g, ""), email, email_verified: true }));
+  return P.a.signInWithCredential(cred).then(() => api._afterProbe(P, cred));
+}
 
 /* ---------- 3차: 랭킹 · 좌석 · 운영 기기 ---------- */
 /* 컴퓨터실: 6열 × 4줄 = 24자리. 한 줄의 번호는 왼쪽부터 1·2 | 3·4 | 5·6 (짝 사이가 통로).
    벽 쪽 자리(1·7·13·19, 6·12·18·24)는 통로가 없어 기본으로 '사용 안 함' */
 export const SEAT = { count: 24, cols: 6, wall: [1, 6, 7, 12, 13, 18, 19, 24], longMin: 10, doneMin: 5 };
-export const FEAT_DEFAULT = { rankOn: false, seatOn: false, rewardTop: 3, rewardCap: 2, rankDup: false, devPlay: false, sfx: true, rankOff: [], rvHide: false, autoPub: false };
+export const FEAT_DEFAULT = { rankOn: false, seatOn: false, rewardTop: 3, rewardCap: 2, rankDup: false, devPlay: false, sfx: true, rankOff: [], rvHide: false, autoPub: false, rankHide: false };
+/* 게임 제출 마감 (확정): 2026-12-28 05:00. 이때부터 '바로 공개'는 저절로 꺼지고 '검토 후 공개'가 된다 (보안 규칙도 같은 시각) */
+export const AUTO_PUB_END = Date.parse("2026-12-28T05:00:00+09:00");
+export function autoPubOn(feat) { return !!(feat && feat.autoPub) && Date.now() < AUTO_PUB_END; }
 /* 7차: 게임별 랭킹 끄기 (같은 최고 점수가 너무 많을 때) */
 export function rankOffFor(feat, gid) { return !!(feat && Array.isArray(feat.rankOff) && feat.rankOff.includes(gid)); }
 /* 같은 사람 구분용 표시: 학번·이름을 그대로 두지 않고 짧은 해시로만 (랭킹에서 한 사람은 최고 기록 하나만) */
@@ -541,7 +588,31 @@ export async function whoKey(sn, name) {
     return Array.from(new Uint8Array(buf).slice(0, 6), (b) => b.toString(16).padStart(2, "0")).join("");
   } catch (e) { return ""; }
 }
-/* 이 컴퓨터의 자리 번호 (운영 화면에서 정함, 이 브라우저에만 저장) */
+/* 이 컴퓨터의 자리 번호 (운영 화면에서 정함, 이 브라우저에만 저장. 8차부터 서버에도 '자리 ↔ 컴퓨터' 연결을 남긴다) */
+let FEAT_NOW = {};
+/* 이 컴퓨터(브라우저)를 가리키는 무작위 이름. 학번·이름과는 상관없다 */
+export function deviceId() {
+  try {
+    let v = localStorage.getItem("ks-dev");
+    if (!v || !/^[0-9a-f]{12}$/.test(v)) { const a = new Uint8Array(6); crypto.getRandomValues(a); v = Array.from(a, (x) => x.toString(16).padStart(2, "0")).join(""); localStorage.setItem("ks-dev", v); }
+    return localStorage.getItem("ks-dev") === v ? v : "";
+  } catch (e) { return ""; }
+}
+/* 서버에 연결해 둔 자리 번호 (관리자가 연결을 풀었는지 알아보려고 기억해 둔다) */
+export function seatLinked() { try { return Number(localStorage.getItem("ks-seat-link")) || 0; } catch (e) { return 0; } }
+function setSeatLinked(n) { try { if (n) localStorage.setItem("ks-seat-link", String(n)); else localStorage.removeItem("ks-seat-link"); } catch (e) {} }
+/* 이 컴퓨터의 자리 연결 확인: 관리자가 풀었거나 다른 컴퓨터로 바뀌었으면 이 컴퓨터의 자리 번호를 지운다.
+   돌려주는 값: "ok" · "cleared"(지웠음) · "unknown"(확인 못 함) */
+export async function checkSeatLink() {
+  const n = mySeat();
+  if (!n || seatLinked() !== n) return "ok"; // 연결을 남긴 적 없는 컴퓨터(8차 전)는 건드리지 않는다
+  try {
+    const a = await ops.seatLinkOf(n);
+    if (a && a.dev === deviceId()) return "ok";
+    setMySeat(0); setSeatLinked(0);
+    return "cleared";
+  } catch (e) { return "unknown"; }
+}
 export function mySeat() { try { const n = Number(localStorage.getItem("ks-seat")); return Number.isInteger(n) && n >= 1 && n <= 39 ? n : 0; } catch (e) { return 0; } }
 export function setMySeat(n) { try { if (n) localStorage.setItem("ks-seat", String(n)); else localStorage.removeItem("ks-seat"); return true; } catch (e) { return false; } }
 /* 랭킹 정리 (7차): 점수 순 → 같으면 먼저 기록한 사람이 위 → 같은 사람은 최고 기록 하나만. 같은 점수라도 등수는 모두 다르다
@@ -565,7 +636,7 @@ export function rankRows(top, rule, { mine = "" } = {}) {
 }
 export function elapsedMin(ts) { const t = ms(ts); return t ? Math.max(0, Math.floor((Date.now() - t) / 60000)) : 0; }
 export const ops = {
-  watchFeatures(cb) { return d("portal/features").onSnapshot((s) => cb(s.exists ? s.data() : {}, true), () => cb({}, false)); },
+  watchFeatures(cb) { return d("portal/features").onSnapshot((s) => { FEAT_NOW = s.exists ? s.data() : {}; cb(FEAT_NOW, true); }, () => cb({}, false)); },
   // 5차 규칙 전이면 새 스위치(rankDup·devPlay·sfx)를 빼고 저장하고 "v4"를 돌려준다
   async saveFeatures(f) {
     const base = { rankOn: !!f.rankOn, seatOn: !!f.seatOn, rewardTop: f.rewardTop | 0, rewardCap: f.rewardCap | 0, updatedAt: TS() };
@@ -573,7 +644,56 @@ export const ops = {
     catch (e) { if (!(e && e.code === "permission-denied")) throw e; await d("portal/features").set(base); return "v4"; }
   },
   // 7차 스위치(게임별 랭킹 끄기·평가 숨기기·바로 공개)는 따로 저장한다 (다른 설정을 건드리지 않게)
-  setFeat(part) { return d("portal/features").set({ ...part, updatedAt: TS() }, { merge: true }); },
+  // 8차 고침: 보안 규칙은 랭킹·좌석 기본 설정(rankOn·seatOn·rewardTop·rewardCap)이 늘 있어야 저장을 받아 준다.
+  // 한 번도 '저장'을 누르지 않았으면 이 값들이 없어서 스위치 저장이 막혔다 → 지금 값(없으면 기본값)을 같이 보낸다
+  setFeat(part) {
+    const c = { ...FEAT_DEFAULT, ...FEAT_NOW };
+    return d("portal/features").set({ rankOn: !!c.rankOn, seatOn: !!c.seatOn, rewardTop: c.rewardTop | 0, rewardCap: c.rewardCap | 0, ...part, updatedAt: TS() }, { merge: true });
+  },
+  /* 발표회 단계 (8차): 설정을 미리 정해 둔 값으로 한 번에 바꾼다 (게임별 랭킹 끄기는 그대로) */
+  async applyPhase(cfgPart, featPart) {
+    const b = db.batch();
+    b.set(d("portal/config"), { ...cfgPart, updatedAt: TS() }, { merge: true });
+    b.set(d("portal/features"), { ...featPart, updatedAt: TS() }, { merge: true });
+    return b.commit();
+  },
+  /* ----- 8차: 자리 ↔ 컴퓨터 연결 -----
+     자리 번호를 정하면 서버에 '이 자리는 이 컴퓨터' 기록을 남긴다 (portal_seatpc/{자리}, portal_seatdev/{기기}).
+     한 자리에 컴퓨터 하나, 컴퓨터 하나에 자리 하나. 연결을 푸는 건 관리자만 */
+  async seatLinkOf(n) { const s = await d("portal_seatpc/" + n).get(); return s.exists ? s.data() : null; },
+  async devLinkOf(dev) { if (!dev) return null; const s = await d("portal_seatdev/" + dev).get(); return s.exists ? s.data() : null; },
+  /* 이 컴퓨터를 n번 자리로 연결. 이미 다른 컴퓨터가 쓰는 자리면 seat-taken, 이 컴퓨터가 다른 자리면 pc-has-seat.
+     보안 규칙(8차) 게시 전이면 old-rules를 돌려준다 (그때는 이 컴퓨터에만 저장) */
+  async bindSeat(n) {
+    const dev = deviceId();
+    if (!dev) { const e = new Error("storage"); e.code = "storage"; throw e; }
+    let a, b;
+    try { [a, b] = await Promise.all([ops.seatLinkOf(n), ops.devLinkOf(dev)]); }
+    catch (e) { if (e && e.code === "permission-denied") return "old-rules"; throw e; }
+    if (a && a.dev === dev && b && b.seat === n) { setSeatLinked(n); return "same"; }
+    if (a && a.dev !== dev) { const e = new Error("seat-taken"); e.code = "seat-taken"; e.at = a.at; throw e; }
+    if (b && b.seat !== n) { const e = new Error("pc-has-seat"); e.code = "pc-has-seat"; e.seat = b.seat; throw e; }
+    const w = db.batch();
+    if (!a) w.set(d("portal_seatpc/" + n), { dev, at: TS() });
+    if (!b) w.set(d("portal_seatdev/" + dev), { seat: n, at: TS() });
+    await w.commit();
+    setSeatLinked(n);
+    return "linked";
+  },
+  /* 관리자: n번 자리 연결 풀기 (그 자리의 컴퓨터 쪽 기록도 함께) */
+  async unlinkSeat(n) {
+    const a = await ops.seatLinkOf(n), w = db.batch();
+    w.delete(d("portal_seatpc/" + n));
+    if (a && a.dev) w.delete(d("portal_seatdev/" + a.dev));
+    return w.commit();
+  },
+  async unlinkAllSeats() {
+    const [p, q] = await Promise.all([db.collection("portal_seatpc").get(), db.collection("portal_seatdev").get()]);
+    const refs = p.docs.map((x) => x.ref).concat(q.docs.map((x) => x.ref));
+    for (let i = 0; i < refs.length; i += 400) { const w = db.batch(); refs.slice(i, i + 400).forEach((r) => w.delete(r)); await w.commit(); }
+    return p.size;
+  },
+  watchSeatLinks(cb, onErr) { return db.collection("portal_seatpc").onSnapshot((qs) => cb(Object.fromEntries(qs.docs.map((x) => [Number(x.id), x.data()]))), onErr || (() => {})); },
   runsRef(gid) { return db.collection("portal_ranks").doc(gid).collection("runs"); },
   // 2가지 규칙은 정렬 키(rk) 하나로, 한 가지 규칙은 점수로 정렬해서 가져온다 (색인을 따로 만들 필요 없음)
   // 같은 점수가 많아도 '먼저 기록한 사람'이 빠지지 않게 넉넉히 가져온다
@@ -689,7 +809,7 @@ export const ops = {
 };
 
 /* ---------- 4차: 도장판 · 전광판 · 자리 추천 ---------- */
-export const APP_V = "5.0";
+export const APP_V = "8.0";
 /* 도장판 11칸: 1칸은 입장 선물로 미리 찍혀 있다. 게임 한 판 = 도장 하나 */
 export const STAMP = {
   cells: 11,

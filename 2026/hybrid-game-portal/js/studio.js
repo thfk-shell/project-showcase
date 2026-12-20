@@ -2,7 +2,7 @@
 import {
   $, $$, esc, safeImg, icon, LIMITS, MENU_URL, PLAY_TIMES, nf, when, relTime, starRow, avatarHtml, avg, ms, countUp,
   toast, openDialog, confirmBox, copyText, busy, db, auth, TS, media, readGameFile, scanHtml, mountGame, scoreText,
-  scoreItem, ruleSteps, SCORE_UNITS, sigHash, catalogEntry, cardMedia, devHash,
+  scoreItem, ruleSteps, SCORE_UNITS, sigHash, catalogEntry, cardMedia, devHash, autoPubOn,
   AV_PARTS, AV_RE, avKey, avParts, randomAvatar, hasBad, BAD_MSG, nickErr, stickySide, CONTROL
 } from "./lib.js";
 
@@ -550,7 +550,8 @@ function readRule(f) {
 }
 
 /* 점수 신호 확인: 지금 파일 + 점수 규칙으로 끝까지 해서 점수가 제대로 왔는지 */
-const autoPub = (c) => !!(c.S.feat && c.S.feat.autoPub);
+// 바로 공개: 관리자가 켜 두었고 12월 28일 05:00(제출 마감) 전일 때만
+const autoPub = (c) => autoPubOn(c.S.feat);
 async function refreshSig(f) {
   const want = E.html ? await sigHash(E.html, readRule(f)) : "";
   E.sigOk = !!want && E.sig === want;

@@ -1,5 +1,5 @@
 /* 관리자: 홈(상태·단계·할 일·입장 코드) · 검토 · 게임 · 개발자 · 홍보판 · 한줄평 · 데이터 */
-import { $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, runText, catalogEntry, cardMedia, devHash, ruleShort, rankOffFor, scoreItem, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV, ops, FEAT_DEFAULT, rankList, relTime, SEAT, mountLabCode, LAB_ROT, TAG, CONTROL } from "./lib.js";
+import { $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, runText, catalogEntry, cardMedia, devHash, ruleShort, rankOffFor, scoreItem, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV, ops, FEAT_DEFAULT, rankList, relTime, SEAT, mountLabCode, LAB_ROT, TAG, CONTROL, AUTO_PUB_END, autoPubOn } from "./lib.js";
 const SITE_URL = "https://thfk-shell.github.io/project-showcase/2026/hybrid-game-portal/";
 /* 관리자 홈 '화면 바로가기': 주소를 외우지 않고 각 화면으로 (관리자 계정은 운영 화면도 바로 열려요) */
 const JUMPS = [
@@ -51,7 +51,10 @@ export function render(app, ctx) {
     return;
   }
   const tab = TABS.some((t) => t[0] === r.b) ? r.b : "ops";
-  C = { S, ctx, tab };
+  if (S.unmount) { const u = S.unmount; S.unmount = null; try { u(); } catch (e) {} }
+  C = { S, ctx, tab, subs: [] };
+  S.unmountFor = "admin/" + r.b;
+  S.unmount = () => { (C && C.subs || []).forEach((u) => { try { u(); } catch (e) {} }); S.onFeat = null; };
   app.innerHTML = header() + `<main class="console" id="main"><div class="wrap">
     <div class="console-head"><div><h1>관리자</h1><p>${esc(TAB_HINT[tab])}</p></div></div>
     <nav class="tabs" aria-label="관리 메뉴">${TABS.map(([k, l, ic]) => `<a href="#/admin/${k}" ${k === tab ? 'aria-current="page"' : ""}>${icon(ic)}${l}${k === "review" ? '<span class="cnt" data-rq hidden></span>' : ""}</a>`).join("")}</nav>
@@ -67,11 +70,21 @@ const fail = (box, e) => { box.innerHTML = `<p class="note danger">${icon("alert
 function code4() { const a = new Uint32Array(1); crypto.getRandomValues(a); return String(1000 + (a[0] % 9000)); }
 
 /* ---------- 홈: 지금 상태 · 발표회 단계 · 할 일 · 입장 코드 · 문구 설정 ---------- */
+/* 8차: 단계를 고르면 방문자 화면 + 운영 스위치를 미리 정해 둔 값으로 '한 벌' 다시 맞춘다.
+   그 단계에서 스위치를 바꿨어도, 다른 단계에 갔다가 돌아오면 아래 값으로 돌아간다.
+   (그대로 두는 것: 게임별 랭킹 끄기 · 문구 · 마감 시각 · 코드 · 홍보판) */
+const FEAT_BASE = { rankDup: false, devPlay: false, sfx: true, rewardTop: 3, rewardCap: 2, rankHide: false };
 const PHASES = [
-  { k: "prep", n: 1, t: "준비 중", when: "공개 전", ic: "wrench", cfg: { siteOpen: false, playMode: "dev" }, see: ["모두에게 '서버 점검 중' 화면이 보여요", "관리자만 들어올 수 있어요"] },
-  { k: "promo", n: 2, t: "홍보 기간", when: "지금 ~ 12월 29일", ic: "megaphone", cfg: { siteOpen: true, playMode: "dev" }, see: ["누구나 게임을 구경해요", "플레이는 개발자만 (방문자는 안내 문구)"] },
-  { k: "day", n: 3, t: "발표회 당일", when: "12월 30일", ic: "monitor", cfg: { siteOpen: true, playMode: "lab" }, see: ["학번·이름·입장 코드로 입장해요", "별점을 남기면 다음 사람 차례"] },
-  { k: "open", n: 4, t: "모두에게 공개", when: "발표회 뒤", ic: "users", cfg: { siteOpen: true, playMode: "all" }, see: ["입장 없이 누구나 플레이해요", "별점·한줄평도 누구나 남겨요"] }
+  { k: "prep", n: 1, t: "준비 중", when: "공개 전", ic: "wrench", cfg: { siteOpen: false, playMode: "dev" }, feat: { ...FEAT_BASE, rankOn: false, seatOn: false, rvHide: false, autoPub: false }, see: ["모두에게 '서버 점검 중' 화면이 보여요", "관리자만 들어올 수 있어요"] },
+  { k: "promo", n: 2, t: "홍보 기간", when: "12월 22일 ~ 29일", ic: "megaphone", cfg: { siteOpen: true, playMode: "dev" }, feat: { ...FEAT_BASE, rankOn: false, seatOn: false, rvHide: false, autoPub: true }, see: ["누구나 게임을 구경해요", "플레이는 개발자만 (방문자는 안내 문구)"] },
+  { k: "day", n: 3, t: "발표회 당일", when: "12월 30일 (21일 마무리 테스트)", ic: "monitor", cfg: { siteOpen: true, playMode: "lab" }, feat: { ...FEAT_BASE, rankOn: true, seatOn: true, rvHide: true, autoPub: false }, see: ["학번·이름·입장 코드로 입장해요", "별점을 남기면 다음 사람 차례"] },
+  { k: "open", n: 4, t: "모두에게 공개", when: "발표회 뒤", ic: "users", cfg: { siteOpen: true, playMode: "all" }, feat: { ...FEAT_BASE, rankOn: true, seatOn: false, rvHide: false, autoPub: false }, see: ["입장 없이 누구나 플레이해요", "별점·한줄평도 누구나 남겨요"] }
+];
+/* 단계마다 맞춰지는 스위치를 짧게 */
+const presetLines = (f) => [
+  f.rankOn ? "랭킹 켬" : "랭킹 끔", f.seatOn ? "좌석 자동 표시 켬" : "좌석 표시 끔",
+  f.rvHide ? "별점·한줄평 숨김(2교시쯤 공개)" : "별점·한줄평 보임", f.autoPub ? "바로 공개 (12/28 05:00까지)" : "검토 후 공개",
+  "개발자 계정 플레이 끔", `추가 간식 ${f.rewardTop}등까지 · 1인 ${f.rewardCap}개`, "효과음 켬"
 ];
 const phaseOf = (c) => (!c.siteOpen ? "prep" : c.playMode === "lab" ? "day" : c.playMode === "all" ? "open" : "promo");
 function recommendedPhase() { const d = toKstInput(new Date()).slice(0, 10); return d < "2026-12-30" ? "promo" : d === "2026-12-30" ? "day" : "open"; }
@@ -122,10 +135,7 @@ async function opsTab(box) {
         <div class="c3"><div class="c3-h"><b><span class="c3-n">3</span>운영 코드</b><span>운영 부원 · <b>운영 주소</b>(#/staff)와 <b>자리 설정</b>(#/seat)에서만 · 학생에게 보이지 않게</span></div>
           <div class="row-acts c3-row"><b class="code-mid num" data-scode3>${esc(priv.staffCode || "없음")}</b><button type="button" class="btn sm" data-newscode3>${icon("refresh")}${priv.staffCode ? "새로 바꾸기" : "만들기"}</button></div></div>
       </div>
-      <div class="card panel sw-card"><h2>${icon("bolt")}공개 · 평가 스위치 <small>누르면 바로 바뀌어요</small></h2>
-        <label class="switch-row"><input type="checkbox" data-sw="autoPub" ${C.S.feat.autoPub ? "checked" : ""}><span><b>바로 공개</b><small>끄면(기본) <b>검토 후 공개</b>: 개발자가 '검토 요청' → 관리자가 확인하고 공개. 켜면 개발자가 '공개하기'로 바로 공개하고 관리자에게 알림이 와요. 이전 공개본은 '검토' 탭에서 되돌릴 수 있어요. 마감 시각이 지나면 둘 다 잠겨요.</small></span></label>
-        <label class="switch-row"><input type="checkbox" data-sw="rvHide" ${C.S.feat.rvHide ? "checked" : ""}><span><b>평가 숨기기</b><small>켜면 방문자 화면에서 별점·한줄평이 안 보여요. 평가는 계속 저장되고, 끄면 그동안 쌓인 평가(이전 날 것까지)가 모두 보여요.</small></span></label>
-      </div>
+      <div class="card panel sw-card"><h2>${icon("bolt")}공개 · 숨기기 <small>누를 때마다 바뀌어요</small></h2><div data-sw></div></div>
       <div class="card panel qr-card"><h2>${icon("megaphone")}홍보용 QR 코드 <small>홍보지·포스터에 넣어요</small></h2>
         <div class="qr-row"><img class="qr-img" src="assets/qr.png" alt="게임 포털 주소 QR 코드" width="112" height="112">
           <div><p>휴대폰 카메라로 찍으면 이 포털 첫 화면이 열려요.</p>
@@ -141,7 +151,8 @@ async function opsTab(box) {
         <label class="field"><span>플레이가 막혔을 때 문구 <small>'홍보 기간'에 방문자가 플레이를 누르면 보여요</small></span><input class="input" name="lockMessage" maxlength="${LIMITS.lockMessage}" value="${esc(cfg.lockMessage || "")}" autocomplete="off"></label>
         <label class="field"><span>컴퓨터실 이용 규칙 <small>'발표회 당일'에 화면 아래 알림창으로 떠요 · 한 줄에 하나씩, 최대 5줄</small></span><textarea class="textarea" name="rulesText" maxlength="${LIMITS.rulesText}" rows="4">${esc(cfg.rulesText || DEFAULT_RULES)}</textarea></label></fieldset>
       <fieldset class="set-sec" id="deadline"><legend>개발자 수정 마감 <span class="chip" data-dday>${esc(dday(lock))}</span></legend>
-        <label class="field" style="max-width:320px"><span>이 시각부터 개발자는 게임을 고칠 수 없어요 (한국 시간)</span><input class="input" type="datetime-local" name="devLockAt" value="${toKstInput(lock)}"></label></fieldset>
+        <label class="field" style="max-width:320px"><span>이 시각부터 개발자는 게임을 고칠 수 없어요 (한국 시간)</span><input class="input" type="datetime-local" name="devLockAt" value="${toKstInput(lock)}"></label>
+        <p class="mini-hint">확정 일정: 12월 28일 05:00 게임 제출 마감. '바로 공개'는 이 칸과 상관없이 그 시각에 끝나요. 마감을 뒤로 미루면 그 사이 고친 게임은 <b>검토 후 공개</b>로 받아요.</p></fieldset>
       <div class="savebar" data-savebar hidden><span>${icon("alert")}저장하지 않은 변경이 있어요</span><span class="grow"></span><button type="button" class="btn ghost" data-undo>되돌리기</button><button class="btn primary" type="submit">${icon("check")}저장</button></div>
     </form>
     <details class="card panel guide"><summary>${icon("book")}처음이라면: 관리자 화면 쓰는 순서</summary>
@@ -163,19 +174,28 @@ async function opsTab(box) {
       <h2 class="st-h">${icon("bolt")}발표회 단계 <small>누르면 바로 바뀌어요</small></h2>
       <div class="phases" role="group" aria-label="발표회 단계">${PHASES.map((p) => `<button type="button" class="pz${p.k === ph ? " on" : ""}" data-phase="${p.k}" aria-pressed="${p.k === ph}">
         <span class="pz-top"><span class="pz-n num">${p.n}</span><span class="pz-ic">${icon(p.ic)}</span>${p.k === ph ? '<span class="pz-tag now">지금</span>' : p.k === rec ? '<span class="pz-tag rec">오늘 추천</span>' : ""}</span>
-        <b>${esc(p.t)}</b><span class="pz-when">${esc(p.when)}</span><ul>${p.see.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></button>`).join("")}</div>`;
+        <b>${esc(p.t)}</b><span class="pz-when">${esc(p.when)}</span><ul>${p.see.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
+        <span class="pz-set">${esc(presetLines(p.feat).slice(0, 4).join(" · "))}</span>${p.k === ph ? `<span class="pz-redo">${icon("refresh")}누르면 기본값으로 되돌려요</span>` : ""}</button>`).join("")}</div>`;
   };
   drawTop();
   C.S.onCfg = (c) => { if (!c || !document.contains(top)) return; cur = { siteOpen: !!c.siteOpen, playMode: c.playMode || "dev" }; drawTop(); };
   top.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-phase]"); if (!b) return;
-    const P = PHASES.find((p) => p.k === b.dataset.phase);
-    if (P.k === phaseOf(cur)) { toast(`이미 '${P.t}' 단계예요`); return; }
+    const P = PHASES.find((p) => p.k === b.dataset.phase), same = P.k === phaseOf(cur);
     const warn = P.k === "prep" ? "방문자는 아무도 들어올 수 없게 돼요." : P.k === "day" ? "방문자는 입장 코드가 있어야 플레이할 수 있어요. 입장 코드를 컴퓨터실 화면에 띄워 주세요." : P.k === "open" ? "누구나 입장 없이 플레이하고 별점을 남길 수 있어요." : "누구나 구경할 수 있고, 플레이는 개발자만 할 수 있어요.";
-    if (!(await confirmBox(`'${P.t}' 단계로 바꿀까요?`, esc(warn), { ok: "바꾸기", danger: P.k === "prep" }))) return;
+    const list = `<ul class="preset-list">${presetLines(P.feat).map((l) => `<li>${esc(l)}</li>`).join("")}</ul><p class="mini-hint">그대로 두는 것: 게임별 랭킹 끄기 · 문구 · 마감 시각 · 코드 · 홍보판</p>`;
+    if (!(await confirmBox(same ? `'${P.t}' 기본 설정으로 되돌릴까요?` : `'${P.t}' 단계로 바꿀까요?`, (same ? "이 단계에서 바꾼 스위치가 모두 아래 값으로 돌아가요." : esc(warn) + " 스위치도 이 단계의 기본값으로 한 번에 맞춰져요.") + list, { ok: same ? "되돌리기" : "바꾸기", danger: P.k === "prep" && !same }))) return;
     busy(b, true, "바꾸는 중…");
-    try { await db.doc("portal/config").update({ ...P.cfg, updatedAt: TS() }); cur = { ...P.cfg }; drawTop(); toast(`'${P.t}' 단계로 바꿨어요. 방문자 화면에 바로 반영돼요.`); }
-    catch (err) { busy(b, false); toast("바꾸지 못했어요", true); }
+    try {
+      try { await ops.applyPhase(P.cfg, P.feat); }
+      catch (err) {
+        if (!(err && err.code === "permission-denied")) throw err;
+        // 8차 규칙 게시 전: 새 스위치(랭킹 숨기기) 없이 적용
+        const { rankHide, ...old } = P.feat; await ops.applyPhase(P.cfg, old); toast("8차 보안 규칙을 게시하면 '랭킹 숨기기'까지 함께 맞춰져요", true);
+      }
+      cur = { ...P.cfg }; drawTop(); toast(same ? `'${P.t}' 기본 설정으로 되돌렸어요` : `'${P.t}' 단계로 바꿨어요. 방문자 화면에 바로 반영돼요.`);
+    }
+    catch (err) { busy(b, false); toast("바꾸지 못했어요 (" + ((err && err.code) || "오류") + ")", true); }
   });
   // 할 일 (숫자를 못 불러와도 나머지 화면은 그대로)
   (async () => {
@@ -226,15 +246,42 @@ async function opsTab(box) {
     if (!/^0\d{4}$/.test(v)) return toast("선생님 번호는 0으로 시작하는 5자리 숫자예요 (학번과 겹치지 않게)", true);
     try { await savePriv({ guestCode: v }); priv.guestCode = v; $("[data-guest-now]", box).textContent = v; toast("선생님 번호를 바꿨어요"); } catch (err) { toast("저장하지 못했어요", true); }
   });
-  // 공개 · 평가 스위치 (7차 규칙)
-  $$("[data-sw]", box).forEach((el) => el.addEventListener("change", async () => {
-    const k = el.dataset.sw, on = el.checked;
-    const msg = k === "autoPub" ? (on ? ["바로 공개로 바꿀까요?", "개발자가 검토 없이 바로 공개할 수 있어요. 공개되면 여기 '할 일'과 '검토' 탭에 알림이 떠요."] : ["검토 후 공개로 바꿀까요?", "이제부터 개발자는 '검토 요청'만 할 수 있어요. 이미 공개된 게임은 그대로예요."])
-      : (on ? ["평가를 숨길까요?", "방문자 화면에서 별점·한줄평이 사라져요. 평가는 계속 저장돼요."] : ["평가를 모두 보이게 할까요?", "그동안 쌓인 별점·한줄평이 모든 화면에 바로 보여요."]);
-    if (!(await confirmBox(msg[0], msg[1], { ok: "바꾸기" }))) { el.checked = !on; return; }
-    try { await ops.setFeat({ [k]: on }); toast("바꿨어요. 방문자 화면에 바로 반영돼요."); }
-    catch (err) { el.checked = !on; toast(err && err.code === "permission-denied" ? "7차 보안 규칙을 게시해야 이 스위치를 쓸 수 있어요" : "바꾸지 못했어요", true); }
-  }));
+  // 공개 · 숨기기 (8차): 버튼 하나가 '숨기기 ↔ 보이기'를 오간다
+  const swBox = $("[data-sw]", box);
+  const drawSw = () => {
+    if (!document.contains(swBox)) return;
+    const F = { ...FEAT_DEFAULT, ...C.S.feat }, past = Date.now() >= AUTO_PUB_END, ap = autoPubOn(F), allHid = !!(F.rankHide && F.rvHide);
+    const row = (k, t, hid, d) => `<div class="tg-row"><span class="tg-t"><b>${t}</b><span class="tg-st ${hid ? "off" : "on"}">${icon(hid ? "eyeoff" : "eye")}${hid ? "숨김" : "보이는 중"}</span><small>${d}</small></span><button type="button" class="btn sm${hid ? " primary" : ""}" data-tg="${k}" aria-label="${t} ${hid ? "보이기" : "숨기기"}">${icon(hid ? "eye" : "eyeoff")}${hid ? "보이기" : "숨기기"}</button></div>`;
+    swBox.innerHTML = `<div class="tg-row"><span class="tg-t"><b>게임 공개 방식</b><span class="tg-st ${ap ? "on" : "off"}">${ap ? icon("bolt") + "바로 공개" : icon("check") + "검토 후 공개"}</span>
+        <small>${past ? "12월 28일 05:00 제출 마감이 지나서 <b>검토 후 공개</b>로 바뀌었어요. 마감 뒤 수정은 관리자가 확인하고 공개해요." : "바로 공개: 개발자가 '공개하기'로 바로 공개하고 관리자에게 알림이 와요 (이전 공개본은 '검토' 탭에서 되돌려요). 검토 후 공개: 관리자가 확인하고 공개. <b>12월 28일 05:00</b>에 저절로 검토 후 공개로 바뀌어요."}</small></span>
+        ${past ? "" : `<button type="button" class="btn sm" data-tg="autoPub">${ap ? "검토 후 공개로" : "바로 공개로"}</button>`}</div>
+      ${row("rankHide", "랭킹", !!F.rankHide, `숨기면 랭킹 메뉴·게임 랭킹·전광판이 가려져요. 기록은 계속 쌓여요.${F.rankOn ? "" : " (지금은 랭킹 기능이 꺼져 있어요 · '랭킹·좌석' 탭)"}`)}
+      ${row("rvHide", "별점·한줄평", !!F.rvHide, "숨겨도 평가는 계속 저장돼요. 보이면 그동안 쌓인 평가가 한꺼번에 보여요.")}
+      <div class="tg-all"><button type="button" class="btn${allHid ? " primary" : ""}" data-tg="all">${icon(allHid ? "eye" : "eyeoff")}${allHid ? "전체 보이기" : "전체 숨기기"}</button><small>랭킹과 별점·한줄평을 한 번에 ${allHid ? "보이게" : "숨겨요"}</small></div>`;
+  };
+  drawSw();
+  C.S.onFeat = () => drawSw();
+  swBox.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-tg]"); if (!b) return;
+    const F = { ...FEAT_DEFAULT, ...C.S.feat }, k = b.dataset.tg;
+    let part;
+    if (k === "autoPub") {
+      const on = !autoPubOn(F);
+      const msg = on ? ["바로 공개로 바꿀까요?", "개발자가 검토 없이 바로 공개할 수 있어요. 공개되면 '할 일'과 '검토' 탭에 알림이 떠요. 12월 28일 05:00에 저절로 검토 후 공개로 돌아가요."] : ["검토 후 공개로 바꿀까요?", "이제부터 개발자는 '검토 요청'만 할 수 있어요. 이미 공개된 게임은 그대로예요."];
+      if (!(await confirmBox(msg[0], msg[1], { ok: "바꾸기" }))) return;
+      part = { autoPub: on };
+    } else if (k === "all") { const hide = !(F.rankHide && F.rvHide); part = { rankHide: hide, rvHide: hide }; }
+    else part = { [k]: !F[k] };
+    busy(b, true, "바꾸는 중…");
+    try {
+      await ops.setFeat(part);
+      const v = Object.values(part)[0];
+      toast(k === "autoPub" ? "바꿨어요. 개발자 스튜디오에 바로 반영돼요." : `${k === "all" ? "랭킹과 별점·한줄평을" : k === "rankHide" ? "랭킹을" : "별점·한줄평을"} ${v ? "숨겼어요" : "다시 보이게 했어요"}`);
+    } catch (err) {
+      busy(b, false);
+      toast(err && err.code === "permission-denied" ? ("rankHide" in part ? "8차 보안 규칙을 게시해야 '랭킹 숨기기'를 쓸 수 있어요" : "저장이 거부됐어요. 최신 보안 규칙(8차)을 게시했는지 확인해 주세요") : "바꾸지 못했어요 (" + ((err && err.code) || "오류") + ")", true);
+    }
+  });
   $("[data-newscode3]", box).addEventListener("click", async (e) => {
     if (priv.staffCode && !(await confirmBox("운영 코드를 새로 만들까요?", "이미 등록된 운영 기기는 그대로 쓸 수 있어요. 새 기기만 새 코드를 넣어요.", { ok: "새로 만들기" }))) return;
     const code = code6(), btn = e.currentTarget; busy(btn, true, "만드는 중…");
@@ -639,9 +686,9 @@ async function live(box) {
     <div class="ad-grid">
       <form class="card panel" data-feat novalidate>
         <h2>${icon("bolt")}기능 켜기</h2>
-        <label class="switch-row"><input type="checkbox" name="rankOn" ${F.rankOn ? "checked" : ""}><span><b>랭킹 보이기</b><small>위쪽 메뉴에 '랭킹'이 생기고, 게임 상세에 TOP 10이 보여요. 꺼 두어도 기록은 계속 쌓여요.</small></span></label>
+        <label class="switch-row"><input type="checkbox" name="rankOn" ${F.rankOn ? "checked" : ""}><span><b>랭킹 기능 켜기</b><small>위쪽 메뉴에 '랭킹'이 생기고, 게임 상세에 TOP 10이 보여요. 꺼 두어도 기록은 계속 쌓여요. 잠깐 가리기만 하려면 '홈'의 '랭킹 숨기기' 버튼을 써요.</small></span></label>
         <label class="switch-row"><input type="checkbox" name="rankDup" ${F.rankDup ? "checked" : ""}><span><b>한 사람 여러 기록 보이기</b><small>끄면(기본) 같은 학생은 가장 좋은 기록 하나만 랭킹에 올라가요. 켜면 같은 사람의 기록도 여러 줄 보여요.</small></span></label>
-        <label class="switch-row"><input type="checkbox" name="devPlay" ${F.devPlay ? "checked" : ""}><span><b>개발자 계정으로 플레이 허용</b><small>컴퓨터실 모드에서도 개발자가 학교 계정으로 바로 게임을 해 볼 수 있어요. 개발자 계정 기록은 랭킹·도장에 들어가지 않아요.</small></span></label>
+        <label class="switch-row"><input type="checkbox" name="devPlay" ${F.devPlay ? "checked" : ""}><span><b>개발자 계정으로 플레이 허용</b><small>컴퓨터실 모드에서도 '개발자 로그인'을 한 개발자가 바로 게임을 해 볼 수 있어요. 이때 기록도 랭킹에 들어가요 (한 사람 최고 기록 하나). 추가 간식·도장은 입장한 학생만이에요.</small></span></label>
         <label class="switch-row"><input type="checkbox" name="sfx" ${F.sfx !== false ? "checked" : ""}><span><b>포털 효과음</b><small>버튼·별점·입장 효과음이에요. 발표회 당일에도 켜져 있어요 (학교 PC는 원래 소리가 꺼져 있어서 PC마다 조절해요). 끄면 모든 화면에서 소리가 안 나요.</small></span></label>
         <label class="switch-row"><input type="checkbox" name="seatOn" ${F.seatOn ? "checked" : ""}><span><b>좌석 자동 표시</b><small>자리 번호를 정해 둔 컴퓨터실 PC에서 학생이 입장하면 '사용 중', 별점까지 끝내면 '빈자리'로 바뀌어요.</small></span></label>
         <fieldset class="set-sec"><legend>랭킹 추가 간식 <small>컴퓨터실에서 입장한 학생만</small></legend>
@@ -663,6 +710,11 @@ async function live(box) {
           <button type="button" class="btn danger sm" data-dropall hidden>${icon("logout")}모두 내보내기</button></div>
       </div>
     </div>
+    <section class="card panel" id="seatlink"><h2>${icon("seat")}자리 ↔ 컴퓨터 연결 <small data-lcount></small></h2>
+      <p>자리 번호를 정한 컴퓨터는 그 자리에 묶여요 (한 자리에 컴퓨터 하나, 컴퓨터 하나에 자리 하나). 컴퓨터를 바꿨거나 번호를 잘못 눌렀다는 보고가 오면, 여기서 그 자리의 연결을 풀고 그 컴퓨터에서 다시 정하게 해 주세요. 연결을 풀면 그 컴퓨터의 자리 번호는 1분 안에 저절로 지워져요.</p>
+      <div class="link-grid" data-links><span class="skel" style="height:60px"></span></div>
+      <div class="row-acts" style="margin-top:12px"><button type="button" class="btn danger sm" data-unall hidden>${icon("trash")}연결 모두 풀기</button></div>
+      <p class="mini-hint">학교 컴퓨터는 껐다 켜면 브라우저 기록이 지워질 수 있어요. 그러면 그 컴퓨터는 자리를 잃고, 자리는 '이미 연결됨'으로 남아요 → 그 자리만 풀어 주면 돼요. 12월 21일 테스트 뒤에는 '연결 모두 풀기'를 한 번 눌러 두세요.</p></section>
     <section class="card panel"><h2>${icon("podium")}게임별 랭킹 끄기 <small>누르면 바로 바뀌어요</small></h2>
       <p>같은 최고 점수가 너무 많아 순위를 가릴 수 없는 게임은 랭킹을 꺼요. 꺼도 도장은 받을 수 있고, 플레이 전에 사과 안내가 보여요. 꺼 둔 동안의 기록은 랭킹에 들어가지 않아요.</p>
       ${gl.length ? `<ul class="roff-list">${gl.map((g) => `<li><label class="switch-row"><input type="checkbox" data-roff="${esc(g.id)}" ${rankOffFor(F, g.id) ? "checked" : ""}><span><b>${esc(g.title)} 랭킹 끄기</b><small>${esc(ruleShort(g.scoreRule || { better: "high" }))}</small></span></label></li>`).join("")}</ul>` : `<p class="empty-line">공개된 게임이 없어요</p>`}</section>
@@ -690,6 +742,31 @@ async function live(box) {
     e.preventDefault(); const btn = $("button[type=submit]", ff); busy(btn, true, "저장하는 중…");
     try { await ops.saveFeatures({ rankOn: ff.rankOn.checked, seatOn: ff.seatOn.checked, rewardTop: Number(ff.rewardTop.value), rewardCap: Number(ff.rewardCap.value), rankDup: ff.rankDup.checked, devPlay: ff.devPlay.checked, sfx: ff.sfx.checked }).then((v) => { busy(btn, false); toast(v === "v4" ? "저장했어요. 단, 새 스위치 3개(여러 기록·개발자 플레이·효과음)는 5차 보안 규칙을 게시해야 저장돼요." : "저장했어요. 방문자 화면에 바로 반영돼요.", v === "v4"); }); }
     catch (err) { busy(btn, false); toast("저장하지 못했어요 (" + ((err && err.code) || "오류") + ")", true); }
+  });
+  // 자리 ↔ 컴퓨터 연결 (8차 규칙)
+  const lg = $("[data-links]", box), unall = $("[data-unall]", box);
+  let links = {};
+  const drawLinks = () => {
+    const ns = Array.from({ length: SEAT.count }, (_, i) => i + 1).concat(Object.keys(links).map(Number).filter((n) => n > SEAT.count)).sort((a, b) => a - b);
+    const nOn = Object.keys(links).length;
+    $("[data-lcount]", box).textContent = `${nOn}자리 연결됨`;
+    unall.hidden = !nOn;
+    lg.innerHTML = ns.map((n) => { const x = links[n]; return `<div class="lk${x ? " on" : ""}"><b class="num">${n}</b>${x ? `<small>기기 ${esc(String(x.dev || "").slice(0, 4))} · ${esc(relTime(x.at))}</small><button type="button" class="btn sm ghost" data-unlink="${n}" aria-label="${n}번 자리 연결 풀기">풀기</button>` : `<small>연결 없음</small>`}</div>`; }).join("");
+  };
+  C.subs.push(ops.watchSeatLinks((m) => { links = m; if (document.contains(lg)) drawLinks(); }, (err) => {
+    if (document.contains(lg)) lg.innerHTML = `<p class="note warn">${icon("alert")}<span>${err && err.code === "permission-denied" ? "8차 보안 규칙을 게시해야 자리 연결을 볼 수 있어요." : "불러오지 못했어요."}</span></p>`;
+  }));
+  lg.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-unlink]"); if (!b) return;
+    const n = Number(b.dataset.unlink);
+    if (!(await confirmBox(`${n}번 자리 연결을 풀까요?`, "그 컴퓨터의 자리 번호가 지워지고, 아무 컴퓨터에서나 다시 이 자리로 정할 수 있게 돼요.", { ok: "연결 풀기" }))) return;
+    busy(b, true, "");
+    try { await ops.unlinkSeat(n); toast(`${n}번 자리 연결을 풀었어요`); } catch (err) { busy(b, false); toast("풀지 못했어요 (" + ((err && err.code) || "오류") + ")", true); }
+  });
+  unall.addEventListener("click", async () => {
+    if (!(await confirmBox("자리 연결을 모두 풀까요?", "모든 컴퓨터의 자리 번호가 지워져요. 발표회 날 아침에 자리를 처음부터 다시 정할 때만 눌러 주세요.", { ok: "모두 풀기", danger: true }))) return;
+    busy(unall, true, "푸는 중…");
+    try { const n = await ops.unlinkAllSeats(); busy(unall, false); toast(`${n}자리 연결을 풀었어요`); } catch (err) { busy(unall, false); toast("풀지 못했어요", true); }
   });
   // 게임별 랭킹 끄기 (7차 규칙)
   $$("[data-roff]", box).forEach((el) => el.addEventListener("change", async () => {

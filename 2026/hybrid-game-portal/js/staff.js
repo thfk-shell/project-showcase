@@ -1,6 +1,6 @@
 /* 안내 부원 운영 화면 (#/staff): 좌석·대기 줄 · 앞문(도장·키캡·추가 간식) · 준비 점검 · 이 기기
    + 좌석 PC 빠른 설정 (#/seat → 숫자판, 또는 #/seat/9). 운영 코드로 등록한 기기와 관리자 계정만 쓸 수 있다. 학번·이름은 이 화면에 나오지 않는다 */
-import { $, $$, esc, safeImg, icon, nf, scoreText, runText, relTime, toast, openDialog, confirmBox, busy, auth, ops, SEAT, STAMP, APP_V, mySeat, setMySeat, elapsedMin, ms, pickSeats, whoKey } from "./lib.js";
+import { $, $$, esc, safeImg, icon, nf, scoreText, runText, relTime, toast, openDialog, confirmBox, busy, auth, ops, SEAT, STAMP, APP_V, mySeat, setMySeat, elapsedMin, ms, pickSeats, whoKey, seatLinked } from "./lib.js";
 
 const TABS = [["", "좌석·대기", "seat"], ["door", "앞문", "stamp"], ["ready", "준비 점검", "list"], ["device", "이 기기", "monitor"]];
 const STATE = { free: "빈자리", held: "안내 중", busy: "사용 중", off: "사용 안 함" };
@@ -77,6 +77,46 @@ function joinView(app, ctx) {
   });
 }
 
+/* ---------- 자리 연결 (8차) ----------
+   자리 번호를 정할 때 서버에 '이 자리 = 이 컴퓨터'를 남긴다. 운영 코드를 확인한 상태(운영 기기)에서만 된다.
+   이미 다른 컴퓨터가 쓰는 자리, 또는 이미 다른 자리로 정해진 컴퓨터면 막고 '관리자에게 알려 주세요' 안내.
+   관리자 계정이면 그 자리에서 연결을 풀고 다시 정할 수 있다 */
+async function claimSeat(n, isAdminNow) {
+  for (let tries = 0; tries < 3; tries++) { // 관리자: 자리 쪽 · 컴퓨터 쪽 연결을 차례로 풀 수 있게 3번까지
+    let res;
+    try { res = await ops.bindSeat(n); }
+    catch (ex) {
+      if (ex && (ex.code === "seat-taken" || ex.code === "pc-has-seat")) {
+        const fix = await seatProblem(ex, n, isAdminNow);
+        if (fix && tries < 2) { await ops.unlinkSeat(ex.code === "seat-taken" ? n : ex.seat); if (ex.code === "pc-has-seat") setMySeat(0); continue; }
+        return false;
+      }
+      throw ex;
+    }
+    if (!setMySeat(n)) { const e = new Error("storage"); e.code = "storage"; throw e; }
+    if (res === "old-rules") toast("8차 보안 규칙 게시 전이라 자리 중복 확인은 건너뛰었어요", true);
+    return true;
+  }
+  return false;
+}
+function seatProblem(ex, n, isAdminNow) {
+  if (ex.code === "seat-taken") {
+    const t = ex.at ? ` (${relTime(ex.at)} 연결)` : "";
+    return confirmBox("이미 선택된 자리예요",
+      `<b class="num">${n}번</b> 자리는 이미 다른 컴퓨터와 연결되어 있어요${esc(t)}. 먼저 모니터에 붙은 번호표를 다시 확인해 주세요.<br><br>`
+      + (isAdminNow ? "관리자 계정이에요. 연결을 풀고 <b>이 컴퓨터</b>를 이 자리로 정할 수 있어요. 원래 컴퓨터의 자리 번호는 1분 안에 지워져요."
+        : `번호가 맞는데도 이 창이 뜨면, 컴퓨터가 바뀌었거나 다시 켜지면서 연결이 꼬인 거예요. <b>관리자에게 “${n}번 자리 연결이 꼬였어요”라고 알려 주세요.</b> 관리자가 연결을 풀면 다시 정할 수 있어요.`),
+      isAdminNow ? { ok: "연결 풀고 이 컴퓨터로 정하기", cancel: "그만두기", danger: true } : { ok: "알겠어요", cancel: "" }).then((v) => isAdminNow && v);
+  }
+  const m = ex.seat;
+  return confirmBox("이 컴퓨터는 이미 자리가 있어요",
+    `이 컴퓨터는 이미 <b class="num">${m}번</b> 자리로 연결되어 있어요. 컴퓨터 하나는 자리 하나만 가질 수 있어요.<br><br>`
+    + (isAdminNow ? `관리자 계정이에요. ${m}번 연결을 풀고 <b class="num">${n}번</b>으로 바꿀 수 있어요.`
+      : `${m}번이 맞으면 그대로 두면 돼요. 정말 바꿔야 하면 <b>관리자에게 “${m}번 컴퓨터를 ${n}번으로 바꿔 주세요”라고 알려 주세요.</b>`),
+    isAdminNow ? { ok: `${n}번으로 바꾸기`, cancel: "그만두기" } : { ok: "알겠어요", cancel: "" }).then((v) => isAdminNow && v);
+}
+const seatErr = (ex) => ex && ex.code === "storage" ? "이 브라우저에 저장하지 못했어요. 시크릿 창이 아닌지 확인해 주세요." : "자리를 정하지 못했어요 (" + ((ex && ex.code) || "오류") + "). 인터넷 연결을 확인하고 다시 해 주세요.";
+
 /* ---------- 좌석 PC 빠른 설정: 주소 #/seat/9 → 운영 코드 확인 후 이 컴퓨터를 9번 자리로 ---------- */
 /* 다 정한 뒤 화면. auto: 몇 초 뒤 학생용 입장 화면으로 저절로 (좌석 PC는 운영 기기로 남지 않는다) */
 const SEAT_AUTO = 4;
@@ -87,7 +127,7 @@ function seatDone(app, ctx, n, auto) {
     <h1>이 컴퓨터는 ${n}번 자리예요</h1>
     <p>입장한 학생이 플레이하면 운영 화면 좌석 지도에서 ${n}번이 '사용 중'으로 바뀌어요.</p>
     ${S.feat.seatOn ? "" : `<p class="note warn">${icon("info")}<span>지금은 좌석 기능이 꺼져 있어요. 관리자가 켜면 자리 번호가 입장 화면에 보여요.</span></p>`}
-    <p class="mini-hint">번호는 이 브라우저에만 저장돼요. 학교 컴퓨터를 다시 켜면 지워질 수 있으니 발표회 날 아침에 운영 화면 '준비 점검'에서 확인해 주세요.</p>
+    <p class="mini-hint">이 자리는 이제 이 컴퓨터와 연결됐어요. 학교 컴퓨터를 다시 켜서 번호가 지워지면, 다시 정할 때 '이미 선택된 자리'가 떠요 → 관리자에게 알려 주세요. 발표회 날 아침에 운영 화면 '준비 점검'에서 확인해 주세요.</p>
     ${auto ? `<p class="seat-auto" aria-live="off"><b class="num" data-left>${SEAT_AUTO}</b>초 뒤에 학생용 입장 화면으로 가요</p>` : ""}
     <a class="btn primary big" href="#/">${icon("check")}<span>입장 화면으로</span></a></div></main>` + footer();
   if (!auto) return;
@@ -118,19 +158,28 @@ function seatPad(app, ctx, isStaffNow) {
       <div class="maint-art">${icon("seat")}</div>
       <h1>이 컴퓨터는 몇 번 자리인가요?</h1>
       <p>모니터에 붙은 번호표와 같은 번호를 눌러 주세요. 누르면 바로 정해져요.</p>
-      ${cur ? `<p class="note">${icon("info")}<span>지금은 <b class="num">${cur}번</b>으로 정해져 있어요. 다른 번호를 누르면 바뀌어요.</span></p>` : ""}
+      ${cur ? `<p class="note">${icon("info")}<span>지금은 <b class="num">${cur}번</b>으로 정해져 있어요. 다른 번호로 바꾸려면 관리자가 연결을 풀어야 해요.</span></p>` : ""}
       <div class="seatpad" role="group" aria-label="자리 번호 고르기">${grid}</div>
-      <p class="mini-hint">점선 칸은 벽 쪽 자리예요. 잘못 눌렀으면 이 주소를 다시 열어 고칠 수 있어요.</p>
-      <div class="gate-foot"><a class="linkbtn" href="#/">정하지 않고 나가기</a></div></div></main>` + footer();
-    $(".seatpad", app).addEventListener("click", (e) => {
-      const b = e.target.closest("[data-n]"); if (!b) return;
+      <p class="mini-hint">점선 칸은 벽 쪽 자리예요. 한 번 정하면 그 자리는 이 컴퓨터와 연결돼요. 잘못 눌렀으면 관리자에게 알려 주세요.</p>
+      <div class="gate-foot"><button type="button" class="linkbtn" data-quit>정하지 않고 나가기</button></div></div></main>` + footer();
+    let going = false;
+    const pad = $(".seatpad", app);
+    $("[data-quit]", app).addEventListener("click", async () => { if (!isStaffNow) await leave(); location.hash = "#/"; });
+    pad.addEventListener("click", async (e) => {
+      const b = e.target.closest("[data-n]"); if (!b || going) return;
       const n = Number(b.dataset.n);
-      if (!setMySeat(n)) return toast("이 브라우저에 저장하지 못했어요. 시크릿 창이 아닌지 확인해 주세요.", true);
-      toast(`이 컴퓨터를 ${n}번 자리로 정했어요`);
-      seatDone(app, ctx, n, !isStaffNow);
+      going = true; pad.setAttribute("aria-busy", "true"); b.classList.add("sp-wait");
+      try {
+        const ok = await claimSeat(n, ctx.isAdmin());
+        if (!ok) { going = false; pad.removeAttribute("aria-busy"); b.classList.remove("sp-wait"); return; }
+        if (!isStaffNow) await leave(); // 코드 확인용 운영 등록은 자리를 정하면 바로 지운다
+        toast(`이 컴퓨터를 ${n}번 자리로 정했어요`);
+        seatDone(app, ctx, n, !isStaffNow);
+      } catch (ex) { going = false; pad.removeAttribute("aria-busy"); b.classList.remove("sp-wait"); toast(seatErr(ex), true); }
     });
     const first = $(".sp-n.sp-cur", app) || $(".sp-n", app); if (first) first.focus({ preventScroll: true });
   };
+  const leave = async () => { S.entering = true; try { await ops.staffLeave(); } catch (e) {} S.user = null; S.role = { kind: "visitor" }; S.entering = false; };
   if (isStaffNow) return padView();
   app.innerHTML = header() + `<main class="gate" id="main">${codeForm("이 컴퓨터의 자리 번호 정하기", "운영 코드를 넣으면 자리 번호를 고르는 숫자판이 나와요. 이 컴퓨터는 운영 기기로 남지 않아요.", "숫자판 열기")}</main>` + footer();
   const f = $("form", app), err = $(".err", f);
@@ -144,8 +193,9 @@ function seatPad(app, ctx, isStaffNow) {
     try {
       ["ks-entered", "ks-who", "ks-seat-on", "ks-me", "ks-snh"].forEach((k) => sessionStorage.removeItem(k));
       await ops.staffJoin(code, "좌석 번호 설정");
-      await ops.staffLeave(); // 코드 확인만 하고 바로 운영 등록을 지운다
-      S.user = null; S.role = { kind: "visitor" }; S.entering = false;
+      // 자리 연결은 운영 코드를 확인한 상태에서만 남길 수 있다 → 숫자를 누를 때까지 잠깐 운영 기기로 둔다
+      // (그동안 S.entering을 켜 둬서, 로그인 변화로 화면이 운영 화면으로 바뀌지 않게 한다. leave()에서 끈다)
+      S.user = auth.currentUser; S.role = { kind: "visitor" };
       padView();
     } catch (ex) {
       try { if (auth.currentUser) await ops.staffLeave(); } catch (_) {}
@@ -164,7 +214,11 @@ function seatSetup(app, ctx, isStaffNow) {
     app.innerHTML = header() + `<main class="gate" id="main"><div class="gate-card card"><div class="maint-art">${icon("alert")}</div><h1>자리 번호를 확인해 주세요</h1><p>주소를 <b class="num">#/seat</b>로만 열면 숫자판에서 고를 수 있어요. 번호를 붙일 때는 <b class="num">#/seat/1</b>부터 <b class="num">#/seat/${SEAT.count}</b>까지예요.</p><a class="btn" href="#/">포털 홈으로</a></div></main>` + footer();
     return;
   }
-  if (isStaffNow) { setMySeat(n); return doneView(); }
+  if (isStaffNow) {
+    app.innerHTML = header() + `<main class="gate" id="main"><div class="gate-card card"><p>${n}번 자리로 정하는 중…</p></div></main>` + footer();
+    claimSeat(n, ctx.isAdmin()).then((ok) => { if (ok) doneView(); else location.hash = "#/staff/device"; }).catch((ex) => { toast(seatErr(ex), true); location.hash = "#/staff/device"; });
+    return;
+  }
   app.innerHTML = header() + `<main class="gate" id="main">${codeForm(`이 컴퓨터를 ${n}번 자리로 정해요`, "운영 코드를 넣으면 이 컴퓨터를 <b class=\"num\">" + n + "번</b> 자리로 정하고, 바로 학생용 입장 화면으로 돌아가요.", `${n}번 자리로 정하기`)}</main>` + footer();
   const f = $("form", app), err = $(".err", f);
   $("[data-labelf]", f).hidden = true;
@@ -176,15 +230,18 @@ function seatSetup(app, ctx, isStaffNow) {
     S.entering = true;
     try {
       ["ks-entered", "ks-who", "ks-seat-on", "ks-me", "ks-snh"].forEach((k) => sessionStorage.removeItem(k));
-      await ops.staffJoin(code, `좌석 ${n}번 설정`);
-      if (!setMySeat(n)) throw Object.assign(new Error("storage"), { code: "storage" });
+      let joined = false;
+      try { await ops.staffJoin(code, `좌석 ${n}번 설정`); joined = true; }
+      catch (ex) { ex.join = true; throw ex; }
+      const ok = joined && (await claimSeat(n, false));
       await ops.staffLeave();
       S.user = null; S.role = { kind: "visitor" }; S.entering = false;
+      if (!ok) { busy(btn, false); err.innerHTML = `${n}번 자리는 정하지 못했어요. 번호표를 확인하고, 맞다면 <b>관리자에게 알려 주세요</b>.`; err.hidden = false; return; }
       doneView(); toast(`이 컴퓨터를 ${n}번 자리로 정했어요`);
     } catch (ex) {
       try { if (auth.currentUser) await ops.staffLeave(); } catch (_) {}
       S.user = null; S.role = { kind: "visitor" }; S.entering = false; busy(btn, false);
-      err.textContent = ex && ex.code === "storage" ? "이 브라우저에 저장하지 못했어요. 시크릿 창이 아닌지 확인해 주세요." : codeErr(ex); err.hidden = false; f.code.focus();
+      err.textContent = ex && ex.join ? codeErr(ex) : seatErr(ex); err.hidden = false; f.code.focus();
     }
   });
 }
@@ -622,7 +679,8 @@ function mainView(app, ctx) {
       <section class="card panel"><h2>${icon("seat")}이 컴퓨터를 좌석 PC로 정하기</h2>
         <p>컴퓨터실 PC마다 한 번씩, 그 컴퓨터에 붙은 번호를 넣어 주세요. 학생이 입장하면 그 자리가 자동으로 '사용 중'이 되고, 별점까지 끝내면 '빈자리'가 돼요.</p>
         <p class="status-line"><span class="chip">${seat ? `지금: <b class="num">${seat}</b>번 자리` : "아직 정하지 않았어요"}</span></p>
-        <form class="row-acts" data-seatf novalidate><input class="input num" name="n" type="number" min="1" max="${SEAT.count}" value="${seat || ""}" inputmode="numeric" aria-label="자리 번호" style="max-width:120px"><button class="btn primary" type="submit">${icon("check")}저장</button>${seat ? `<button class="btn ghost" type="button" data-clear>지우기</button>` : ""}</form>
+        <form class="row-acts" data-seatf novalidate><input class="input num" name="n" type="number" min="1" max="${SEAT.count}" value="${seat || ""}" inputmode="numeric" aria-label="자리 번호" style="max-width:120px"><button class="btn primary" type="submit">${icon("check")}저장</button>${seat && isAdmin() ? `<button class="btn ghost" type="button" data-clear>연결 풀고 지우기</button>` : ""}</form>
+        ${seat && !isAdmin() ? `<p class="mini-hint">${icon("info")} 자리를 바꾸거나 지우려면 관리자에게 알려 주세요. 연결은 관리자만 풀 수 있어요.</p>` : ""}
         <p class="mini-hint">더 빠른 방법: 각 PC 주소창에 <b class="num">${esc(base)}#/seat</b> 를 열고 운영 코드를 넣은 뒤 숫자판에서 자리 번호를 누르면 돼요. 운영 모드는 저절로 끝나요.</p>
         <p class="mini-hint">번호는 이 브라우저에만 저장돼요. 학교 컴퓨터를 다시 켜면 지워질 수 있으니, 발표회 날 아침에 '준비 점검'에서 확인해 주세요. 다 정했으면 아래 '운영 모드 끝내기'를 눌러 입장 화면으로 돌려 두세요.</p></section>
       <section class="card panel"><h2>${icon("tv")}큰 화면</h2><p>컴퓨터실 TV에는 실시간 랭킹 전광판을 띄워요. 새 1~3등과 키캡 지급 때 축하 화면이 떠요.</p>
@@ -630,13 +688,19 @@ function mainView(app, ctx) {
         <h2 style="margin-top:18px">${icon("logout")}운영 모드 끝내기</h2>
         <p>${isAdmin() ? "관리자 계정은 언제나 운영 화면을 쓸 수 있어요. 로그아웃은 오른쪽 위에서 해요." : "이 기기에서 운영 화면을 닫고, 학생용 입장 화면으로 돌아가요. 다시 쓰려면 운영 코드를 넣어요."}</p>
         ${isAdmin() ? "" : `<button class="btn danger" data-leave>${icon("logout")}운영 모드 끝내기</button>`}</section></div>`;
-    $("[data-seatf]", box).addEventListener("submit", (e) => {
-      e.preventDefault(); const n = Number(e.currentTarget.n.value);
+    $("[data-seatf]", box).addEventListener("submit", async (e) => {
+      e.preventDefault(); const n = Number(e.currentTarget.n.value), btn = $("button[type=submit]", e.currentTarget);
       if (!Number.isInteger(n) || n < 1 || n > SEAT.count) return toast(`1~${SEAT.count} 사이 번호를 넣어 주세요`, true);
-      if (!setMySeat(n)) return toast("이 브라우저에 저장하지 못했어요", true);
-      toast(`이 컴퓨터를 ${n}번 자리로 정했어요`); drawDevice();
+      busy(btn, true, "정하는 중…");
+      try { if (await claimSeat(n, isAdmin())) { toast(`이 컴퓨터를 ${n}번 자리로 정했어요`); drawDevice(); } else busy(btn, false); }
+      catch (ex) { busy(btn, false); toast(seatErr(ex), true); }
     });
-    const clr = $("[data-clear]", box); if (clr) clr.addEventListener("click", () => { setMySeat(0); toast("자리 번호를 지웠어요"); drawDevice(); });
+    const clr = $("[data-clear]", box); if (clr) clr.addEventListener("click", async () => {
+      const n = mySeat();
+      if (!(await confirmBox(`${n}번 자리 연결을 풀까요?`, "이 컴퓨터의 자리 번호가 지워지고, 그 자리는 다른 컴퓨터가 쓸 수 있게 돼요.", { ok: "연결 풀기" }))) return;
+      try { if (seatLinked() === n) await ops.unlinkSeat(n); } catch (ex) { if (!(ex && ex.code === "permission-denied")) return toast("풀지 못했어요", true); }
+      setMySeat(0); toast("자리 번호를 지웠어요"); drawDevice();
+    });
     const lv = $("[data-leave]", box); if (lv) lv.addEventListener("click", async () => {
       if (!(await confirmBox("운영 모드를 끝낼까요?", mySeat() ? `이 컴퓨터는 ${mySeat()}번 자리로 남아요. 학생용 입장 화면으로 돌아가요.` : "학생용 화면으로 돌아가요.", { ok: "끝내기" }))) return;
       S.entering = true; await ops.staffLeave(); S.user = null; S.role = { kind: "visitor" }; S.entering = false;

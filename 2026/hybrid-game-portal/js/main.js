@@ -3,7 +3,8 @@ import {
   $, $$, esc, safeImg, icon, LOGO_MARK, AD_SECONDS, IDLE_MS, LIMITS, DEFAULT_RULES, MENU_URL, PLAY_TIME,
   avg, nf, nf1x, scoreText, runText, ruleSteps, ruleShort, scoreItem, rankOffFor, shuffle, reduced, coarse, toast, openDialog, confirmBox, busy, copyText,
   initFirebase, api, auth, mountGame, when, relTime, starRow, avatarHtml, swap, revealOnScroll, countUp, ms,
-  ops, FEAT_DEFAULT, whoKey, devHash, mySeat, rankList, rankRows, STAMP, CONTROL, REVIEW_TAGS, TAG, hasBad, BAD_MSG, nickErr, stickySide
+  ops, FEAT_DEFAULT, whoKey, mySeat, rankList, rankRows, STAMP, CONTROL, REVIEW_TAGS, TAG, hasBad, BAD_MSG, nickErr, stickySide,
+  EMU, emuDevLogin, checkSeatLink
 } from "./lib.js";
 import { SFX } from "./sfx.js";
 import { mountBackground, mountPointer, openGameFx, portalIntro as portalFx } from "./fx.js";
@@ -30,6 +31,10 @@ const gameById = (id) => (S.catalog[id] && S.catalog[id].title ? { id, ...S.cata
 const fine = () => matchMedia("(hover: hover) and (pointer: fine)").matches;
 /* 평가 숨기기(관리자 스위치): 방문자 화면에서 별점·한줄평을 가린다 (저장은 계속). 관리자에게는 보인다 */
 const rvOff = () => !!S.feat.rvHide && !isAdmin();
+/* 숨김 중이어도 만든 사람(구글 로그인한 본인)은 자기 게임 평가를 봐요: 알림에서 눌러 들어와도 빈 화면이 아니게 */
+const rvOffFor = (g) => rvOff() && !(signedDev() && g && g.devUid && S.user && g.devUid === S.user.uid);
+/* 랭킹 숨기기(8차): 기록은 계속 쌓이고, 방문자 화면의 랭킹 메뉴·게임 랭킹·전광판만 가린다. 관리자에게는 보인다 */
+const rankShow = () => !!S.feat.rankOn && (!S.feat.rankHide || isAdmin());
 const rstat = (id) => (rvOff() ? {} : S.stats[id] || {});
 
 /* ---------- 시작 ---------- */
@@ -42,6 +47,14 @@ catch (e) { app.innerHTML = gateShell(`<div class="maint-art">${icon("alert")}</
 auth.onAuthStateChanged(async (u) => {
   const skip = S.entering; // 입장 처리 중(익명 로그인·실패 시 로그아웃)에는 화면을 다시 그리지 않는다
   S.user = u; S.role = await api.role(u); S.authReady = true;
+  if (u && !u.isAnonymous && (S.role.kind === "school" || S.role.kind === "other")) {
+    // 개발자 로그인은 등록된 개발자·관리자만. 그 밖의 계정은 로그인하지 않은 것으로 되돌린다
+    const email = u.email || "";
+    S.user = null; S.role = { kind: "visitor" };
+    try { await api.signOut(); } catch (e) {}
+    notRegistered(email);
+    return;
+  }
   if (skip || S.entering) return;
   if (u && !u.isAnonymous) sessionStorage.removeItem("ks-entered");
   if (S.cfg && (S.cfg.siteOpen || isAdmin()) && !S.loaded) await loadPublic();
@@ -61,6 +74,7 @@ api.watchConfig(async (cfg) => {
 ops.watchFeatures((f, ok) => {
   const before = JSON.stringify(S.feat);
   S.feat = { ...FEAT_DEFAULT, ...f }; S.featOk = ok;
+  if (!Array.isArray(S.feat.rankOff)) S.feat.rankOff = [];
   if (JSON.stringify(S.feat) === before) return;
   setTimeout(pingSeat, 2000);
   if (S.onFeat) S.onFeat(S.feat);
@@ -144,11 +158,11 @@ function header() {
   const onStaff = parse().a === "staff" && !isAdmin();
   const nav = onStaff ? [
     `<a href="#/staff" data-nav="staff" aria-label="운영 화면">${icon("seat")}<span>운영</span></a>`,
-    S.feat.rankOn ? `<a href="#/rank" data-nav="rank" aria-label="랭킹">${icon("podium")}<span>랭킹</span></a>` : ""
+    rankShow() ? `<a href="#/rank" data-nav="rank" aria-label="랭킹">${icon("podium")}<span>랭킹</span></a>` : ""
   ].join("") : [
     `<a href="#/" data-nav="home" aria-label="홈">${icon("home")}<span>홈</span></a>`,
     `<a href="#/" data-nav="games" data-scroll="games" aria-label="게임 둘러보기">${icon("grid")}<span>게임 둘러보기</span></a>`,
-    S.feat.rankOn ? `<a href="#/rank" data-nav="rank" aria-label="랭킹">${icon("podium")}<span>랭킹</span></a>` : "",
+    rankShow() ? `<a href="#/rank" data-nav="rank" aria-label="랭킹">${icon("podium")}<span>랭킹</span></a>` : "",
     (isDev() || isAdmin()) ? `<a href="#/studio" data-nav="studio" aria-label="개발자 스튜디오">${icon("code")}<span>개발자 스튜디오</span></a>` : "",
     staffDev && opsOn && !isAdmin() ? `<a href="#/staff" data-nav="staff" aria-label="운영 화면">${icon("seat")}<span>운영</span></a>` : "",
     isAdmin() ? `<a href="#/admin" data-nav="admin" aria-label="관리자">${icon("shield")}<span>관리자</span></a>` : ""
@@ -214,7 +228,7 @@ document.addEventListener("click", async (e) => {
     return;
   }
   const a = t.dataset.act;
-  if (a === "login") { try { await api.google(); } catch (err) { toast(loginErr(err), true); } }
+  if (a === "login") devLogin(t);
   else if (a === "logout") { await api.signOut(); location.hash = "#/"; toast("로그아웃했어요"); }
   else if (a === "exit-session") { if (await confirmBox("처음 화면으로 갈까요?", "지금 입장 정보가 지워지고, 다음 사람이 새로 입장할 수 있어요.", { ok: "처음 화면으로" })) endSession(); }
   else if (a === "bell") togglePanel(t);
@@ -228,8 +242,37 @@ function scrollToGames() { const g = $("#games"); if (g) g.scrollIntoView({ beha
 function loginErr(err) {
   const c = err && err.code;
   if (c === "auth/unauthorized-domain") return "이 주소는 아직 로그인이 허용되지 않았어요. 관리자에게 알려 주세요.";
+  if (c === "auth/popup-blocked") return "로그인 창이 막혔어요. 주소창 오른쪽에서 팝업을 허용한 뒤 다시 눌러 주세요.";
+  if (c === "auth/network-request-failed") return "인터넷 연결을 확인하고 다시 눌러 주세요.";
   return "로그인하지 못했어요. 잠시 뒤 다시 해 주세요.";
 }
+/* 개발자 로그인 (8차): 등록된 개발자·관리자 계정만 들어간다.
+   등록되지 않은 계정(학교 계정 포함)은 경고만 띄우고, 지금 화면은 누르기 전 그대로 둔다 */
+let loginBusy = false;
+async function devLogin(btn) {
+  if (loginBusy) return;
+  loginBusy = true;
+  try {
+    const r = await api.google();
+    if (!r || r.kind === "cancel" || r.kind === "redirect") return;
+    if (r.kind === "unregistered") return notRegistered(r.email);
+    if (r.kind === "unknown") return toast("계정을 확인하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.", true);
+    if (r.kind === "again") {
+      // 확인은 끝났는데 자격 증명을 넘기지 못한 경우: 한 번 더 누르면 같은 계정으로 바로 들어간다
+      if (await confirmBox("한 번만 더 눌러 주세요", `${esc(r.email)} 계정은 등록된 ${r.role === "admin" ? "관리자" : "개발자"} 계정이에요. 아래 버튼을 누르고 같은 계정을 한 번 더 골라 주세요.`, { ok: "로그인 마치기", cancel: "닫기" })) {
+        try { await api.googleDirect(); } catch (err) { toast(loginErr(err), true); }
+      }
+      return;
+    }
+    toast(r.kind === "admin" ? "관리자로 로그인했어요" : "개발자로 로그인했어요");
+  } catch (err) { toast(loginErr(err), true); }
+  finally { loginBusy = false; }
+}
+function notRegistered(email) {
+  SFX.play("error");
+  confirmBox("등록된 계정이 아니에요", `${email ? `<b>${esc(email)}</b> 계정은 ` : "이 계정은 "}게임 포털에 등록된 개발자·관리자 계정이 아니라서 로그인하지 않았어요. 지금 화면은 그대로예요.<br><br>동아리 개발자라면 <b>학교 계정(s26_학번)</b>으로 다시 해 보고, 그래도 안 되면 기획자에게 등록을 부탁해 주세요. 게임을 하러 왔다면 로그인 없이 입장 화면에서 학번·이름·입장 코드를 넣으면 돼요.`, { ok: "알겠어요", cancel: "" });
+}
+if (EMU) window.__emuDevLogin = (email) => emuDevLogin(email).then((r) => { if (r.kind === "unregistered") notRegistered(r.email); return r; });
 
 /* ---------- 준비 중 · 점검 중 ---------- */
 function gateShell(inner) { return `<main class="gate" id="main"><div class="gate-card card">${inner}</div></main>`; }
@@ -256,6 +299,7 @@ const G = { sn: "", name: "", err: "", bad: "" }; // 입장 화면에 쓰던 값
 function gateView() {
   stopBoard(); disarmIdle(); lastRoute = "gate";
   setTimeout(pingSeat, 1200);
+  if (S.feat.seatOn && mySeat()) checkSeatLink().then((v) => { if (v === "cleared") seatCleared(); });
   app.innerHTML = `<main class="gate" id="main"><form class="gate-card card" novalidate>
     <div class="logo">${LOGO_MARK}<span>하이브리드 게임 포털</span></div>
     ${S.feat.seatOn && mySeat() ? `<span class="seat-chip">${icon("seat")}이 컴퓨터는 <b class="num">${mySeat()}</b>번 자리</span>` : ""}
@@ -295,7 +339,6 @@ function gateView() {
       sessionStorage.setItem("ks-entered", auth.currentUser.uid);
       sessionStorage.setItem("ks-who", await whoKey(guest ? "guest" : sn, name));
       sessionStorage.setItem("ks-me", guest ? "선생님" + (name ? " " + name : "") : sn + " " + name);
-      if (!guest) { try { sessionStorage.setItem("ks-snh", await devHash(sn)); } catch (_) {} }
       S.order = shuffle(S.order); // 입장할 때마다 게임 순서를 새로 섞는다 (앞사람과 같은 순서가 되지 않게)
       const seat = S.feat.seatOn ? mySeat() : 0;
       if (seat) ops.takeSeat(seat).then(() => sessionStorage.setItem("ks-seat-on", String(seat))).catch(() => {});
@@ -735,7 +778,7 @@ function detailView(gid, rid) {
   const g = gameById(gid);
   if (!g) { app.innerHTML = header() + `<main id="main" class="wrap">${emptyBox("search", "찾는 게임이 없어요", "공개가 끝났거나 주소가 바뀌었어요.")}<p style="text-align:center"><a class="btn" href="#/">${icon("back")}홈으로</a></p></main>` + footer(); return; }
   S.backFrom = gid;
-  const st = S.stats[gid] || {}, rs = rstat(gid), a = avg(rs), t = PLAY_TIME[g.playTime], th = S.thumbs[gid];
+  const st = S.stats[gid] || {}, rvX = rvOffFor(g), rs = rvX ? {} : st, a = avg(rs), t = PLAY_TIME[g.playTime], th = S.thumbs[gid];
   const devName = devLabel({ uid: g.devUid, name: g.devName });
   const others = makers().find((m) => (g.devUid ? m.uid === g.devUid : m.name === g.devName));
   const more = others ? others.games.filter((x) => x.id !== gid) : [];
@@ -751,9 +794,9 @@ function detailView(gid, rid) {
             <div><h1>${esc(g.title)}${g.isTest ? ' <span class="badge test">테스트</span>' : ""}</h1>${g.tagline ? `<p class="d-tag">${esc(g.tagline)}</p>` : ""}</div></div>
           ${devLink(g, devName, 28)}
           <ul class="d-meta">
-            <li><b class="num">${a || "–"}</b><span>${a ? `${starRow(rs.sum / rs.count)}<span class="num">${nf.format(rs.count)}명</span>` : rvOff() ? "별점은 나중에 공개돼요" : "아직 별점 없음"}</span></li>
+            <li><b class="num">${a || "–"}</b><span>${a ? `${starRow(rs.sum / rs.count)}<span class="num">${nf.format(rs.count)}명</span>` : rvX ? "별점은 나중에 공개돼요" : "아직 별점 없음"}</span></li>
             ${t ? `<li><b>${icon("clock")}</b><span>${esc(t)}</span></li>` : ""}
-            ${rule.two && (!S.feat.rankOn || rOff) ? "" : `<li><b>${icon("trophy")}</b><span>${st.best != null && !rule.two ? `<span class="num">${esc(scoreText(st.best, rule))}</span> · ${esc(st.bestNick || "익명")}` : "아직 기록 없음"}</span></li>`}
+            ${(rule.two && (!S.feat.rankOn || rOff)) || (S.feat.rankOn && !rankShow()) ? "" : `<li><b>${icon("trophy")}</b><span>${st.best != null && !rule.two ? `<span class="num">${esc(scoreText(st.best, rule))}</span> · ${esc(st.bestNick || "익명")}` : "아직 기록 없음"}</span></li>`}
           </ul>
           <div class="play-row">${playButton()}<button class="btn" data-share>${icon("copy")}<span>${navigator.share && coarse() ? "공유" : "링크 복사"}</span></button></div>
           ${ruleBox(rule, rOff)}
@@ -765,11 +808,12 @@ function detailView(gid, rid) {
       <div class="d-main">
         ${g.desc ? `<section class="d-sec" aria-labelledby="ds-h"><h2 id="ds-h">${icon("info")}게임 소개</h2><div class="clamp" data-clamp><p class="d-text">${esc(g.desc)}</p></div></section>` : ""}
         ${g.howto || g.keys ? `<section class="d-sec" aria-labelledby="ht-h"><h2 id="ht-h">${icon("pad")}플레이 방법</h2>${g.keys ? `<div class="d-keys"><span class="d-keys-k">${icon("pad")}조작</span><p class="d-text">${esc(g.keys)}</p></div>` : ""}${g.howto ? `<p class="d-text">${esc(g.howto)}</p>` : ""}</section>` : ""}
-        ${S.feat.rankOn ? `<section class="d-sec" aria-labelledby="rk-h" id="ranking"><h2 id="rk-h">${icon("podium")}랭킹 <small>${esc(ruleShort(rule))}${S.feat.rankDup ? "" : " · 한 사람당 최고 기록 하나"}</small></h2>
+        ${S.feat.rankOn && !rankShow() ? `<section class="d-sec" aria-labelledby="rk-h" id="ranking"><h2 id="rk-h">${icon("podium")}랭킹</h2><p class="note">${icon("eyeoff")}<span>지금은 랭킹을 숨겨 두었어요. 기록은 그대로 쌓이고, 나중에 한꺼번에 공개돼요.</span></p></section>` : ""}
+        ${rankShow() ? `<section class="d-sec" aria-labelledby="rk-h" id="ranking"><h2 id="rk-h">${icon("podium")}랭킹 <small>${S.feat.rankHide ? "숨김 중 · 관리자에게만 보여요 · " : ""}${esc(ruleShort(rule))}${S.feat.rankDup ? "" : " · 한 사람당 최고 기록 하나"}</small></h2>
           ${rOff ? `<p class="note warn">${icon("info")}<span>${RANK_OFF_MSG}</span></p>` : `<ol class="rk-list" data-rank><li class="rk-row skel"></li><li class="rk-row skel"></li><li class="rk-row skel"></li></ol>`}
           <a class="rk-all" href="#/rank">${icon("podium")}모든 게임 랭킹 보기${icon("right")}</a></section>` : ""}
         <section class="d-sec" aria-labelledby="rv-h" id="reviews"><h2 id="rv-h">${icon("message")}별점과 한줄평</h2>
-          ${rvOff() ? `<p class="note">${icon("eyeoff")}<span>지금은 별점과 한줄평을 숨겨 두었어요. 남긴 평가는 그대로 저장되고, 나중에 한꺼번에 공개돼요.</span></p>` : `<div class="rating-sum">${ratingSummary(st)}</div>
+          ${rvX ? `<p class="note">${icon("eyeoff")}<span>지금은 별점과 한줄평을 숨겨 두었어요. 남긴 평가는 그대로 저장되고, 나중에 한꺼번에 공개돼요.</span></p>` : `<div class="rating-sum">${ratingSummary(st)}</div>
           <div class="rv-tools" data-rvtools hidden><div class="seg" role="group" aria-label="정렬">${[["new", "최신순"], ["high", "별점 높은 순"], ["low", "별점 낮은 순"]].map(([k, l], i) => `<button type="button" data-sort="${k}" aria-pressed="${i === 0}">${l}</button>`).join("")}</div></div>
           <ul class="reviews" data-reviews><li class="review skel" style="height:72px"></li><li class="review skel" style="height:72px"></li></ul>
           <div class="rv-more" data-rvmore hidden><button class="btn sm" data-more>${icon("plus")}한줄평 더 보기</button></div>`}
@@ -818,8 +862,8 @@ function detailView(gid, rid) {
     gal.innerHTML = items.length ? items.map((it, k) => `<figure class="g-item"><button class="g-open" data-lb="${k}" aria-label="${k + 1}번째 화면 크게 보기"><img src="${it.src}" alt="${esc(it.cap || g.title + " 화면 " + (k + 1))}" width="640" height="400" loading="lazy"><span class="g-zoom">${icon("expand")}</span></button>${it.cap ? `<figcaption>${esc(it.cap)}</figcaption>` : ""}</figure>`).join("") : `<p class="note">${icon("image")}<span>플레이 화면이 아직 없어요.</span></p>`;
     gal.addEventListener("click", (e) => { const b = e.target.closest("[data-lb]"); if (b) lightbox(items, Number(b.dataset.lb), b); });
   }).catch(() => { const gal = $("[data-gallery]", main); if (gal) gal.innerHTML = ""; });
-  if (!rvOff()) loadReviews(g, main, rid);
-  if (S.feat.rankOn && !rOff) loadRanking(g, main);
+  if (!rvX) loadReviews(g, main, rid);
+  if (rankShow() && !rOff) loadRanking(g, main);
 }
 /* 점수 산정 방식: 플레이 버튼 바로 아래(플레이 전에 보는 곳)와 '자세히 보기' 창 */
 const RANK_OFF_MSG = "이 게임은 도장은 받을 수 있지만, 지금은 랭킹에 오를 수 없어요. 같은 최고 점수가 너무 많이 나와서 순위를 가릴 수 없기 때문이에요. 불편을 드려 죄송해요.";
@@ -1165,11 +1209,13 @@ async function finishPlay(fromNav) {
 }
 /* 랭킹 기록: 점수가 남은 판은 모두 기록하고, 지금 몇 등인지 확인한다. 추가 간식 대상이면 안내 부원 화면에 올린다 */
 async function recordRun(gid, pid, score, score2) {
-  if (mode() === "lab" && !entered()) return null; // 발표회 날 개발자·관리자 계정 플레이는 랭킹에 넣지 않는다
+  // 발표회 날(컴퓨터실 모드): 입장한 사람 + '개발자 계정으로 플레이 허용'일 때의 개발자 계정만 랭킹에 넣는다 (관리자 계정은 넣지 않음)
+  const devRun = mode() === "lab" && !entered() && isDev() && !!S.feat.devPlay && S.user && !S.user.isAnonymous;
+  if (mode() === "lab" && !entered() && !devRun) return null;
   if (rankOffFor(S.feat, gid)) return null; // 관리자가 이 게임의 랭킹을 꺼 두었다 (도장은 그대로)
   try {
     const g = S.catalog[gid] || {}, rule = g.scoreRule || { better: "high" };
-    const who = sessionStorage.getItem("ks-who") || "", seat = Number(sessionStorage.getItem("ks-seat-on")) || 0;
+    const who = devRun ? await whoKey("dev" + (S.role.sn || S.user.uid), "") : sessionStorage.getItem("ks-who") || "", seat = devRun ? 0 : Number(sessionStorage.getItem("ks-seat-on")) || 0;
     await ops.addRun(gid, pid, { score, score2, rule, who, seat });
     const top = rankList(await ops.runs(gid, rule, 60), rule, 10, S.feat.rankDup), me = top.find((x) => x.id === pid);
     const rank = me ? me.rank : 0;
@@ -1273,8 +1319,8 @@ async function afterView(pid) {
   // 기다리는 사이 다른 화면으로 갔거나 입장이 끝났으면 그리지 않는다
   if (S.last !== L || parse().a !== "after") return;
   const rule = g.scoreRule || { better: "high" };
-  const snh = sessionStorage.getItem("ks-snh") || "";
-  if ((snh && g.devHash && g.devHash === snh) || (S.user && !S.user.isAnonymous && g.devUid && g.devUid === S.user.uid)) {
+  // 입장 화면(학번·이름·코드)으로 들어온 사람은 개발자여도 '학생'으로 본다. 개발자 로그인을 한 경우에만 자기 게임을 막는다
+  if (S.user && !S.user.isAnonymous && g.devUid && g.devUid === S.user.uid) {
     app.innerHTML = header() + `<main class="after" id="main"><div class="after-card card own-game">
       <div class="after-head"><img src="${safeImg(g.icon)}" alt="" width="64" height="64"><div><h1>내가 만든 게임이에요</h1><p>${esc(g.title || "게임")}</p></div></div>
       ${L.score != null ? `<div class="result"><span>이번 기록</span><b class="num" data-score>${esc(scoreText(L.score, rule, L.score2))}</b></div>` : ""}
@@ -1400,7 +1446,15 @@ function pingSeat() {
   const n = mySeat();
   if (!n || !S.feat.seatOn || !S.cfg || !S.cfg.siteOpen || document.hidden || Date.now() - lastPing < 35000) return;
   lastPing = Date.now();
-  ops.ping(String(n)).catch(() => {});
+  checkSeatLink().then((v) => {
+    if (v === "cleared") { seatCleared(); return; }
+    ops.ping(String(n)).catch(() => {});
+  });
+}
+/* 관리자가 이 컴퓨터의 자리 연결을 풀었다: 자리 번호가 지워졌다고 알린다 (입장한 사람은 그대로 계속) */
+function seatCleared() {
+  toast("이 컴퓨터의 자리 연결이 풀렸어요. 운영 부원이 자리 번호를 다시 정해 주세요.", true);
+  $$(".seat-chip").forEach((x) => x.remove());
 }
 setInterval(pingSeat, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(pingSeat, 1500); });
