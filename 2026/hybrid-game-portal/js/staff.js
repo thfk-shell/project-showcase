@@ -172,12 +172,16 @@ function seatDone(app, ctx, n, auto) {
     ${auto ? `<p class="seat-auto" aria-live="off"><b class="num" data-left>${SEAT_AUTO}</b>초 뒤에 학생용 입장 화면으로 가요</p>` : ""}
     <a class="btn primary big" href="#/">${icon("check")}<span>입장 화면으로</span></a></div></main>` + footer();
   if (!auto) return;
+  /* 운영 등록을 지우며 로그아웃한 직후라, 로그인 변화로 화면이 #/seat 코드 화면으로 다시 그려지지 않게
+     S.entering을 이 화면을 떠날 때까지 켜 둔다 (부른 쪽에서 켠 채로 넘겨 줌) */
   const card = $(".seat-setup", app);
+  const release = () => { S.entering = false; };
+  $("a.btn.primary", card).addEventListener("click", release);
   let left = SEAT_AUTO;
   const t = setInterval(() => {
-    if (!document.contains(card)) return clearInterval(t);
+    if (!document.contains(card)) { release(); return clearInterval(t); }
     left -= 1; const el = $("[data-left]", card); if (el) el.textContent = String(Math.max(0, left));
-    if (left <= 0) { clearInterval(t); location.hash = "#/"; }
+    if (left <= 0) { clearInterval(t); release(); location.hash = "#/"; }
   }, 1000);
 }
 /* 숫자판: 주소 #/seat (번호 없이) → 운영 코드 확인 → 자리 번호 누르기 → 저절로 입장 화면 */
@@ -213,14 +217,14 @@ function seatPad(app, ctx, isStaffNow) {
       try {
         const ok = await claimSeat(n, ctx.isAdmin());
         if (!ok) { going = false; pad.removeAttribute("aria-busy"); b.classList.remove("sp-wait"); return; }
-        if (!isStaffNow) await leave(); // 코드 확인용 운영 등록은 자리를 정하면 바로 지운다
+        if (!isStaffNow) await leave(true); // 코드 확인용 운영 등록은 자리를 정하면 바로 지운다 (완료 화면을 떠날 때까지 다시 그리지 않음)
         toast(`이 컴퓨터를 ${n}번 자리로 정했어요`);
         seatDone(app, ctx, n, !isStaffNow);
       } catch (ex) { going = false; pad.removeAttribute("aria-busy"); b.classList.remove("sp-wait"); toast(seatErr(ex), true); }
     });
     const first = $(".sp-n.sp-cur", app) || $(".sp-n", app); if (first) first.focus({ preventScroll: true });
   };
-  const leave = async () => { S.entering = true; try { await ops.staffLeave(); } catch (e) {} S.user = null; S.role = { kind: "visitor" }; S.entering = false; };
+  const leave = async (hold) => { S.entering = true; try { await ops.staffLeave(); } catch (e) {} S.user = null; S.role = { kind: "visitor" }; if (!hold) S.entering = false; };
   if (isStaffNow) return padView();
   app.innerHTML = header() + `<main class="gate" id="main">${codeForm("이 컴퓨터의 자리 번호 정하기", "<b>자리 설정 코드</b>를 넣으면 자리 번호를 고르는 숫자판이 나와요. 이 컴퓨터는 운영 기기로 남지 않아요.", "숫자판 열기", "자리 설정 코드")}</main>` + footer();
   const f = $("form", app), err = $(".err", f);
@@ -276,8 +280,8 @@ function seatSetup(app, ctx, isStaffNow) {
       catch (ex) { ex.join = true; throw ex; }
       const ok = joined && (await claimSeat(n, false));
       await ops.staffLeave();
-      S.user = null; S.role = { kind: "visitor" }; S.entering = false;
-      if (!ok) { busy(btn, false); err.innerHTML = `${n}번 자리는 정하지 못했어요. 번호표를 확인하고, 맞다면 <b>관리자에게 알려 주세요</b>.`; err.hidden = false; return; }
+      S.user = null; S.role = { kind: "visitor" }; // 성공하면 S.entering은 완료 화면을 떠날 때 끈다 (seatDone)
+      if (!ok) { S.entering = false; busy(btn, false); err.innerHTML = `${n}번 자리는 정하지 못했어요. 번호표를 확인하고, 맞다면 <b>관리자에게 알려 주세요</b>.`; err.hidden = false; return; }
       doneView(); toast(`이 컴퓨터를 ${n}번 자리로 정했어요`);
     } catch (ex) {
       try { if (auth.currentUser) await ops.staffLeave(); } catch (_) {}
