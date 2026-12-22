@@ -1232,18 +1232,18 @@ async function recordRun(gid, pid, score, score2) {
    '조금 더 보기'로 이스터에그·엔딩을 볼 수 있다. 컴퓨터실(발표회 당일)에서는 60초, 그 외에는 시간 제한 없음 */
 const MORE_SEC = 60, MORE_WARN = 10;
 function playCover(P) {
-  const stage = P.stage; if (!stage.isConnected || $(".pc", stage)) return;
+  const stage = P.stage; if (!stage.isConnected || $(".pcov", stage)) return;
   const lab = mode() === "lab", used = !!P.moreUsed;
-  const band = $(".pc-band", stage); if (band) band.remove();
+  const band = $(".pcov-band", stage); if (band) band.remove();
   const el = document.createElement("div");
-  el.className = "pc"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "pc-h"); el.tabIndex = -1;
-  el.innerHTML = `<div class="pc-card">
-    <span class="pc-ic" aria-hidden="true">${icon("check")}</span>
-    <h2 id="pc-h">점수 기록 완료!</h2>
-    <p class="pc-score"><span>이번 기록</span><b class="num">${esc(scoreText(P.runner.score, P.g.scoreRule, P.runner.score2))}</b></p>
-    <p class="pc-sub">점수는 게임이 끝날 때 <b>한 번만</b> 기록돼요. 게임 안에서 다시 해도 이 기록이 남아요.</p>
+  el.className = "pcov"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "pcov-h"); el.tabIndex = -1;
+  el.innerHTML = `<div class="pcov-card">
+    <span class="pcov-ic" aria-hidden="true">${icon("check")}</span>
+    <h2 id="pcov-h">점수 기록 완료!</h2>
+    <p class="pcov-score"><span>이번 기록</span><b class="num">${esc(scoreText(P.runner.score, P.g.scoreRule, P.runner.score2))}</b></p>
+    <p class="pcov-sub">점수는 게임이 끝날 때 <b>한 번만</b> 기록돼요. 게임 안에서 다시 해도 이 기록이 남아요.</p>
     <button class="btn primary big" data-pc-exit>${icon("star")}<span>별점 남기고 나가기</span></button>
-    ${used ? `<p class="pc-note">${icon("clock")}<span>더 보기 시간이 끝났어요. 별점을 남겨 주세요.</span></p>` : `<button class="btn ghost pc-more" data-pc-more>${icon("eye")}<span>게임 화면 조금 더 보기<small>점수는 더 기록되지 않아요${lab ? " · 60초만 돼요" : ""}</small></span></button>`}
+    ${used ? `<p class="pcov-note">${icon("clock")}<span>더 보기 시간이 끝났어요. 별점을 남겨 주세요.</span></p>` : `<button class="btn ghost pcov-more" data-pc-more>${icon("eye")}<span>게임 화면 조금 더 보기<small>점수는 더 기록되지 않아요${lab ? " · 60초만 돼요" : ""}</small></span></button>`}
   </div>`;
   stage.appendChild(el);
   requestAnimationFrame(() => el.classList.add("in"));
@@ -1259,19 +1259,19 @@ function playCover(P) {
 function moreBand(P, lab) {
   const stage = P.stage;
   const b = document.createElement("div");
-  b.className = "pc-band" + (lab ? " timed" : ""); b.setAttribute("role", "status");
+  b.className = "pcov-band" + (lab ? " timed" : ""); b.setAttribute("role", "status");
   const R = 22, C = +(2 * Math.PI * R).toFixed(1);
   b.innerHTML = lab
-    ? `<span class="pc-clock" aria-hidden="true"><svg viewBox="0 0 52 52"><circle class="pc-track" cx="26" cy="26" r="${R}"/><circle class="pc-ring" cx="26" cy="26" r="${R}" style="stroke-dasharray:${C};stroke-dashoffset:0"/></svg></span>
-       <span class="pc-t"><b class="num" data-left>1:00</b><small data-msg>더 보는 중 · 점수는 기록되지 않아요</small></span>
+    ? `<span class="pcov-clock" aria-hidden="true"><svg viewBox="0 0 52 52"><circle class="pcov-track" cx="26" cy="26" r="${R}"/><circle class="pcov-ring" cx="26" cy="26" r="${R}" style="stroke-dasharray:${C};stroke-dashoffset:0"/></svg></span>
+       <span class="pcov-t"><b class="num" data-left>1:00</b><small data-msg>더 보는 중 · 점수는 기록되지 않아요</small></span>
        <button class="btn sm primary" data-pc-exit>${icon("star")}<span>별점 남기고 나가기</span></button>`
-    : `<span class="pc-t"><b>${icon("check")}점수는 이미 기록됐어요</b><small>게임 화면을 더 볼 수 있어요</small></span><button class="btn sm primary" data-pc-exit>${icon("star")}<span>별점 남기고 나가기</span></button>`;
+    : `<span class="pcov-t"><b>${icon("check")}점수는 이미 기록됐어요</b><small>게임 화면을 더 볼 수 있어요</small></span><button class="btn sm primary" data-pc-exit>${icon("star")}<span>별점 남기고 나가기</span></button>`;
   stage.appendChild(b);
   requestAnimationFrame(() => b.classList.add("in"));
   try { P.runner.frame.focus(); } catch (e) {}
   b.addEventListener("click", (e) => { if (e.target.closest("[data-pc-exit]")) finishPlay(false); });
   if (!lab) return;
-  const end = Date.now() + MORE_SEC * 1000, ring = $(".pc-ring", b), left = $("[data-left]", b), msg = $("[data-msg]", b);
+  const end = Date.now() + MORE_SEC * 1000, ring = $(".pcov-ring", b), left = $("[data-left]", b), msg = $("[data-msg]", b);
   let last = -1;
   const tick = () => {
     if (S.play !== P || P.ended) return;
@@ -1292,10 +1292,10 @@ function moreBand(P, lab) {
   const iv = setInterval(tick, 200); P.timers.push(iv); tick();
 }
 function noSignalHint(P) {
-  if ($(".pc", P.stage) || $(".pc-band", P.stage)) return;
+  if ($(".pcov", P.stage) || $(".pcov-band", P.stage)) return;
   const b = document.createElement("div");
-  b.className = "pc-band hint"; b.setAttribute("role", "status");
-  b.innerHTML = `<span class="pc-t"><b>${icon("clock")}5분째 점수가 오지 않아요</b><small>게임이 끝났거나 멈췄다면 나가도 돼요</small></span><button class="btn sm" data-pc-exit>${icon("back")}<span>나가기</span></button><button class="btn sm ghost icon" data-pc-x aria-label="이 알림 닫기">${icon("close")}</button>`;
+  b.className = "pcov-band hint"; b.setAttribute("role", "status");
+  b.innerHTML = `<span class="pcov-t"><b>${icon("clock")}5분째 점수가 오지 않아요</b><small>게임이 끝났거나 멈췄다면 나가도 돼요</small></span><button class="btn sm" data-pc-exit>${icon("back")}<span>나가기</span></button><button class="btn sm ghost icon" data-pc-x aria-label="이 알림 닫기">${icon("close")}</button>`;
   P.stage.appendChild(b);
   requestAnimationFrame(() => b.classList.add("in"));
   b.addEventListener("click", (e) => { if (e.target.closest("[data-pc-exit]")) exitPlay(); if (e.target.closest("[data-pc-x]")) b.remove(); });

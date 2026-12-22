@@ -95,12 +95,12 @@ const TROUBLE = [
 
 export function printTab(box, C) {
   const games = (C.ctx.games ? C.ctx.games() : []).filter((g) => !g.isTest).sort((a, b) => a.title.localeCompare(b.title, "ko"));
-  const st = { kind: "front", walls: false, helpers: 6 };
+  const st = { kind: "front", skipWalls: false, helpers: 6 };
   box.innerHTML = `<div class="ad-grid print-grid">
     <section class="card panel"><h2>${icon("print")}무엇을 인쇄할까요</h2>
       <div class="pk-list" role="radiogroup" aria-label="인쇄물 종류">${KINDS.map(([k, l, ic, d]) => `<label class="pk"><input type="radio" name="pk" value="${k}" ${k === st.kind ? "checked" : ""}><span>${icon(ic)}<b>${l}</b><small>${d}</small></span></label>`).join("")}</div>
       <label class="field" data-helpopt hidden><span>도우미 카드 몇 장 뽑을까요 <small>도우미 한 명에 한 장</small></span><input class="input num" type="number" name="helpers" min="1" max="24" value="6" style="max-width:120px"></label>
-      <label class="switch-row" data-wallopt hidden><input type="checkbox" name="walls"><span><b>벽 쪽 자리도 만들기</b><small>보통은 ${SEAT.wall.join("·")}번을 안 써서 빼요.</small></span></label>
+      <label class="switch-row" data-wallopt hidden><input type="checkbox" name="walls"><span><b>벽 쪽 자리는 빼기</b><small>기본은 1~${SEAT.count}번 모두 뽑아요. 켜면 ${SEAT.wall.join("·")}번을 빼요.</small></span></label>
       <div class="row-acts"><button class="btn primary" data-print>${icon("print")}인쇄하기</button></div>
       <p class="mini-hint">인쇄 창에서 <b>용지 A4 · 배율 100%(실제 크기) · 여백 없음</b>으로 해 주세요. 도장판은 양면 인쇄하거나 앞·뒷면을 따로 뽑아 붙여요. 게임 목록은 지금 공개 중인 게임 ${games.length}개예요.</p></section>
     <section class="card panel"><h2>${icon("eye")}미리보기 <small data-pcount></small></h2><div class="print-prev"><div class="print-area" data-area></div></div></section></div>`;
@@ -121,7 +121,7 @@ export function printTab(box, C) {
   };
   box.addEventListener("change", (e) => {
     if (e.target.name === "pk") { st.kind = e.target.value; draw(); }
-    if (e.target.name === "walls") { st.walls = e.target.checked; draw(); }
+    if (e.target.name === "walls") { st.skipWalls = e.target.checked; draw(); }
     if (e.target.name === "helpers") { st.helpers = Math.max(1, Math.min(24, Number(e.target.value) || 1)); draw(); }
   });
   $("[data-print]", box).addEventListener("click", () => {
@@ -146,7 +146,7 @@ function build(st, games) {
   if (st.kind === "front") return [sheet(Array.from({ length: 6 }, front), "six")];
   if (st.kind === "back") return [sheet(Array.from({ length: 6 }, () => back(games)), "six")];
   if (st.kind === "seats") {
-    const ns = Array.from({ length: SEAT.count }, (_, i) => i + 1).filter((n) => st.walls || !SEAT.wall.includes(n));
+    const ns = Array.from({ length: SEAT.count }, (_, i) => i + 1).filter((n) => !st.skipWalls || !SEAT.wall.includes(n));
     return chunk(ns, 6).map((g) => sheet(g.map(seatCard).concat(Array.from({ length: 6 - g.length }, () => `<div class="pc blank"></div>`)), "six"));
   }
   if (st.kind === "doors") return [sheet(DOORS.map(doorCard), "two")];

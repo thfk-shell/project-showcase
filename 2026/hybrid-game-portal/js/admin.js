@@ -128,12 +128,15 @@ async function opsTab(box) {
         <div class="c3"><div class="c3-h"><b><span class="c3-n">1</span>입장 코드</b><span>학생 · 입장 화면의 <b>입장 코드</b> 칸 · 컴퓨터실 큰 화면에만 띄워요</span></div>
           <div class="code-big num" data-code></div>
           <label class="switch-row"><input type="checkbox" data-rot ${priv.labRotate ? "checked" : ""}><span><b>2분마다 새 코드로 자동 바꾸기</b><small>무작위 4자리로 바뀌어요. 바로 전 코드도 1분 동안은 받아 줘서, 입력하는 중에 바뀌어도 괜찮아요. 관리자 계정으로 띄운 전광판이나 '크게 띄우기' 화면이 켜져 있을 때만 바뀌어요.</small></span></label>
-          <div class="row-acts"><button type="button" class="btn primary" data-show-code>${icon("expand")}크게 띄우기</button><button type="button" class="btn" data-newcode>${icon("refresh")}지금 새 코드로 바꾸기</button></div></div>
+          <div class="row-acts"><button type="button" class="btn primary" data-show-code>${icon("expand")}크게 띄우기</button><button type="button" class="btn" data-newcode>${icon("refresh")}지금 새 코드로 바꾸기</button></div>
+          <form class="row-acts c3-row" data-setlab novalidate><input class="input num" name="lab" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="숫자 4자리" aria-label="입장 코드 직접 정하기" style="max-width:140px"><button class="btn sm" type="submit">${icon("check")}이 코드로 정하기</button></form>
+          <p class="mini-hint">직접 정한 코드도 바로 전 코드는 1분 동안 받아 줘요. 자동 바꾸기가 켜져 있으면 2분 뒤 다시 무작위로 바뀌어요.</p></div>
         <div class="c3"><div class="c3-h"><b><span class="c3-n">2</span>선생님 번호</b><span>선생님 · 입장 화면의 <b>학번</b> 칸 (0으로 시작) + 입장 코드 · 이름은 선택</span></div>
           <form class="row-acts c3-row" data-guest novalidate><b class="code-mid num" data-guest-now>${esc(priv.guestCode || "01010")}</b><input class="input num" name="guestCode" value="${esc(priv.guestCode || "01010")}" maxlength="5" inputmode="numeric" autocomplete="off" aria-label="선생님 번호 바꾸기" style="max-width:120px"><button class="btn sm" type="submit">${icon("check")}바꾸기</button></form>
           <p class="mini-hint">선생님 별점은 평가 데이터에서 빠져요.</p></div>
         <div class="c3"><div class="c3-h"><b><span class="c3-n">3</span>운영 코드</b><span>운영 부원 · <b>운영 주소</b>(#/staff)와 <b>자리 설정</b>(#/seat)에서만 · 학생에게 보이지 않게</span></div>
-          <div class="row-acts c3-row"><b class="code-mid num" data-scode3>${esc(priv.staffCode || "없음")}</b><button type="button" class="btn sm" data-newscode3>${icon("refresh")}${priv.staffCode ? "새로 바꾸기" : "만들기"}</button></div></div>
+          <div class="row-acts c3-row"><b class="code-mid num" data-scode3>${esc(priv.staffCode || "없음")}</b><button type="button" class="btn sm" data-newscode3>${icon("refresh")}${priv.staffCode ? "무작위로 바꾸기" : "만들기"}</button></div>
+          <form class="row-acts c3-row" data-setstaff novalidate><input class="input num" name="staff" maxlength="6" inputmode="numeric" autocomplete="off" placeholder="숫자 6자리" aria-label="운영 코드 직접 정하기" style="max-width:140px"><button class="btn sm" type="submit">${icon("check")}이 코드로 정하기</button></form></div>
       </div>
       <div class="card panel sw-card"><h2>${icon("bolt")}공개 · 숨기기 <small>누를 때마다 바뀌어요</small></h2><div data-sw></div></div>
       <div class="card panel qr-card"><h2>${icon("megaphone")}홍보용 QR 코드 <small>홍보지·포스터에 넣어요</small></h2>
@@ -281,6 +284,30 @@ async function opsTab(box) {
       busy(b, false);
       toast(err && err.code === "permission-denied" ? ("rankHide" in part ? "8차 보안 규칙을 게시해야 '랭킹 숨기기'를 쓸 수 있어요" : "저장이 거부됐어요. 최신 보안 규칙(8차)을 게시했는지 확인해 주세요") : "바꾸지 못했어요 (" + ((err && err.code) || "오류") + ")", true);
     }
+  });
+  // 코드 직접 정하기: 입장 코드(4자리) · 운영 코드(6자리)
+  $("[data-setlab]", box).addEventListener("submit", async (e) => {
+    e.preventDefault(); const f2 = e.currentTarget, v = f2.lab.value.trim(), btn = $("button", f2);
+    if (!/^\d{4}$/.test(v)) return toast("입장 코드는 숫자 4자리예요", true);
+    if (v === priv.labCode) return toast("지금 코드와 같아요");
+    busy(btn, true, "바꾸는 중…");
+    try {
+      const now = Date.now(), patch = { labCode: v, labPrev: priv.labCode || "", labPrevUntil: firebase.firestore.Timestamp.fromMillis(now + LAB_ROT.grace) };
+      if (priv.labRotate) patch.labNext = firebase.firestore.Timestamp.fromMillis(now + LAB_ROT.every);
+      await db.doc("portal/private").set(patch, { merge: true });
+      priv.labCode = v; f2.lab.value = ""; toast("입장 코드를 " + v + "(으)로 정했어요");
+    } catch (err) { toast("바꾸지 못했어요", true); }
+    busy(btn, false);
+  });
+  $("[data-setstaff]", box).addEventListener("submit", async (e) => {
+    e.preventDefault(); const f2 = e.currentTarget, v = f2.staff.value.trim(), btn = $("button", f2);
+    if (!/^\d{6}$/.test(v)) return toast("운영 코드는 숫자 6자리예요 (학생이 짐작하기 어렵게)", true);
+    if (v === priv.labCode || v === priv.guestCode) return toast("다른 코드와 같으면 안 돼요", true);
+    if (priv.staffCode && !(await confirmBox("운영 코드를 " + v + "(으)로 바꿀까요?", "이미 등록된 운영 기기는 그대로 쓸 수 있어요. 새 기기만 새 코드를 넣어요.", { ok: "바꾸기" }))) return;
+    busy(btn, true, "바꾸는 중…");
+    try { await db.doc("portal/private").set({ staffCode: v }, { merge: true }); priv.staffCode = v; $("[data-scode3]", box).textContent = v; f2.staff.value = ""; toast("운영 코드를 " + v + "(으)로 정했어요"); }
+    catch (err) { toast("바꾸지 못했어요", true); }
+    busy(btn, false);
   });
   $("[data-newscode3]", box).addEventListener("click", async (e) => {
     if (priv.staffCode && !(await confirmBox("운영 코드를 새로 만들까요?", "이미 등록된 운영 기기는 그대로 쓸 수 있어요. 새 기기만 새 코드를 넣어요.", { ok: "새로 만들기" }))) return;
