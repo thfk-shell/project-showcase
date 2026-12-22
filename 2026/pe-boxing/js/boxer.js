@@ -1,23 +1,21 @@
-// 마네킹 복서: IK(역운동학) + 스프링으로 코드만으로 복싱 동작을 만든다.
+// 마네킹 복서: Mixamo 모션캡처(실제 사람 동작)를 바탕으로 깔고,
+// 게임에 필요한 부분(빈틈 자세·공격 조준·맞았을 때 흔들림)만 IK와 스프링으로 덧입힌다.
 // 캐릭터 좌표계: 발 중앙이 원점, +Y 위, +Z 정면(카메라 쪽), +X 캐릭터의 왼쪽(화면 오른쪽)
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { clamp, lerp, easeOut, easeIn, easeInOut } from './config.js';
+import { clamp, easeOut, easeIn, easeInOut } from './config.js';
 
 const V = () => new THREE.Vector3();
 const _a = V(), _b = V(), _c = V(), _d = V(), _e = V(), _t = V(), _p = V();
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qr = new THREE.Quaternion();
+const _q3 = new THREE.Quaternion(), _q4 = new THREE.Quaternion();
 const _eu = new THREE.Euler();
+const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 
 class Spring {
   constructor(k = 140, c = 11) { this.k = k; this.c = c; this.x = 0; this.v = 0; }
   kick(dv) { this.v += dv; }
   step(dt) { this.v += (-this.k * this.x - this.c * this.v) * dt; this.x += this.v * dt; return this.x; }
-}
-class Spring3 {
-  constructor(k, c) { this.s = [new Spring(k, c), new Spring(k, c), new Spring(k, c)]; this.o = V(); }
-  kick(x, y, z) { this.s[0].kick(x); this.s[1].kick(y); this.s[2].kick(z); }
-  step(dt) { return this.o.set(this.s[0].step(dt), this.s[1].step(dt), this.s[2].step(dt)); }
 }
 
 /* ---------- 권투 글러브 (코드로 만든 메시) ---------- */
@@ -41,6 +39,10 @@ export function makeGlove(color, side, scale = 1) {
   return g;
 }
 
+// 좌우 반전 동작은 상체만 쓴다 (발 위치가 갑자기 바뀌어 미끄러지는 것 방지)
+const UPPER = /Spine|Neck|Head|Shoulder|Arm|Hand/;
+function upperOnly(clip) { const c = clip.clone(); c.tracks = c.tracks.filter(t => UPPER.test(t.name.split('.')[0])); c.name = clip.name; return c; }
+
 /* ---------- 복서 ---------- */
 export class Boxer {
   constructor(gltf, o = {}) {
@@ -56,22 +58,16 @@ export class Boxer {
       }
     });
     this.root.updateMatrixWorld(true);
-    this.bones = Object.values(this.B);
-    this.rest = this.bones.map(b => [b, b.quaternion.clone(), b.position.clone()]);
     // 손가락은 글러브 안에 숨도록 오므린다
     for (const [k, b] of Object.entries(this.B)) if (/Hand(Thumb|Index|Middle|Ring|Pinky)1$/.test(k)) b.scale.setScalar(0.35);
-    // 기준 길이·자세
-    const wp = n => this.B[n].getWorldPosition(V());
-    this.restHead = wp('Head'); this.footY = wp('LeftFoot').y;
     const rq = n => this.B[n].getWorldQuaternion(new THREE.Quaternion());
-    this.restFootQ = { L: rq('LeftFoot'), R: rq('RightFoot') };
     this.gloveRel = {};
     for (const s of ['L', 'R']) {
       const hq = rq(s === 'L' ? 'LeftHand' : 'RightHand');
       const want = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), s === 'L' ? Math.PI / 2 : -Math.PI / 2);
       this.gloveRel[s] = hq.clone().invert().multiply(want);
     }
-    const hipsQ = rq('Hips'); this.trunkRel = hipsQ.clone().invert();
+    this.trunkRel = rq('Hips').invert();
     // 글러브·트렁크
     this.glove = { L: makeGlove(o.glove || 0x1d5cff, -1, 1.12), R: makeGlove(o.glove || 0x1d5cff, 1, 1.12) };
     this.root.add(this.glove.L, this.glove.R);
@@ -89,51 +85,124 @@ export class Boxer {
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.8), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false }));
     this.shadow.rotation.x = -Math.PI / 2; this.shadow.position.y = 0.005;
 
-    // 동작 상태
-    this.t = 0; this.side = 1;            // side: 공격·피격 방향 계산용
-    this.sp = { hy: new Spring(110, 8), hp: new Spring(110, 8), hr: new Spring(110, 8), sy: new Spring(90, 9), sp: new Spring(90, 9), sr: new Spring(90, 9), hx: new Spring(60, 9), hz: new Spring(60, 9) };
-    this.hs = { L: new Spring3(80, 9), R: new Spring3(80, 9) };
+    // 모션캡처 동작
+    this.clips = {}; this.meta = {};
+    for (const a of gltf.animations) { this.clips[a.name] = /_m$/.test(a.name) ? upperOnly(a) : a; this.meta[a.name] = a.userData || {}; }
+    this.mixer = new THREE.AnimationMixer(this.model);
+    this.acts = {};
+    this.base = { n: 'idle', t: Math.random() * 2, sp: 1 };
+    this.lay = [];               // 위에 겹치는 동작들 (새 것이 위)
+    this.off = V();              // 몸 전체 위치 보정 (KO 후 일어날 때 등)
+    this.home = V();             // 링 위 기준 위치 (root.rotation.y 방향이 정면)
+
+    // 게임 상태
+    this.t = 0;
+    this.sp = { hy: new Spring(110, 8), hp: new Spring(110, 8), hr: new Spring(110, 8), sy: new Spring(90, 9), sp: new Spring(90, 9), hx: new Spring(60, 9), hz: new Spring(60, 9) };
     this.open = null; this.openW = 0;      // 빈틈 자세
     this.act = null;                       // 공격 동작
-    this.block = 0; this.blockSide = 0;
+    this.block = 0;
     this.daze = 0;                         // 비틀거림 (체력 낮을 때)
-    this.fall = null;                      // KO
+    this.fall = null;                      // 다운
     this.lunge = 0; this.glow = { L: 0, R: 0 };
-    this.stance = 'orthodox';
-    this.pose = { hips: V(), hr: new THREE.Euler(), sp: new THREE.Euler(), hd: new THREE.Euler(), L: V(), R: V(), pL: V(), pR: V(), fL: V(), fR: V() };
+    this.stance = 'orthodox'; this.mode = null;
+    this.update(0);
+  }
+
+  /* --- 동작 겹치기 --- */
+  action(n) {
+    if (!this.acts[n]) { const a = this.mixer.clipAction(this.clips[n]); a.setLoop(THREE.LoopRepeat, Infinity); a.play(); a.enabled = false; this.acts[n] = a; }
+    return this.acts[n];
+  }
+  dur(n) { return this.clips[n] ? this.clips[n].duration : 1; }
+  imp(n, hand) { const m = this.meta[n]; return m && m.imp && m.imp[hand] ? m.imp[hand].t : 0.4; }
+  play(n, o = {}) {
+    if (!this.clips[n]) return null;
+    const d = this.dur(n);
+    let L = this.lay.find(x => x.n === n);
+    for (const x of this.lay) if (x !== L) x.out = true;
+    if (!L) { L = { n, w: 0 }; this.lay.push(L); } else { this.lay.splice(this.lay.indexOf(L), 1); this.lay.push(L); }
+    Object.assign(L, { t: o.t0 || 0, t0: o.t0 || 0, t1: Math.min(d - 1 / 60, o.t1 ?? d), sp: o.sp ?? 1, wMax: o.w ?? 1, fi: o.fi ?? 0.12, fo: o.fo ?? 0.25, hold: !!o.hold, loop: !!o.loop, out: false, done: false, onEnd: o.onEnd || null });
+    return L;
+  }
+  stopLayers(fo = 0.3) { for (const L of this.lay) { L.out = true; L.fo = fo; } }
+  layer(n) { return this.lay.find(x => x.n === n && !x.out); }
+  updLayers(dt) {
+    this.base.t = (this.base.t + dt * this.base.sp) % this.dur(this.base.n);
+    for (const L of this.lay) {
+      L.t += dt * L.sp;
+      if (L.t >= L.t1) {
+        if (L.loop) L.t = L.t0 + (L.t - L.t1);
+        else { L.t = L.t1; if (!L.done) { L.done = true; if (!L.hold) L.out = true; const f = L.onEnd; L.onEnd = null; f && f(L); } }
+      }
+      L.w = L.out ? L.w - dt / L.fo * L.wMax : Math.min(L.wMax, L.w + (L.fi > 0 ? dt / L.fi * L.wMax : 1));
+    }
+    this.lay = this.lay.filter(L => !(L.out && L.w <= 0));
+    for (const a of Object.values(this.acts)) a.enabled = false;
+    let rem = 1;
+    for (let i = this.lay.length - 1; i >= 0; i--) {
+      const L = this.lay[i], w = Math.min(rem, Math.max(0, L.w)); rem -= w;
+      const a = this.action(L.n); a.enabled = true; a.time = L.t; a.setEffectiveWeight(w);
+    }
+    const b = this.action(this.base.n); b.enabled = true; b.time = this.base.t; b.setEffectiveWeight(Math.max(0.0001, rem));
+    this.mixer.update(0);
   }
 
   /* --- 외부에서 부르는 동작들 --- */
   // side: 화면 기준 -1(왼쪽)/+1(오른쪽), kind: jab|cross|hook|upper|finish
   setOpen(side, kind) { this.open = { side, kind, t: this.t }; }
-  clearOpen() { if (this.open) this.open.end = this.t; }
+  clearOpen() { if (this.open && this.open.end == null) this.open.end = this.t; }
   hit(kind, side, power = 1) {
-    const k = clamp(power, 0.8, 2.6), s = this.sp;
+    const k = clamp(power, 0.8, 2.6), s = this.sp, big = power >= 1.7;
     if (this.act && this.act.phase !== 'ret') this.act.cancel = true;
-    if (kind === 'jab' || kind === 'cross') { s.hp.kick(-11 * k); s.sp.kick(-4 * k); s.hz.kick(-1.1 * k); s.hy.kick(side * 3 * k); s.hr.kick(-side * 2 * k); }
-    else if (kind === 'hook') { s.hy.kick(-side * 17 * k); s.hr.kick(side * 7 * k); s.sy.kick(-side * 5 * k); s.hx.kick(-side * 0.9 * k); s.hp.kick(-3 * k); }
-    else if (kind === 'upper') { s.hp.kick(-22 * k); s.sp.kick(-8 * k); s.hz.kick(-0.8 * k); }
-    else { s.hp.kick(-30 * k); s.sp.kick(-15 * k); s.hz.kick(-3.2 * k); s.hy.kick(side * 10 * k); s.hr.kick(-side * 8 * k); }
-    for (const h of ['L', 'R']) this.hs[h].kick((Math.random() - 0.5) * 2 * k, (Math.random() - 0.2) * 1.5 * k, -1.2 * k);
+    if (kind === 'jab' || kind === 'cross') { s.hp.kick(-7 * k); s.sp.kick(-3 * k); s.hz.kick(-0.8 * k); s.hy.kick(side * 3 * k); s.hr.kick(-side * 2 * k); }
+    else if (kind === 'hook') { s.hy.kick(-side * 14 * k); s.hr.kick(side * 6 * k); s.sy.kick(-side * 4 * k); s.hx.kick(-side * 0.7 * k); }
+    else if (kind === 'upper') { s.hp.kick(-16 * k); s.sp.kick(-6 * k); s.hz.kick(-0.6 * k); }
+    else { s.hp.kick(-20 * k); s.sp.kick(-10 * k); s.hz.kick(-2 * k); s.hy.kick(side * 8 * k); s.hr.kick(-side * 6 * k); }
+    if (this.fall) return;
+    if (kind === 'upper') this.play('hit_upper', { t0: 0.08, t1: big ? 1.0 : 0.85, sp: 1.3, w: big ? 1 : 0.8, fi: 0.05, fo: 0.35 });
+    else if (kind === 'finish') this.play('hit_upper', { t0: 0.08, t1: 1.15, sp: 1.05, w: 1, fi: 0.04, fo: 0.45 });
+    else this.play(side > 0 ? 'hit_head' : 'hit_head_m', { t0: 0.14, t1: big ? 0.95 : 0.72, sp: 1.35, w: big ? 1 : kind === 'hook' ? 0.8 : 0.62, fi: 0.05, fo: 0.3 });
   }
-  doBlock(side) { this.block = 1; this.blockSide = side; this.sp.hz.kick(-0.7); this.sp.hp.kick(-3); }
+  doBlock(side) {
+    this.block = 1; this.sp.hz.kick(-0.5); this.sp.hp.kick(-2);
+    if (!this.fall && !this.act) this.play(side > 0 ? 'block' : 'block_m', { t0: 0.05, t1: 0.42, sp: 1.5, w: 0.9, fi: 0.06, fo: 0.3 });
+  }
   // 공격: hand 'L'/'R'(캐릭터 손), type 'straight'|'hook', target=월드 좌표(카메라 앞), tele=예고 시간
   attack(hand, type, target, tele) {
-    this.act = { hand, type, target: target.clone(), tele, t0: this.t, phase: 'tele', strike: 0.13, hold: 0.07, ret: 0.32, cancel: false };
+    const clip = type === 'hook' ? (hand === 'L' ? 'hook' : 'hook_m') : (hand === 'L' ? 'jab' : 'jab_m');
+    this.act = { hand, type, clip, imp: this.imp(clip, hand), target: target.clone(), tele, t0: this.t, phase: 'tele', strike: 0.22, cancel: false, L: null };
     this.clearOpen();
     return this.act;
   }
-  knockdown(side = 0) { this.fall = { t0: this.t, side, phase: 'fall', up: 0 }; this.act = null; this.clearOpen(); }
-  getUp() { if (this.fall) { this.fall.phase = 'up'; this.fall.tu = this.t; } }
+  knockdown(side = 0) {
+    this.act = null; this.clearOpen();
+    this.fall = { t0: this.t, side, phase: 'fall' };
+    this.play('ko', { t0: 0.72, hold: true, fi: 0.07, sp: 1.08 });
+  }
+  getUp() {
+    if (!this.fall) return;
+    const end = this.meta.ko && this.meta.ko.endOff || [0, 0, 0];
+    // 쓰러진 자리에서 그대로 일어나고, 일어나는 동안 천천히 원래 자리로
+    this.off.set(end[0], 0, end[2]);
+    this.fall.phase = 'up'; this.fall.tu = this.t; this.fall.off0 = this.off.clone();
+    this.play('getup', { t0: 0, fi: 0.3, fo: 0.45, sp: 1.05, onEnd: () => { this.fall = null; } });
+  }
+  isDown() { return !!this.fall; }
+  setMode(m) {
+    this.mode = m; this.act = null; this.clearOpen();
+    if (m === 'victory') this.play('victory', { t0: 0.3, t1: 3.9, loop: true, fi: 0.4 });
+    else if (m === 'defeat') this.play('defeat', { hold: true, fi: 0.5, sp: 0.9 });
+    else if (m === 'ko') { this.fall = { t0: this.t, phase: 'fall' }; this.play('ko', { t0: 4.6, hold: true, fi: 0.01 }); }
+    else if (m === null) { this.fall = null; this.off.set(0, 0, 0); this.stopLayers(0.2); }
+  }
 
   /* --- 뼈 조작 도구 --- */
   rotWorld(bone, q) {
     bone.parent.getWorldQuaternion(_qp); bone.getWorldQuaternion(_q2);
     _q2.premultiply(q); bone.quaternion.copy(_qp.invert().multiply(_q2)); bone.updateMatrixWorld(true);
   }
-  setWorldQ(bone, q) { bone.parent.getWorldQuaternion(_qp); bone.quaternion.copy(_qp.invert().multiply(q)); bone.updateMatrixWorld(true); }
-  charQ(euler, w = 1) { // 캐릭터 좌표의 회전을 월드 회전으로
-    _eu.set(euler.x * w, euler.y * w, euler.z * w, 'YXZ'); _q.setFromEuler(_eu);
+  charQ(x, y, z, w = 1) { // 캐릭터 좌표의 회전을 월드 회전으로
+    _eu.set(x * w, y * w, z * w, 'YXZ'); _q.setFromEuler(_eu);
     this.root.getWorldQuaternion(_qr); return _q.premultiply(_qr).multiply(_qr.clone().invert());
   }
   aim(bone, child, target) {
@@ -154,120 +223,121 @@ export class Boxer {
     const tgt = _d.copy(_a).addScaledVector(dir, d).clone(), elbow = _e.clone();
     this.aim(up, lo, elbow); this.aim(lo, end, tgt);
   }
+  // 모션캡처 팔 자세와 IK 팔 자세를 w 만큼 섞는다
+  armTo(s, targetW, w) {
+    if (w <= 0.002) return;
+    const B = this.B, pre = s === 'L' ? 'Left' : 'Right', sx = s === 'L' ? 1 : -1;
+    const up = B[pre + 'Arm'], lo = B[pre + 'ForeArm'], end = B[pre + 'Hand'];
+    _q3.copy(up.quaternion); _q4.copy(lo.quaternion);
+    const pole = this.toW(_b.set(sx * 0.6, 0.7, -0.35));
+    this.ik(up, lo, end, targetW, pole);
+    up.quaternion.copy(_q.copy(_q3).slerp(up.quaternion, clamp(w, 0, 1)));
+    lo.quaternion.copy(_q.copy(_q4).slerp(lo.quaternion, clamp(w, 0, 1)));
+    up.updateMatrixWorld(true);
+  }
   toW(v) { return v.clone().applyMatrix4(this.root.matrixWorld); }
+  headLocal(out = V()) { return this.root.worldToLocal(this.B.Head.getWorldPosition(out)); }
 
-  /* --- 매 프레임: 자세 계산 → 뼈에 적용 --- */
+  /* --- 매 프레임 --- */
   update(dt) {
-    this.t += dt; const t = this.t, P = this.pose, B = this.B;
-    const ortho = this.stance === 'orthodox', lead = ortho ? 1 : -1; // 앞손 쪽 x 부호(캐릭터 +X=왼손)
-    // 기본 가드 자세
-    const bounce = Math.abs(Math.sin(t * Math.PI * 1.7)) * 0.022, sway = Math.sin(t * 0.95) * 0.025;
+    this.t += dt; const t = this.t, B = this.B;
+    this.base.sp = 1 - 0.25 * this.daze;
+    // 1) 공격 진행 (모캡 동작 시작 시점 결정)
+    let armW = { L: 0, R: 0 }, armT = { L: null, R: null };
+    let twist = 0, lean = 0, lungeT = 0;
+    this.glow.L = this.glow.R = 0;
+    const A = this.act;
+    if (A) {
+      const k = t - A.t0, hx = A.hand === 'L' ? 1 : -1;
+      if (A.cancel) { this.act = null; if (A.L) A.L.out = true; }
+      else if (k < A.tele) {
+        A.phase = 'tele'; const f = easeOut(clamp(k / (A.tele * 0.55), 0, 1));
+        // 예고: 주먹을 뒤로 당기며 어깨를 비튼다 (번쩍이는 글러브)
+        armW[A.hand] = 0.65 * f; armT[A.hand] = 'wind';
+        twist = hx * 0.32 * f; lean = 0.06 * f;
+        this.glow[A.hand] = 0.4 + 0.6 * Math.abs(Math.sin(k * 14));
+      } else {
+        const kk = k - A.tele;
+        if (!A.L) A.L = this.play(A.clip, { t0: Math.max(0, A.imp - A.strike), t1: Math.min(this.dur(A.clip), A.imp + 0.55), sp: 1, fi: 0.06, fo: 0.3 });
+        if (kk < A.strike + 0.07) {
+          A.phase = 'strike'; const f = clamp(kk / A.strike, 0, 1);
+          lungeT = 0.6 * easeOut(f); armW[A.hand] = 0.92 * smooth(f * 1.15); armT[A.hand] = 'target';
+          twist = hx * 0.32 * (1 - f); this.glow[A.hand] = 1;
+        } else if (kk < A.strike + 0.5) {
+          A.phase = 'ret'; const f = easeInOut(clamp((kk - A.strike - 0.07) / 0.4, 0, 1));
+          lungeT = 0.6 * (1 - f); armW[A.hand] = 0.92 * (1 - smooth(f * 1.6)); armT[A.hand] = 'target';
+        } else { this.act = null; }
+      }
+    }
+    // 2) 모캡 적용
+    this.updLayers(dt);
+    // 3) 몸 전체 위치 (KO 후 일어날 때 원래 자리로 · 맞고 밀림 · 공격 때 내딛기)
+    const s = this.sp;
+    if (this.fall && this.fall.phase === 'up') { const g = this.layer('getup'); const f = g ? clamp((g.t - g.t0) / (g.t1 - g.t0), 0, 1) : 1; this.off.copy(this.fall.off0).multiplyScalar(1 - easeInOut(f)); }
+    else if (!this.fall && this.mode == null) this.off.multiplyScalar(Math.exp(-dt * 2));
+    const hxo = s.hx.step(dt) * 0.12, hzo = s.hz.step(dt) * 0.12;
+    this.lunge += (lungeT - this.lunge) * (1 - Math.exp(-dt * 30));
+    this.model.position.set(this.off.x + hxo, 0, this.off.z + hzo);
+    const ry = this.root.rotation.y; this.root.position.set(this.home.x + Math.sin(ry) * this.lunge, this.home.y, this.home.z + Math.cos(ry) * this.lunge);
+    this.root.updateMatrixWorld(true);
+    // 4) 덧입히는 회전 (스프링·비틀거림·빈틈 자세)
+    const hy = s.hy.step(dt) * 0.1, hp = s.hp.step(dt) * 0.1, hr = s.hr.step(dt) * 0.1, sy = s.sy.step(dt) * 0.1, sp2 = s.sp.step(dt) * 0.1;
     const dz = this.daze;
-    P.hips.set(sway + Math.sin(t * 2.3) * 0.03 * dz, -0.075 + bounce - 0.03 * dz, 0);
-    P.hr.set(0, -0.22 * lead + Math.sin(t * 0.7) * 0.05, 0.03 * Math.sin(t * 0.95));
-    P.sp.set(0.13 + 0.12 * dz, 0.05 * Math.sin(t * 0.6), Math.sin(t * 1.9) * 0.08 * dz);
-    P.hd.set(0.1, 0, Math.sin(t * 2.1) * 0.12 * dz);
-    const gb = bounce * 0.8 + Math.sin(t * 3.4) * 0.006;
-    const lx = 0.10, rx = -0.12; // 왼손(+X) / 오른손(-X)
-    P.L.set(lx, 1.43 + gb - 0.12 * dz, ortho ? 0.31 : 0.2);
-    P.R.set(rx, 1.40 + gb - 0.12 * dz, ortho ? 0.2 : 0.31);
-    P.fL.set(0.16, this.footY, ortho ? 0.15 : -0.15); P.fR.set(-0.17, this.footY, ortho ? -0.15 : 0.15);
-    // 빈틈 자세 섞기
-    let ow = 0;
+    let ow = 0, hdx = 0, hdy = 0, hdz = 0, spx = 0, spy = 0;
     if (this.open) {
       const o = this.open, k = o.end != null ? 1 - clamp((t - o.end) / 0.16, 0, 1) : clamp((t - o.t) / 0.16, 0, 1);
       ow = easeOut(k); if (o.end != null && k <= 0) this.open = null;
-      const hand = o.side > 0 ? P.L : P.R, sx = o.side; // 화면 오른쪽 = 캐릭터 왼손 쪽
-      if (o.kind === 'jab' || o.kind === 'cross') { hand.lerp(_a.set(sx * 0.24, 1.1, 0.2), ow); P.hd.z += -sx * 0.18 * ow; P.hd.y += -sx * 0.12 * ow; }
-      else if (o.kind === 'hook') { hand.lerp(_a.set(sx * 0.34, 1.02, 0.02), ow); P.hd.z += -sx * 0.3 * ow; P.sp.y += sx * 0.25 * ow; P.hips.x += -sx * 0.03 * ow; }
-      else if (o.kind === 'upper') { P.L.lerp(_a.set(0.26, 1.52, 0.16), ow); P.R.lerp(_b.set(-0.26, 1.52, 0.16), ow); P.hd.x += -0.32 * ow; P.sp.x += -0.1 * ow; }
-      else { P.L.lerp(_a.set(0.24, 1.0, 0.12), ow); P.R.lerp(_b.set(-0.24, 1.0, 0.12), ow); P.hd.x += 0.18 * ow; P.sp.x += 0.12 * ow; P.hd.z += Math.sin(t * 6) * 0.15 * ow; }
+      const sx = o.side;
+      if (o.kind === 'jab' || o.kind === 'cross') { hdz = -sx * 0.16 * ow; hdy = -sx * 0.1 * ow; }
+      else if (o.kind === 'hook') { hdz = -sx * 0.26 * ow; spy = sx * 0.22 * ow; }
+      else if (o.kind === 'upper') { hdx = -0.3 * ow; spx = -0.12 * ow; }
+      else { hdx = 0.16 * ow; spx = 0.1 * ow; hdz = Math.sin(t * 6) * 0.14 * ow; }
     }
     this.openW = ow;
-    // 막기
-    if (this.block > 0) { this.block = Math.max(0, this.block - dt * 3.5); const b = easeOut(this.block); P.L.lerp(_a.set(0.06, 1.55, 0.27), b); P.R.lerp(_b.set(-0.06, 1.55, 0.27), b); P.hd.x += 0.2 * b; }
-    // 공격 동작
-    this.lunge = 0; this.glow.L = this.glow.R = 0;
-    if (this.act) {
-      const A = this.act, k = t - A.t0, hand = A.hand === 'L' ? P.L : P.R, hx = A.hand === 'L' ? 1 : -1;
-      const tl = A.target.clone();
-      const wind = _a.set(hx * 0.22 + (A.type === 'hook' ? hx * 0.2 : 0), 1.38, -0.06);
-      if (A.cancel) { this.act = null; }
-      else if (k < A.tele) {
-        A.phase = 'tele'; const f = easeOut(clamp(k / (A.tele * 0.6), 0, 1));
-        hand.lerp(wind, f); P.sp.y += hx * 0.35 * f; P.hr.y += hx * 0.15 * f; P.hips.z -= 0.05 * f;
-        this.glow[A.hand] = 0.4 + 0.6 * Math.abs(Math.sin(k * 14));
-      } else if (k < A.tele + A.strike + A.hold) {
-        A.phase = 'strike'; const f = easeIn(clamp((k - A.tele) / A.strike, 0, 1));
-        this.lunge = 0.75 * easeOut(clamp((k - A.tele) / A.strike, 0, 1));
-        tl.z -= this.lunge; // 앞으로 내딛는 만큼 보정
-        if (A.type === 'hook') { const mid = _b.set(hx * 0.62, tl.y + 0.05, (tl.z + 0.2) * 0.5); hand.copy(wind).lerp(mid, Math.min(1, f * 1.6)).lerp(tl, Math.max(0, f * 1.6 - 0.6)); }
-        else hand.copy(wind).lerp(tl, f);
-        P.sp.y += hx * (0.35 - 0.8 * f); P.hr.y += hx * (0.15 - 0.4 * f); P.sp.x += 0.12 * f;
-        this.glow[A.hand] = 1;
-      } else if (k < A.tele + A.strike + A.hold + A.ret) {
-        A.phase = 'ret'; const f = easeInOut(clamp((k - A.tele - A.strike - A.hold) / A.ret, 0, 1));
-        this.lunge = 0.75 * (1 - f); tl.z -= this.lunge;
-        const base = hand.clone(); hand.copy(tl).lerp(base, f); P.sp.y += hx * -0.45 * (1 - f);
-      } else this.act = null;
+    const wob = Math.sin(t * 2.1) * 0.12 * dz;
+    if (!this.fall) {
+      this.rotWorld(B.Spine1, this.charQ(spx + sp2 + lean, spy + sy + twist * 0.5, Math.sin(t * 1.9) * 0.06 * dz));
+      this.rotWorld(B.Spine2, this.charQ(0, twist * 0.5, 0));
+      this.rotWorld(B.Neck, this.charQ(hdx + hp, hdy + hy, hdz + hr + wob, 0.45));
+      this.rotWorld(B.Head, this.charQ(hdx + hp, hdy + hy, hdz + hr + wob, 0.55));
+    } else this.rotWorld(B.Head, this.charQ(hp, hy, hr, 0.5));
+    // 5) 팔: 빈틈 자세 / 공격 조준
+    if (!this.fall) {
+      const H = this.headLocal(_t.set(0, 0, 0)).clone();
+      for (const sd of ['L', 'R']) {
+        const sx = sd === 'L' ? 1 : -1;
+        let w = armW[sd], tgt = null;
+        if (armT[sd] === 'wind') tgt = this.toW(_a.set(sx * 0.3, H.y - 0.22, H.z - 0.25));
+        else if (armT[sd] === 'target' && A) tgt = A.target;
+        if (ow > 0 && w < ow) {
+          const o = this.open, side = o.side > 0 ? 'L' : 'R';
+          let p = null;
+          if (o.kind === 'jab' || o.kind === 'cross') { if (sd === side) p = _a.set(sx * 0.24, H.y - 0.42, H.z + 0.08); }
+          else if (o.kind === 'hook') { if (sd === side) p = _a.set(sx * 0.36, H.y - 0.5, H.z - 0.08); }
+          else if (o.kind === 'upper') p = _a.set(sx * 0.1, H.y + 0.02, H.z + 0.16);
+          else p = _a.set(sx * 0.24, H.y - 0.6, H.z + 0.05);
+          if (p) { tgt = this.toW(p); w = ow * 0.92; }
+        }
+        if (this.block > 0 && !tgt) { const b = easeOut(this.block); tgt = this.toW(_a.set(sx * 0.07, H.y - 0.02, H.z + 0.2)); w = b * 0.6; }
+        if (tgt) this.armTo(sd, tgt, w);
+      }
     }
-    // 스프링(맞았을 때 반응)
-    const s = this.sp;
-    P.hd.y += s.hy.step(dt) * 0.1; P.hd.x += s.hp.step(dt) * 0.1; P.hd.z += s.hr.step(dt) * 0.1;
-    P.sp.y += s.sy.step(dt) * 0.1; P.sp.x += s.sp.step(dt) * 0.1; P.sp.z += s.sr.step(dt) * 0.1;
-    const hxo = s.hx.step(dt) * 0.12, hzo = s.hz.step(dt) * 0.12; P.hips.x += hxo; P.hips.z += hzo;
-    P.L.add(this.hs.L.step(dt).multiplyScalar(0.08)).add(_a.set(hxo, 0, hzo)); P.R.add(this.hs.R.step(dt).multiplyScalar(0.08)).add(_a.set(hxo, 0, hzo));
-    // 몸 전체 위치·KO
-    this.root.position.z = this.lunge; this.root.rotation.set(0, 0, 0);
-    if (this.fall) {
-      const F = this.fall; let a;
-      if (F.phase === 'fall') { const k = t - F.t0; a = k < 0.75 ? easeIn(k / 0.75) * 1.5 : 1.5 - Math.abs(Math.sin((k - 0.75) * 9)) * 0.08 * Math.exp(-(k - 0.75) * 5); F.a = a; }
-      else { const k = clamp((t - F.tu) / 1.1, 0, 1); a = (F.a || 1.5) * (1 - easeInOut(k)); if (k >= 1) this.fall = null; }
-      this.root.rotation.x = -a; this.root.rotation.z = (this.fall ? F.side : 0) * a * 0.12; this.root.position.z -= Math.sin(a) * 0.15;
-      const f = clamp(a / 1.5, 0, 1);
-      P.L.lerp(_a.set(0.55, 1.75, -0.15), f); P.R.lerp(_b.set(-0.55, 1.75, -0.15), f); P.hd.x += -0.5 * f; P.sp.x += -0.2 * f;
-    }
-    this.root.updateMatrixWorld(true);
-    this.apply();
-  }
-
-  apply() {
-    const P = this.pose, B = this.B;
-    for (const [b, q, p] of this.rest) { b.quaternion.copy(q); b.position.copy(p); }
-    B.Hips.position.x += P.hips.x * 100; B.Hips.position.y += P.hips.y * 100; B.Hips.position.z += P.hips.z * 100;
-    this.model.updateMatrixWorld(true);
-    this.rotWorld(B.Hips, this.charQ(P.hr));
-    for (const [n, w] of [['Spine', 0.35], ['Spine1', 0.35], ['Spine2', 0.3]]) this.rotWorld(B[n], this.charQ(P.sp, w));
-    this.rotWorld(B.Neck, this.charQ(P.hd, 0.4)); this.rotWorld(B.Head, this.charQ(P.hd, 0.6));
-    // 다리
-    this.root.getWorldQuaternion(_qr);
-    for (const s of ['L', 'R']) {
-      const pre = s === 'L' ? 'Left' : 'Right', f = s === 'L' ? P.fL : P.fR;
-      const pole = this.toW(_e.set(f.x * 1.6, 0.55, f.z + 1.0));
-      this.ik(B[pre + 'UpLeg'], B[pre + 'Leg'], B[pre + 'Foot'], this.toW(f), pole);
-      this.setWorldQ(B[pre + 'Foot'], _q.copy(_qr).multiply(this.restFootQ[s]));
-    }
-    // 팔
-    for (const s of ['L', 'R']) {
-      const pre = s === 'L' ? 'Left' : 'Right', h = s === 'L' ? P.L : P.R, sx = s === 'L' ? 1 : -1;
-      const pole = this.toW(_e.set(sx * 0.55, 0.85, h.z * 0.4 - 0.15));
-      this.ik(B[pre + 'Arm'], B[pre + 'ForeArm'], B[pre + 'Hand'], this.toW(h), pole);
-    }
-    // 글러브·트렁크 따라붙이기
-    for (const s of ['L', 'R']) {
-      const hand = B[s === 'L' ? 'LeftHand' : 'RightHand'], g = this.glove[s];
+    if (this.block > 0) this.block = Math.max(0, this.block - dt * 3.5);
+    // 6) 글러브·트렁크·그림자 따라붙이기
+    this.root.getWorldQuaternion(_qr); const inv = _qr.clone().invert();
+    for (const sd of ['L', 'R']) {
+      const hand = B[sd === 'L' ? 'LeftHand' : 'RightHand'], g = this.glove[sd];
       hand.getWorldPosition(_a); hand.getWorldQuaternion(_q);
-      _q.multiply(this.gloveRel[s]);
+      _q.multiply(this.gloveRel[sd]);
       _b.set(0, 0, 0.06).applyQuaternion(_q);
-      const inv = this.root.getWorldQuaternion(_qr).invert();
-      g.position.copy(this.root.worldToLocal(_a.add(_b))); g.quaternion.copy(inv.multiply(_q));
-      const m = g.userData.mat, gl = this.glow[s];
+      g.position.copy(this.root.worldToLocal(_a.add(_b))); g.quaternion.copy(inv).multiply(_q);
+      const m = g.userData.mat, gl = this.glow[sd];
       m.emissive.setRGB(gl * 1.0, gl * 0.45, gl * 0.05);
     }
     B.Hips.getWorldPosition(_a); B.Hips.getWorldQuaternion(_q); _q.multiply(this.trunkRel);
     _b.set(0, -0.05, 0).applyQuaternion(_q);
-    this.trunks.position.copy(this.root.worldToLocal(_a.add(_b))); this.trunks.quaternion.copy(this.root.getWorldQuaternion(_qr).invert().multiply(_q));
-    this.shadow.position.x = this.root.position.x; this.shadow.position.z = this.root.position.z - 0.02;
+    this.trunks.position.copy(this.root.worldToLocal(_a.add(_b))); this.trunks.quaternion.copy(inv).multiply(_q);
+    B.Hips.getWorldPosition(_a); this.shadow.position.set(_a.x, 0.005, _a.z - 0.02);
   }
   headWorld(out = V()) { return this.B.Head.getWorldPosition(out).add(_a.set(0, 0.09, 0.03)); }
 }

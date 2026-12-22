@@ -113,9 +113,11 @@ body.nogl #title .menu{display:none}body.nogl .nogl-msg{display:block}.nogl-msg{
     <ol class="steps">
       <li><div><b>태블릿 세우기</b><span>가슴 높이에 가로로 세우고, 밝은 곳에서 창문을 등지지 않게 해요.</span></div></li>
       <li><div><b>위치 맞추기</b><span>화면 안내대로 앞뒤·좌우로 움직여요. 얼굴 앞에 양 주먹을 올리고(가드) 잠깐 버티면 시작해요.</span></div></li>
-      <li><div><b>빈틈 치기</b><span>상대가 가드를 내리면 그 자리에 숫자가 떠요. 빨강은 왼손, 파랑은 오른손. 순서대로 빠르게 뻗어야 맞아요. 손만 대면 막혀요.</span></div></li>
-      <li><div><b>카운터 피하기</b><span>상대 글러브가 빛나며 "피해!"가 뜨면 화살표 방향으로 머리를 빼고, "숙여!"면 무릎을 굽혀 숙여요. 피하면 카운터 찬스!</span></div></li>
+      <li><div><b>빈틈 치기</b><span>상대가 가드를 내리면 그 자리에 숫자가 떠요. 빨강은 왼손, 파랑은 오른손. 팔을 <b>쭉 뻗었다가 접는 진짜 펀치</b>여야 맞아요. 손만 갖다 대거나 느리게 밀면 "약해요!"로 막혀요.</span></div></li>
+      <li><div><b>펀치 종류</b><span>1·2는 곧게 뻗는 스트레이트, 3·4는 옆으로 휘두르는 훅, 5·6은 아래에서 올려 치는 어퍼. 종류까지 맞히면 점수가 더 높아요. 마구 휘두르면 숨(스태미나)이 떨어져 펀치가 약해져요.</span></div></li>
+      <li><div><b>카운터 피하기</b><span>상대 글러브가 빛나며 "피해!"가 뜨면 화살표 방향으로 머리를 빼고, "숙여!"면 무릎을 굽혀 숙여요. 피하면 화면도 같이 비켜나고 카운터 찬스! (터치 모드는 화살표를 톡)</span></div></li>
       <li><div><b>필살기</b><span>아래 게이지가 꽉 차면 원·투 다음에 FINISH 표적이 떠요. 강하게 치면 필살기 컷인!</span></div></li>
+      <li><div><b>실제 복싱 규칙</b><span>3라운드 · 다운되면 주심이 10까지 세요. 10카운트 안에 못 일어나면 KO, 한 라운드에 3번 다운이면 TKO. 끝까지 가면 심판 3명이 라운드마다 10점 만점으로 채점해 판정승부를 가려요. 내가 다운되면 가드를 올려 버티면 일어나요.</span></div></li>
     </ol>
     <div class="warn">안전: 주변 2m를 비우고, 태블릿이나 옆 사람을 치지 않게 거리를 꼭 지켜요.</div>
     <button class="btn" data-back>돌아가기</button>
@@ -213,6 +215,12 @@ textarea.cp{width:100%;height:110px;background:#000;color:var(--ink);border:1px 
 .rest-n{font-size:120px;line-height:1;margin:6px 0;color:var(--gold)}
 .rs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 18px}
 .breath{font-size:18px;margin-bottom:14px}
+.cards{display:grid;gap:6px;margin:4px 0 16px;text-align:left}
+.cards div{display:grid;grid-template-columns:76px repeat(5,minmax(0,1fr));gap:6px;align-items:center;font-size:15px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.06)}
+.cards div.h{background:none;color:var(--dim);font-size:13px;padding:0 10px}
+.cards b{font-family:'Bebas Neue',sans-serif;font-size:22px;font-weight:400;text-align:center}
+.cards b.w{color:var(--gold)}
+.cards span{text-align:center}
 </style>
 <section id="rest" class="scr">
   <div class="panel">
@@ -220,6 +228,8 @@ textarea.cp{width:100%;height:110px;background:#000;color:var(--ink);border:1px 
     <div class="rest-n n" id="restN">15</div>
     <div class="breath d" id="restTip">코로 들이마시고, 입으로 길게 내쉬세요</div>
     <div class="rs" id="restStats"></div>
+    <div class="n" style="font-size:18px;color:var(--dim);text-align:left">심판 채점표 (10점 만점 · 나 - 상대)</div>
+    <div class="cards" id="restCards"></div>
     <button class="btn red" id="bSkipRest">바로 다음 라운드</button>
   </div>
 </section>
@@ -236,6 +246,10 @@ textarea.cp{width:100%;height:110px;background:#000;color:var(--ink);border:1px 
 .rbar i{display:block;height:18px;border-radius:6px;background:var(--red)}
 .rbar .tr{background:rgba(255,255,255,.07);border-radius:6px}
 .note{font-size:14px;color:var(--dim);margin-bottom:16px}
+.match{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:-6px 0 14px;padding:12px 16px;border-radius:14px;background:linear-gradient(90deg,rgba(230,57,70,.28),rgba(47,107,255,.22));border:1px solid var(--line)}
+.match .mt{font-size:30px;line-height:1}
+.match.win .mt{color:var(--gold)}
+.match .md{color:var(--dim);font-size:15px}
 @media (max-width:600px){.rgrid,.rs,.recsum{grid-template-columns:repeat(2,minmax(0,1fr))}.grade{font-size:96px}.score{font-size:48px}}
 </style>
 <section id="result" class="scr">
@@ -248,6 +262,8 @@ textarea.cp{width:100%;height:110px;background:#000;color:var(--ink);border:1px 
         <div id="resLine" style="color:var(--dim)"></div>
       </div>
     </div>
+    <div class="match" id="resMatch"><span class="mt d" id="resMT"></span><span class="md" id="resMD"></span></div>
+    <div class="cards" id="resCards"></div>
     <div class="rgrid" id="resGrid"></div>
     <div class="n" style="font-size:20px;color:var(--dim)">라운드별 명중 수 (지치는 정도)</div>
     <div class="rbars" id="resBars"></div>

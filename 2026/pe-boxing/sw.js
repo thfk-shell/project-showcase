@@ -1,8 +1,8 @@
 // 오프라인 캐시: 한 번 열면 학교 와이파이가 불안해도 다시 열 수 있게
-const V = 'onetwo3d-v1';
+const V = 'onetwo3d-v2';
 const CORE = ['game.html', 'js/game.js', 'js/config.js', 'js/audio.js', 'js/tracker.js', 'js/boxer.js', 'js/fx.js',
   'vendor/three/three.module.js', 'vendor/three/three.core.js', 'vendor/three/addons/loaders/GLTFLoader.js',
-  'vendor/three/addons/utils/BufferGeometryUtils.js', 'vendor/three/addons/utils/SkeletonUtils.js', 'assets/xbot.glb'];
+  'vendor/three/addons/utils/BufferGeometryUtils.js', 'vendor/three/addons/utils/SkeletonUtils.js', 'assets/boxer.glb'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('onetwo3d-v') && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

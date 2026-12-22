@@ -123,6 +123,11 @@ export class FX {
       if (this.pp.length < this.NP) this.pp.push({ p: pos.clone(), v, life: 0, max: rand(0.3, 0.9), c: sweat ? [0.6, 0.8, 1] : [1, 0.8, 0.45], s: sweat ? rand(0.015, 0.035) : rand(0.03, 0.09), g: sweat ? 6 : 1.5 });
     }
   }
+  // 승리 축하 꽃가루 (천천히 떨어지는 색 알갱이)
+  confetti(pos, n = 7) {
+    const cols = [[1, 0.25, 0.3], [1, 0.8, 0.25], [0.3, 0.55, 1], [1, 1, 1], [0.5, 1, 0.7]];
+    for (let i = 0; i < n && this.pp.length < this.NP; i++) this.pp.push({ p: pos.clone().add(new THREE.Vector3(rand(-0.5, 0.5), rand(-0.2, 0.2), rand(-0.5, 0.5))), v: new THREE.Vector3(rand(-1.2, 1.2), rand(-0.4, 0.8), rand(-1.2, 1.2)), life: 0, max: rand(1.8, 2.8), c: cols[(Math.random() * cols.length) | 0], s: rand(0.035, 0.07), g: 0.7 });
+  }
   ring(pos, size = 0.6, dur = 0.38, color = 0xffffff) {
     const r = this.rings[this.ri++ % this.rings.length]; r.m.position.copy(pos); r.t = 0; r.dur = dur; r.s1 = size; r.m.material.color.set(color); r.m.visible = true;
   }
