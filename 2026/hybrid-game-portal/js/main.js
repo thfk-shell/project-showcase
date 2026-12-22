@@ -165,7 +165,8 @@ function header() {
     rankShow() ? `<a href="#/rank" data-nav="rank" aria-label="랭킹">${icon("podium")}<span>랭킹</span></a>` : "",
     (isDev() || isAdmin()) ? `<a href="#/studio" data-nav="studio" aria-label="개발자 스튜디오">${icon("code")}<span>개발자 스튜디오</span></a>` : "",
     staffDev && opsOn && !isAdmin() ? `<a href="#/staff" data-nav="staff" aria-label="운영 화면">${icon("seat")}<span>운영</span></a>` : "",
-    isAdmin() ? `<a href="#/admin" data-nav="admin" aria-label="관리자">${icon("shield")}<span>관리자</span></a>` : ""
+    isAdmin() ? `<a href="#/admin" data-nav="admin" aria-label="관리자">${icon("shield")}<span>관리자</span></a>` : "",
+    isAdmin() ? `<a href="#/staff" data-nav="staff" aria-label="운영 전체관리 (한눈에)">${icon("grid")}<span>운영</span></a>` : ""
   ].join("");
   const snd = S.feat.sfx !== false ? `<button class="btn icon sm ghost snd-btn" data-act="sfx" aria-pressed="${SFX.pref()}" aria-label="효과음 ${SFX.pref() ? "끄기" : "켜기"}" title="효과음">${icon(SFX.pref() ? "volume" : "mute")}</button>` : "";
   let right;

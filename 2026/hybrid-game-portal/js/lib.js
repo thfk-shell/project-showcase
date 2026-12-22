@@ -735,17 +735,28 @@ export const ops = {
     if (/iPhone|Android.*Mobile|Mobile/i.test(ua)) return "phone";
     return "pc";
   },
-  async staffJoin(code, label) {
+  /* 운영 코드로 이 기기 등록 → 어떤 역할의 코드인지 돌려준다 (9차).
+     코드는 관리자만 읽을 수 있어서, 역할을 차례로 넣어 보고 보안 규칙이 받아 준 역할을 쓴다.
+     only: 이 역할들만 시도 (자리 설정 화면은 ['seat']). 마지막으로 옛 규칙(역할 없음)도 시도 → 'all' */
+  async staffJoin(code, label, only) {
     if (auth.currentUser) await auth.signOut();
     await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
     const cred = await auth.signInAnonymously();
     const ref = d("portal_staff/" + cred.user.uid), base = { code, label: label || "", at: TS() };
-    // 기기 종류(kind)는 5차 규칙부터 저장된다. 4차 규칙이면 종류 없이 다시 저장
-    try { await ref.set({ ...base, kind: ops.deviceKind() }); }
-    catch (e) {
-      if (e && e.code === "permission-denied") { try { await ref.set(base); return; } catch (e2) { await auth.signOut(); throw e2; } }
-      await auth.signOut(); throw e;
-    }
+    const tryW = async (data) => {
+      try { await ref.set(data); return true; }
+      catch (e) { if (e && e.code === "permission-denied") return false; await auth.signOut(); throw e; }
+    };
+    for (const role of only || ROLE_ORDER) if (await tryW({ ...base, kind: ops.deviceKind(), role })) return role;
+    if (await tryW({ ...base, kind: ops.deviceKind() })) return "all"; // 8차 규칙 · 옛 운영 코드 하나
+    if (await tryW(base)) return "all"; // 4차 규칙
+    await auth.signOut();
+    const e = new Error("운영 코드가 맞지 않아요"); e.code = "permission-denied"; throw e;
+  },
+  /* 이 기기의 운영 등록 정보 (역할 포함). 없으면 null */
+  async staffInfo(user) {
+    if (!user) return null;
+    try { const s = await d("portal_staff/" + user.uid).get(); return s.exists ? s.data() : null; } catch (e) { return null; }
   },
   async staffLeave() { try { localStorage.removeItem("ks-staffdev"); } catch (e) {} const u = auth.currentUser; if (u) { try { await d("portal_staff/" + u.uid).delete(); } catch (e) {} } await auth.signOut(); },
   async staffList() { const qs = await db.collection("portal_staff").get(); return qs.docs.map((x) => ({ id: x.id, ...x.data() })); },
@@ -775,7 +786,7 @@ export const ops = {
     return db.runTransaction(async (tx) => {
       const s = await tx.get(ref), x = { ...LIVE_DEFAULT, ...(s.exists ? s.data() : {}), ...patch };
       const total = Math.max(0, Math.min(500, x.keycapTotal | 0)), left = Math.max(0, Math.min(total, x.keycapLeft | 0));
-      tx.set(ref, { keycapTotal: total, keycapLeft: left, ticker: String(x.ticker || "").slice(0, 400), cut: cut ? { kind: cut.kind, n: cut.n | 0, at: TS() } : (s.exists ? s.data().cut || null : null), updatedAt: TS() });
+      tx.set(ref, { keycapTotal: total, keycapLeft: left, ticker: String(x.ticker || "").slice(0, 400), capSplit: !!x.capSplit, capManual: Math.max(0, Math.min(CAP_SLOTS.length, x.capManual | 0)), cut: cut ? { kind: cut.kind, n: cut.n | 0, at: TS() } : (s.exists ? s.data().cut || null : null), updatedAt: TS() });
       return left;
     });
   },
@@ -787,7 +798,7 @@ export const ops = {
       const left = x.keycapLeft + delta;
       if (left < 0) { const e = new Error("none"); e.code = "none"; throw e; }
       if (left > x.keycapTotal) { const e = new Error("full"); e.code = "full"; throw e; }
-      tx.set(ref, { keycapTotal: x.keycapTotal, keycapLeft: left, ticker: x.ticker || "", cut: delta < 0 ? { kind: left ? "keycap" : "soldout", n: left, at: TS() } : (x.cut || null), updatedAt: TS() });
+      tx.set(ref, { keycapTotal: x.keycapTotal, keycapLeft: left, ticker: x.ticker || "", capSplit: !!x.capSplit, capManual: x.capManual | 0, cut: delta < 0 ? { kind: left ? "keycap" : "soldout", n: left, at: TS() } : (x.cut || null), updatedAt: TS() });
       return left;
     });
   },
@@ -803,20 +814,48 @@ export const ops = {
   },
   addDone({ seat, gid, rank, who }) { return d("portal_done/" + auth.currentUser.uid).set({ seat: seat | 0, gid, rank: rank | 0, who: who || "", at: TS(), stamped: false, stampedAt: null }); },
   watchDone(cb, onErr) { return db.collection("portal_done").orderBy("at", "desc").limit(400).onSnapshot((qs) => cb(qs.docs.map((x) => ({ id: x.id, ...x.data() }))), onErr); },
-  stampDone(id, on) { return d("portal_done/" + id).update({ stamped: on, stampedAt: on ? TS() : null }); },
+  /* cap: 키캡 칸(마지막 칸) 도장일 때 "wait"(기획자에게 받으러 감) · "snack"(키캡 몫이 없어 좋은 간식) · 관리자만 "key"(키캡 줌) */
+  stampDone(id, on, cap) { return d("portal_done/" + id).update(cap === undefined ? { stamped: on, stampedAt: on ? TS() : null } : { stamped: on, stampedAt: on ? TS() : null, cap: on ? cap : null }); },
+  setCap(id, cap) { return d("portal_done/" + id).update({ cap }); },
   ping(id) { return d("portal_pings/" + id).set({ at: TS(), v: APP_V }); },
   watchPings(cb, onErr) { return db.collection("portal_pings").onSnapshot((qs) => cb(Object.fromEntries(qs.docs.map((x) => [x.id, x.data()]))), onErr); }
 };
 
 /* ---------- 4차: 도장판 · 전광판 · 자리 추천 ---------- */
 export const APP_V = "8.0";
-/* 도장판 11칸: 1칸은 입장 선물로 미리 찍혀 있다. 게임 한 판 = 도장 하나 */
+/* 도장판 5칸 (9차, 11칸에서 줄임): 1칸은 입장 선물로 미리 찍혀 있다. 게임 한 판 = 도장 하나 */
 export const STAMP = {
-  cells: 11,
-  prizes: { 1: "입장 선물", 3: "간식", 5: "더 좋은 간식", 7: "간식", 9: "간식", 11: "키캡" },
+  cells: 5,
+  prizes: { 1: "입장 선물", 3: "간식", 5: "키캡" },
   keycapNote: "키캡은 준비한 수량이 다 떨어지면 더 좋은 간식으로 대신 드려요."
 };
-export const LIVE_DEFAULT = { keycapTotal: 0, keycapLeft: 0, ticker: "", cut: null };
+/* 9차: 역할별 운영 코드. 코드마다 그 기기에서 보이는 화면이 정해진다 (관리자 계정만 전부)
+   앞문은 '줄'마다 한 명: 1번 줄 = 1·2열, 2번 줄 = 3·4열, 3번 줄 = 5·6열 (세로로 두 열씩) */
+export const STAFF_ROLES = {
+  back: { t: "뒷문 자리 안내", d: "좌석·대기 줄 화면만", tabs: [""] },
+  door1: { t: "앞문 1번 줄", d: "1·2열 자리의 도장만", tabs: ["door"], zone: 1 },
+  door2: { t: "앞문 2번 줄", d: "3·4열 자리의 도장만", tabs: ["door"], zone: 2 },
+  door3: { t: "앞문 3번 줄", d: "5·6열 자리의 도장만", tabs: ["door"], zone: 3 },
+  seat: { t: "자리 설정", d: "좌석 PC 번호 정하기(#/seat)만", tabs: [] }
+};
+export const ROLE_ORDER = ["back", "door1", "door2", "door3", "seat"];
+export const seatZone = (n) => Math.ceil(seatPos(n).c / 2);
+export const zoneSeats = (z) => Array.from({ length: SEAT.count }, (_, i) => i + 1).filter((n) => seatZone(n) === z);
+export const LIVE_DEFAULT = { keycapTotal: 0, keycapLeft: 0, ticker: "", capSplit: true, capManual: 0, cut: null };
+/* 키캡 나눠 풀기 (발표회 12/30 4~6교시). 시작 시각마다 전체 수의 1/3씩 풀리고, 남은 몫은 다음 교시로 넘어간다 */
+export const CAP_SLOTS = [{ t: "11:55", end: "12:40", label: "4교시" }, { t: "12:50", end: "13:35", label: "5교시" }, { t: "13:45", end: "14:30", label: "6교시" }];
+const hm = (t) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+export function capPlan(live, now = new Date()) {
+  const total = live.keycapTotal | 0, left = Math.max(0, live.keycapLeft | 0), given = Math.max(0, total - left), n = CAP_SLOTS.length;
+  const share = CAP_SLOTS.map((x, i) => Math.floor(total / n) + (i < total % n ? 1 : 0));
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const byTime = CAP_SLOTS.reduce((k, x, i) => (mins >= hm(x.t) ? i : k), -1);
+  const idx = live.capSplit === false ? n - 1 : Math.max(byTime, (live.capManual | 0) - 1);
+  const released = idx < 0 ? 0 : share.slice(0, idx + 1).reduce((a, b) => a + b, 0);
+  const avail = Math.max(0, Math.min(left, released - given));
+  const next = live.capSplit === false || idx >= n - 1 ? null : CAP_SLOTS[idx + 1];
+  return { total, left, given, share, idx, released, avail, next, slot: idx >= 0 ? CAP_SLOTS[idx] : null, split: live.capSplit !== false };
+}
 /* 자리 위치: 한 줄은 1·2 | 3·4 | 5·6, 통로는 2와 3 사이, 4와 5 사이에만 있다. 1·6은 벽 쪽 막다른 자리 */
 export function seatPos(n) { return { row: Math.floor((n - 1) / SEAT.cols), c: ((n - 1) % SEAT.cols) + 1 }; }
 const AISLES = [2, 4]; // 이 칸 오른쪽이 통로

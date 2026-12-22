@@ -216,9 +216,9 @@ document.getElementById("go").onclick=function(){panel.style.display="none";hits
     siteOpen: true, playMode: "lab", lockMessage: "발표회 날(12월 30일) 컴퓨터실에 와서 플레이해 주세요!", rulesText: "", welcome: "", welcomeSub: "",
     devLockAt: T.fromDate(new Date("2026-12-28T05:00:00+09:00")), updatedAt: ago(30)
   });
-  put("portal/private", { labCode: "1234", guestCode: "01010", staffCode: "246810" });
+  put("portal/private", { labCode: "1234", guestCode: "01010", staffCodes: { back: "246810", door1: "111111", door2: "222222", door3: "333333", seat: "135790" } });
   put("portal/features", { rankOn: true, seatOn: true, rewardTop: 3, rewardCap: 2, updatedAt: ago(60) });
-  put("portal/live", { keycapTotal: 30, keycapLeft: 21, ticker: "오늘 오후 4시까지 운영해요 · 한 판마다 도장 한 칸 · 11칸을 채우면 키캡!", cut: null, updatedAt: ago(5) });
+  put("portal/live", { keycapTotal: 30, keycapLeft: 21, capSplit: true, capManual: 2, ticker: "오늘 오후 4시까지 운영해요 · 한 판마다 도장 한 칸 · 5칸을 채우면 키캡!", cut: null, updatedAt: ago(5) });
   put("portal/ads", { hide: [] });
 
   /* 컴퓨터실: 자리 · 대기 줄 · 도장 · 기기 신호 */
@@ -226,9 +226,9 @@ document.getElementById("go").onclick=function(){panel.style.display="none";hits
   const busy = [3, 4, 5, 8, 10, 11, 14, 15, 16, 20], held = [22, 23];
   for (let n = 1; n <= 24; n++) {
     const g = G[(n * 7) % G.length];
-    const st = WALL.includes(n) ? "off" : busy.includes(n) ? "busy" : held.includes(n) ? "held" : "free";
+    const st = busy.includes(n) ? "busy" : held.includes(n) ? "held" : "free";
     put("portal_seats/" + n, { state: st, since: ago(st === "busy" ? ri(1, 12) : st === "held" ? 1 : ri(2, 9)), uid: st === "busy" ? "anon-seat" + n : "", gid: st === "busy" ? g.id : "", last: st === "free" ? { at: ago(ri(2, 8)), gid: g.id, rank: n === 17 ? 2 : 0 } : null });
-    if (!WALL.includes(n)) put("portal_pings/" + n, { at: ago(n === 21 ? 9 : rnd() < 0.5 ? 0.3 : 1), v: "4.0" });
+    put("portal_pings/" + n, { at: ago(n === 21 ? 9 : rnd() < 0.5 ? 0.3 : 1), v: "4.0" });
   }
   put("portal_pings/tv", { at: ago(0.5), v: "4.0" });
   [[2, "", 6], [1, "", 4], [4, "친구들", 2], [3, "", 1]].forEach(([p, note, m], i) => put("portal_queue/pvq" + i, { people: p, note, state: "wait", seats: [], at: ago(m), upd: ago(m) }));
@@ -237,9 +237,14 @@ document.getElementById("go").onclick=function(){panel.style.display="none";hits
     const g = G[(i * 5) % G.length];
     put("portal_done/anon-done" + i, { seat: pick(SEATS_USED), gid: g.id, rank: i === 2 ? 1 : i === 7 ? 3 : 0, who: i % 4 === 0 ? "a1b2c3d4e5f6" : hex(), at: ago(i * 2 + 1), stamped: i > 3, stampedAt: i > 3 ? ago(i * 2) : null });
   }
-  put("portal_staff/pv-staff-back", { code: "246810", label: "뒷문 태블릿", kind: "tablet", at: ago(90) });
-  put("portal_staff/pv-staff-tv", { code: "246810", label: "전광판 컴퓨터", kind: "pc", at: ago(95) });
-  put("portal_staff/pv-staff-front", { code: "246810", label: "앞문 태블릿", kind: "tablet", at: ago(88) });
+  // 앞문 1번 줄 예시: 4번째 게임을 끝낸 학생(→ 5칸 키캡)과 첫 게임을 끝낸 학생
+  [70, 55, 40].forEach((m, k) => put("portal_done/pv-cap" + k, { seat: [8, 14, 20][k], gid: G[(k * 3 + 1) % G.length].id, rank: 0, who: "c0ffee00aa11", at: ago(m), stamped: true, stampedAt: ago(m - 2) }));
+  put("portal_done/pv-cap3", { seat: 7, gid: G[2 % G.length].id, rank: 0, who: "c0ffee00aa11", at: ago(1), stamped: false, stampedAt: null });
+  // 관리자 키캡 탭 예시: 5칸을 채우고 기획자에게 받으러 오는 학생 1명, 이미 받은 학생 1명
+  [[95, 80, 66, 50, "wait", 21], [120, 105, 90, 75, "key", 5]].forEach(([a1, a2, a3, a4, cap, seat], j) => [a1, a2, a3, a4].forEach((m, k) => put(`portal_done/pv-cw${j}-${k}`, { seat: k === 3 ? seat : [3, 9, 15][k], gid: G[(k * 2 + j) % G.length].id, rank: 0, who: "cafe0" + j + "00dd44", at: ago(m), stamped: true, stampedAt: ago(m - 1), ...(k === 3 ? { cap } : {}) })));
+  put("portal_done/pv-first", { seat: 13, gid: G[4 % G.length].id, rank: 0, who: "beef00cc2233", at: ago(2), stamped: false, stampedAt: null });
+  put("portal_staff/pv-staff-back", { code: "246810", role: "back", label: "뒷문", kind: "tablet", at: ago(90) });
+  [1, 2, 3].forEach((z) => put("portal_staff/pv-staff-door" + z, { code: String(z).repeat(6), role: "door" + z, label: `앞문 ${z}번 줄`, kind: "tablet", at: ago(88 - z) }));
 
   window.__pvSeed = { G, ME, devUid, SEATS_USED, NICKS, TEXTS, gameHtml, img };
   F.done();

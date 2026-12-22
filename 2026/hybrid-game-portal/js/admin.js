@@ -1,18 +1,19 @@
 /* 관리자: 홈(상태·단계·할 일·입장 코드) · 검토 · 게임 · 개발자 · 홍보판 · 한줄평 · 데이터 */
-import { $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, runText, catalogEntry, cardMedia, devHash, ruleShort, rankOffFor, scoreItem, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV, ops, FEAT_DEFAULT, rankList, relTime, SEAT, mountLabCode, LAB_ROT, TAG, CONTROL, AUTO_PUB_END, autoPubOn } from "./lib.js";
+import { $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, runText, catalogEntry, cardMedia, devHash, ruleShort, rankOffFor, scoreItem, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV, ops, FEAT_DEFAULT, rankList, relTime, SEAT, mountLabCode, LAB_ROT, TAG, CONTROL, AUTO_PUB_END, autoPubOn, STAFF_ROLES, ROLE_ORDER, zoneSeats, STAMP } from "./lib.js";
 const SITE_URL = "https://thfk-shell.github.io/project-showcase/2026/hybrid-game-portal/";
 /* 관리자 홈 '화면 바로가기': 주소를 외우지 않고 각 화면으로 (관리자 계정은 운영 화면도 바로 열려요) */
 const JUMPS = [
   ["#/", "home", "홈", "방문자 첫 화면"], ["#/rank", "podium", "랭킹", "게임별 TOP 5"], ["#/rank/tv", "tv", "전광판", "컴퓨터실 큰 화면"],
-  ["#/staff", "seat", "뒷문 · 좌석", "대기 줄 · 자리 안내"], ["#/staff/door", "stamp", "앞문 · 도장", "도장 · 키캡 · 상품"], ["#/staff/ready", "check", "준비 점검", "PC 신호 · 체크리스트"],
+  ["#/staff", "grid", "운영 한눈에", "당일 전체관리 · 숫자키 1~5"], ["#/staff/seats", "seat", "좌석 · 대기", "대기 줄 · 자리 안내"], ["#/staff/door", "stamp", "앞문 · 도장", "줄별 도장 · 간식"],
+  ["#/staff/cap", "key", "키캡", "교시별 몫 · 키캡 주기"], ["#/staff/ready", "check", "준비 점검", "PC 신호 · 체크리스트"],
   ["#/studio", "code", "개발자 스튜디오", "부원이 게임을 올리는 곳"], ["#/admin/print", "print", "인쇄물", "도장판 · 자리 번호표"]
 ];
 function jumpCard() {
-  const seats = Array.from({ length: SEAT.count }, (_, i) => i + 1).filter((n) => !SEAT.wall.includes(n));
+  const seats = Array.from({ length: SEAT.count }, (_, i) => i + 1);
   return `<section class="card panel jump-card"><h2>${icon("bolt")}화면 바로가기 <small>주소를 외우지 않아도 돼요</small></h2>
     <div class="jump-grid">${JUMPS.map(([h, ic, t, s]) => `<div class="jump"><a class="jump-go" href="${h}"><span class="todo-ic">${icon(ic)}</span><span class="todo-t"><b>${esc(t)}</b><small>${esc(s)}</small></span></a><button type="button" class="btn sm icon ghost" data-copy-jump="${h}" aria-label="${esc(t)} 주소 복사">${icon("copy")}</button></div>`).join("")}</div>
-    <div class="jump-seat"><p class="mini-hint">${icon("seat")}<span>가장 쉬운 방법: 모든 PC에서 같은 주소 <code class="num">${esc(SITE_URL)}#/seat</code> 를 열고 → 운영 코드 → 숫자판에서 그 자리 번호를 누르면 끝이에요. 저절로 학생용 입장 화면으로 가고, PC는 운영 기기로 남지 않아요.</span></p>
-      <label class="field"><span>번호가 붙은 링크 <small>그 자리 PC에서 열고 운영 코드만 넣어요</small></span><select class="select" data-seatn>${seats.map((n) => `<option value="${n}">${n}번 자리</option>`).join("")}</select></label>
+    <div class="jump-seat"><p class="mini-hint">${icon("seat")}<span>가장 쉬운 방법: 모든 PC에서 같은 주소 <code class="num">${esc(SITE_URL)}#/seat</code> 를 열고 → 자리 설정 코드 → 숫자판에서 그 자리 번호를 누르면 끝이에요. 저절로 학생용 입장 화면으로 가고, PC는 운영 기기로 남지 않아요.</span></p>
+      <label class="field"><span>번호가 붙은 링크 <small>그 자리 PC에서 열고 자리 설정 코드만 넣어요</small></span><select class="select" data-seatn>${seats.map((n) => `<option value="${n}">${n}번 자리</option>`).join("")}</select></label>
       <code class="jump-url" data-seat-url>${esc(SITE_URL)}#/seat/${seats[0]}</code>
       <div class="row-acts"><button type="button" class="btn" data-copy-seat>${icon("copy")}링크 복사</button></div></div></section>`;
 }
@@ -124,7 +125,7 @@ async function opsTab(box) {
     ${jumpCard()}
     <div class="ad-grid">
       <div class="card panel"><h2>${icon("check")}할 일</h2><ul class="todo-list" data-todo><li class="skel" style="height:56px"></li><li class="skel" style="height:56px"></li></ul></div>
-      <div class="ad-col"><div class="card panel code-card codes3"><h2>${icon("key")}코드 3개 <small>누가 · 어디에 넣는지</small></h2>
+      <div class="ad-col"><div class="card panel code-card codes3"><h2>${icon("key")}코드 <small>입장 · 선생님 · 운영 — 누가 어디에 넣는지</small></h2>
         <div class="c3"><div class="c3-h"><b><span class="c3-n">1</span>입장 코드</b><span>학생 · 입장 화면의 <b>입장 코드</b> 칸 · 컴퓨터실 큰 화면에만 띄워요</span></div>
           <div class="code-big num" data-code></div>
           <label class="switch-row"><input type="checkbox" data-rot ${priv.labRotate ? "checked" : ""}><span><b>2분마다 새 코드로 자동 바꾸기</b><small>무작위 4자리로 바뀌어요. 바로 전 코드도 1분 동안은 받아 줘서, 입력하는 중에 바뀌어도 괜찮아요. 관리자 계정으로 띄운 전광판이나 '크게 띄우기' 화면이 켜져 있을 때만 바뀌어요.</small></span></label>
@@ -134,9 +135,10 @@ async function opsTab(box) {
         <div class="c3"><div class="c3-h"><b><span class="c3-n">2</span>선생님 번호</b><span>선생님 · 입장 화면의 <b>학번</b> 칸 (0으로 시작) + 입장 코드 · 이름은 선택</span></div>
           <form class="row-acts c3-row" data-guest novalidate><b class="code-mid num" data-guest-now>${esc(priv.guestCode || "01010")}</b><input class="input num" name="guestCode" value="${esc(priv.guestCode || "01010")}" maxlength="5" inputmode="numeric" autocomplete="off" aria-label="선생님 번호 바꾸기" style="max-width:120px"><button class="btn sm" type="submit">${icon("check")}바꾸기</button></form>
           <p class="mini-hint">선생님 별점은 평가 데이터에서 빠져요.</p></div>
-        <div class="c3"><div class="c3-h"><b><span class="c3-n">3</span>운영 코드</b><span>운영 부원 · <b>운영 주소</b>(#/staff)와 <b>자리 설정</b>(#/seat)에서만 · 학생에게 보이지 않게</span></div>
-          <div class="row-acts c3-row"><b class="code-mid num" data-scode3>${esc(priv.staffCode || "없음")}</b><button type="button" class="btn sm" data-newscode3>${icon("refresh")}${priv.staffCode ? "무작위로 바꾸기" : "만들기"}</button></div>
-          <form class="row-acts c3-row" data-setstaff novalidate><input class="input num" name="staff" maxlength="6" inputmode="numeric" autocomplete="off" placeholder="숫자 6자리" aria-label="운영 코드 직접 정하기" style="max-width:140px"><button class="btn sm" type="submit">${icon("check")}이 코드로 정하기</button></form></div>
+        <div class="c3"><div class="c3-h"><b><span class="c3-n">3</span>운영 코드 ${ROLE_ORDER.length}개</b><span>운영 부원 · 역할마다 다른 코드 · 코드를 넣은 기기는 <b>자기 화면만</b> 보여요 (관리자는 전부) · 학생에게 보이지 않게</span></div>
+          <ul class="rc-list" data-rcodes></ul>
+          <div class="row-acts"><button type="button" class="btn sm" data-rcall>${icon("refresh")}빈 코드 한 번에 만들기</button></div>
+          <p class="mini-hint">바꿔도 이미 등록된 기기는 그대로 써요. 새로 등록하는 기기만 새 코드를 넣어요. 교대할 때는 기기를 그대로 넘기면 돼요.</p></div>
       </div>
       <div class="card panel sw-card"><h2>${icon("bolt")}공개 · 숨기기 <small>누를 때마다 바뀌어요</small></h2><div data-sw></div></div>
       <div class="card panel qr-card"><h2>${icon("megaphone")}홍보용 QR 코드 <small>홍보지·포스터에 넣어요</small></h2>
@@ -299,21 +301,47 @@ async function opsTab(box) {
     } catch (err) { toast("바꾸지 못했어요", true); }
     busy(btn, false);
   });
-  $("[data-setstaff]", box).addEventListener("submit", async (e) => {
-    e.preventDefault(); const f2 = e.currentTarget, v = f2.staff.value.trim(), btn = $("button", f2);
-    if (!/^\d{6}$/.test(v)) return toast("운영 코드는 숫자 6자리예요 (학생이 짐작하기 어렵게)", true);
-    if (v === priv.labCode || v === priv.guestCode) return toast("다른 코드와 같으면 안 돼요", true);
-    if (priv.staffCode && !(await confirmBox("운영 코드를 " + v + "(으)로 바꿀까요?", "이미 등록된 운영 기기는 그대로 쓸 수 있어요. 새 기기만 새 코드를 넣어요.", { ok: "바꾸기" }))) return;
-    busy(btn, true, "바꾸는 중…");
-    try { await db.doc("portal/private").set({ staffCode: v }, { merge: true }); priv.staffCode = v; $("[data-scode3]", box).textContent = v; f2.staff.value = ""; toast("운영 코드를 " + v + "(으)로 정했어요"); }
-    catch (err) { toast("바꾸지 못했어요", true); }
-    busy(btn, false);
+  // 운영 코드 5개 (9차): 역할마다 6자리, 서로 달라야 한다
+  const rcBox = $("[data-rcodes]", box);
+  const RC = () => ({ ...(priv.staffCodes || {}) });
+  const drawRc = () => {
+    const c = RC();
+    rcBox.innerHTML = ROLE_ORDER.map((k) => { const R = STAFF_ROLES[k]; return `<li class="rc-row">
+      <span class="rc-t"><b>${esc(R.t)}</b><small>${esc(R.d)}${R.zone ? ` · <span class="num">${zoneSeats(R.zone).join("·")}</span>번` : ""}</small></span>
+      <b class="code-mid num" data-rc="${k}">${esc(c[k] || "없음")}</b>
+      <form class="row-acts" data-rcset="${k}" novalidate><button type="button" class="btn sm" data-rcnew="${k}">${icon("refresh")}무작위</button><input class="input num" name="v" maxlength="6" inputmode="numeric" autocomplete="off" placeholder="6자리" aria-label="${esc(R.t)} 코드 직접 정하기" style="max-width:110px"><button class="btn sm" type="submit">${icon("check")}정하기</button></form></li>`; }).join("");
+    $("[data-rcall]", box).hidden = ROLE_ORDER.every((k) => c[k]);
+  };
+  drawRc();
+  const rcTaken = (v, k) => { const c = RC(); return v === priv.labCode || v === priv.guestCode || ROLE_ORDER.some((o) => o !== k && c[o] === v); };
+  const saveRc = async (patch) => {
+    const next = { ...RC(), ...patch };
+    // 옛 운영 코드 하나(staffCode)는 지운다 → 그 코드로는 '모든 화면' 기기를 새로 등록할 수 없다
+    await db.doc("portal/private").set({ staffCodes: next, staffCode: DEL() }, { merge: true });
+    priv.staffCodes = next; delete priv.staffCode; drawRc();
+  };
+  const newRc = (k) => { let v = code6(); while (rcTaken(v, k)) v = code6(); return v; };
+  rcBox.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-rcnew]"); if (!b) return;
+    const k = b.dataset.rcnew, R = STAFF_ROLES[k];
+    if (RC()[k] && !(await confirmBox(`'${R.t}' 코드를 새로 만들까요?`, "이미 등록된 기기는 그대로 써요. 새 기기만 새 코드를 넣어요.", { ok: "새로 만들기" }))) return;
+    const v = newRc(k); busy(b, true, "만드는 중…");
+    try { await saveRc({ [k]: v }); toast(`${R.t} 코드: ${v}`); } catch (err) { busy(b, false); toast(err && err.code === "permission-denied" ? "9차 보안 규칙을 게시해야 해요" : "만들지 못했어요", true); }
   });
-  $("[data-newscode3]", box).addEventListener("click", async (e) => {
-    if (priv.staffCode && !(await confirmBox("운영 코드를 새로 만들까요?", "이미 등록된 운영 기기는 그대로 쓸 수 있어요. 새 기기만 새 코드를 넣어요.", { ok: "새로 만들기" }))) return;
-    const code = code6(), btn = e.currentTarget; busy(btn, true, "만드는 중…");
-    try { await db.doc("portal/private").set({ staffCode: code }, { merge: true }); priv.staffCode = code; $("[data-scode3]", box).textContent = code; busy(btn, false); toast("새 운영 코드: " + code); }
-    catch (err) { busy(btn, false); toast("만들지 못했어요", true); }
+  rcBox.addEventListener("submit", async (e) => {
+    e.preventDefault(); const f2 = e.target.closest("[data-rcset]"); if (!f2) return;
+    const k = f2.dataset.rcset, R = STAFF_ROLES[k], v = f2.v.value.trim(), btn = $("button[type=submit]", f2);
+    if (!/^\d{6}$/.test(v)) return toast("운영 코드는 숫자 6자리예요 (학생이 짐작하기 어렵게)", true);
+    if (rcTaken(v, k)) return toast("다른 코드와 같으면 안 돼요 (입장 코드·선생님 번호·다른 역할 코드)", true);
+    if (RC()[k] && !(await confirmBox(`'${R.t}' 코드를 ${v}(으)로 바꿀까요?`, "이미 등록된 기기는 그대로 써요. 새 기기만 새 코드를 넣어요.", { ok: "바꾸기" }))) return;
+    busy(btn, true, "바꾸는 중…");
+    try { await saveRc({ [k]: v }); toast(`${R.t} 코드를 ${v}(으)로 정했어요`); } catch (err) { busy(btn, false); toast(err && err.code === "permission-denied" ? "9차 보안 규칙을 게시해야 해요" : "바꾸지 못했어요", true); }
+  });
+  $("[data-rcall]", box).addEventListener("click", async (e) => {
+    const c = RC(), patch = {}; ROLE_ORDER.forEach((k) => { if (!c[k]) { let v = code6(); while (rcTaken(v, k) || Object.values(patch).includes(v)) v = code6(); patch[k] = v; } });
+    const b = e.currentTarget; busy(b, true, "만드는 중…");
+    try { await saveRc(patch); toast("운영 코드를 만들었어요"); } catch (err) { toast(err && err.code === "permission-denied" ? "9차 보안 규칙을 게시해야 해요" : "만들지 못했어요", true); }
+    busy(b, false);
   });
   // 문구·마감: 고치면 아래에 저장 막대
   const snapshot = () => JSON.stringify(["welcome", "welcomeSub", "lockMessage", "rulesText", "devLockAt"].map((k) => f[k].value));
@@ -727,10 +755,10 @@ async function live(box) {
         <div class="row-acts"><button class="btn primary" type="submit" ${featOk ? "" : "disabled"}>${icon("check")}저장</button></div>
       </form>
       <div class="ad-col">
-        <div class="card panel code-card"><h2>${icon("shield")}운영 코드 <small>안내 부원 기기용</small></h2>
-          <p>안내 부원 태블릿과 좌석 PC를 설정할 때 넣는 코드예요. 입장 코드와 달리 <b>부원에게만</b> 알려 주세요.</p>
-          <div class="code-big num" data-scode>${esc(priv.staffCode || "없음")}</div>
-          <div class="row-acts"><button type="button" class="btn primary" data-newscode>${icon("refresh")}${priv.staffCode ? "새 운영 코드로 바꾸기" : "운영 코드 만들기"}</button><a class="btn" href="#/staff">${icon("seat")}운영 화면 열기</a><a class="btn" href="#/staff/ready">${icon("list")}준비 점검 · 키캡</a><a class="btn ghost" href="#/rank/tv">${icon("tv")}랭킹 전광판</a></div></div>
+        <div class="card panel code-card"><h2>${icon("shield")}운영 코드 <small>역할마다 다른 코드</small></h2>
+          <p>코드를 넣은 기기는 그 역할의 화면만 보여요. 바꾸기는 <a href="#/admin">관리자 홈 → 코드</a>에서 해요.</p>
+          <ul class="rc-list ro">${ROLE_ORDER.map((k) => `<li class="rc-row"><span class="rc-t"><b>${esc(STAFF_ROLES[k].t)}</b><small>${esc(STAFF_ROLES[k].d)}</small></span><b class="code-mid num">${esc((priv.staffCodes || {})[k] || "없음")}</b></li>`).join("")}</ul>
+          <div class="row-acts"><a class="btn primary" href="#/staff">${icon("grid")}운영 한눈에 열기</a><a class="btn" href="#/staff/cap">${icon("key")}키캡</a><a class="btn" href="#/staff/ready">${icon("list")}준비 점검</a><a class="btn ghost" href="#/rank/tv">${icon("tv")}랭킹 전광판</a></div></div>
         <div class="card panel"><h2>${icon("users")}운영 기기 <small data-scount></small></h2>
           <ul class="staff-list" data-slist><li class="skel" style="height:40px"></li></ul>
           <p class="mini-hint">운영 코드를 바꿔도 이미 등록된 기기는 그대로예요. 기기를 잃어버렸거나 발표회가 끝나면 내보내 주세요.</p>
@@ -755,12 +783,12 @@ async function live(box) {
       <ol>
         <li><b>전날까지:</b> 위에서 '랭킹 보이기'와 '좌석 자동 표시'를 켜고 저장해요. 운영 코드를 만들어 안내 부원에게만 알려요. '인쇄물' 탭에서 도장판·자리 번호표·문 카드·도우미 카드·당일 준비 가이드를 뽑아요.</li>
         <li><b>리허설(12/29) 뒤:</b> '랭킹·간식·도장 기록 모두 지우기'로 연습 기록을 지워요.</li>
-        <li><b>당일 아침:</b> 운영 화면 '좌석·대기' 탭에서 '좌석 24개 만들기'를 한 번 눌러요. 벽 쪽 8자리는 '사용 안 함'으로 시작해요.</li>
-        <li><b>컴퓨터실 PC마다:</b> 포털 주소 뒤에 <code>#/seat</code>를 붙여 열고 운영 코드를 넣은 뒤, 숫자판에서 그 자리 번호를 눌러요. 입장 화면에 '9번 자리'처럼 보이면 끝이에요.</li>
+        <li><b>당일 아침:</b> 운영 화면 '좌석·대기' 탭에서 '좌석 24개 만들기'를 한 번 눌러요. 24자리 모두 '빈자리'로 시작해요.</li>
+        <li><b>컴퓨터실 PC마다:</b> 포털 주소 뒤에 <code>#/seat</code>를 붙여 열고 자리 설정 코드를 넣은 뒤, 숫자판에서 그 자리 번호를 눌러요. 입장 화면에 '9번 자리'처럼 보이면 끝이에요.</li>
         <li><b>TV:</b> 관리자 계정으로 로그인한 컴퓨터에서 '랭킹 전광판' → 전체 화면. 입장 코드도 함께 보여요. 새 1~3등과 키캡 지급 때 축하 화면이 떠요.</li>
         <li><b>30분 전:</b> 운영 화면 '준비 점검'에서 좌석 PC 신호(초록)·키캡 수·띠 문구를 확인하고 점검표를 체크해요.</li>
-        <li><b>뒷문 태블릿:</b> '좌석·대기' 탭에서 같이 온 사람 수를 눌러 줄에 넣고, 차례가 오면 '자리 안내'로 추천 자리에 앉혀요.</li>
-        <li><b>앞문 태블릿:</b> '앞문' 탭에서 자리 번호를 확인하고 도장 → '도장 줌'. 11칸이면 '키캡 1개 드림', 랭킹 추가 간식은 '지급 완료'.</li>
+        <li><b>뒷문 기기 (뒷문 코드):</b> '좌석·대기' 탭에서 같이 온 사람 수를 눌러 줄에 넣고, 차례가 오면 '자리 안내'로 추천 자리에 앉혀요.</li>
+        <li><b>앞문 기기 3대 (1·2·3번 줄 코드):</b> 자기 줄 자리 번호를 확인하고 도장 → '도장 줌'. ${STAMP.cells}칸이면 화면대로 학생을 기획자에게 보내거나(키캡) 더 좋은 간식, 랭킹 추가 간식은 '지급 완료'. 키캡은 관리자만 '운영 → 키캡'에서 줘요.</li>
         <li><b>끝나면:</b> 랭킹 CSV를 내려받고, 운영 기기를 모두 내보내요.</li>
       </ol></details>`;
   // 기능 저장
@@ -804,13 +832,6 @@ async function live(box) {
     try { await ops.setFeat({ rankOff: next.slice(0, 80) }); toast(on ? "랭킹을 껐어요" : "랭킹을 다시 켰어요"); }
     catch (err) { el.checked = !on; toast(err && err.code === "permission-denied" ? "7차 보안 규칙을 게시해야 쓸 수 있어요" : "바꾸지 못했어요", true); }
   }));
-  // 운영 코드
-  $("[data-newscode]", box).addEventListener("click", async (e) => {
-    if (priv.staffCode && !(await confirmBox("운영 코드를 새로 만들까요?", "이미 등록된 운영 기기는 그대로 쓸 수 있어요. 새 기기만 새 코드를 넣어요.", { ok: "새로 만들기" }))) return;
-    const code = code6(), btn = e.currentTarget; busy(btn, true, "만드는 중…");
-    try { await db.doc("portal/private").set({ staffCode: code }, { merge: true }); priv.staffCode = code; $("[data-scode]", box).textContent = code; busy(btn, false); toast("새 운영 코드: " + code); }
-    catch (err) { busy(btn, false); toast("만들지 못했어요", true); }
-  });
   // 운영 기기 목록
   const drawStaff = async () => {
     const ul = $("[data-slist]", box);
@@ -820,7 +841,7 @@ async function live(box) {
       const KIND = { pc: ["monitor", "컴퓨터"], tablet: ["tablet", "태블릿"], phone: ["phone", "휴대폰"] };
       // 좌석 PC 빠른 설정은 등록 뒤 바로 나가므로 여기엔 운영에 쓰는 컴퓨터·태블릿만 남는다
       ul.innerHTML = list.length ? list.map((x) => { const k = KIND[x.kind] || ["monitor", "기기"]; return `<li class="dev-row"><span class="dev-k k-${esc(x.kind || "x")}">${icon(k[0])}<small>${k[1]}</small></span>
-          <span class="dev-main"><b>${esc(x.label || "이름 없는 기기")}</b><small>${esc(relTime(x.at))} 등록${x.at && x.at.toDate ? ` · ${esc(when(x.at))}` : ""}</small></span>
+          <span class="dev-main"><b>${esc(x.label || "이름 없는 기기")}</b><small>${STAFF_ROLES[x.role] ? `<b>${esc(STAFF_ROLES[x.role].t)}</b> · ` : x.role ? "" : "모든 화면(옛 코드) · "}${esc(relTime(x.at))} 등록${x.at && x.at.toDate ? ` · ${esc(when(x.at))}` : ""}</small></span>
           <span class="row-acts"><button type="button" class="btn sm" data-ren="${esc(x.id)}" data-name="${esc(x.label || "")}">${icon("edit")}이름 바꾸기</button><button type="button" class="btn sm ghost" data-drop="${esc(x.id)}" data-name="${esc(x.label || "이름 없는 기기")}" data-kind="${k[1]}">내보내기</button></span></li>`; }).join("") : `<li class="empty-line">아직 등록된 기기가 없어요</li>`;
       $("[data-dropall]", box).hidden = !list.length;
     } catch (err) { ul.innerHTML = `<li class="empty-line">불러오지 못했어요</li>`; }

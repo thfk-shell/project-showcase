@@ -142,6 +142,13 @@
       const snOk = w.data.guest ? w.data.sn === pv.guestCode : /^[1-3]\d{4}$/.test(w.data.sn);
       if (!(c === pv.labCode || prevOk) || !snOk) throw err("permission-denied", "Missing or insufficient permissions.");
     });
+    // 운영 기기 등록 (9차): 역할마다 다른 운영 코드. 역할이 없으면 옛 운영 코드 하나
+    writes.forEach((w) => {
+      if (w.kind !== "set" || !w.path.startsWith("portal_staff/") || !w.data) return;
+      const pv = store.get("portal/private") || {}, c = String(w.data.code || ""), codes = pv.staffCodes || {};
+      const ok = w.data.role ? !!codes[w.data.role] && c === codes[w.data.role] : !!pv.staffCode && c === pv.staffCode;
+      if (!ok) throw err("permission-denied", "Missing or insufficient permissions.");
+    });
     const backup = new Map(writes.map((w) => [w.path, store.get(w.path)]));
     try { writes.forEach(apply); }
     catch (e) { backup.forEach((v, p) => { if (v === undefined) store.delete(p); else store.set(p, v); }); throw e; }

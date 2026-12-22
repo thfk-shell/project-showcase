@@ -7,12 +7,14 @@
     admin: { t: "관리자", d: "검토·설정·인쇄물까지 모든 관리 화면", go: "#/admin" },
     dev: { t: "개발자", d: "부원 '픽셀토끼'로 스튜디오에 들어가요", go: "#/studio" },
     student: { t: "학생", d: "발표회 날 방문자처럼 9번 자리에 앉아 있어요", go: "#/" },
-    staff: { t: "스태프", d: "운영 코드를 넣은 태블릿", go: "#/staff" }
+    staff: { t: "뒷문", d: "뒷문 코드를 넣은 기기 (좌석·대기 줄만)", go: "#/staff" },
+    door: { t: "앞문 1줄", d: "앞문 1번 줄 코드를 넣은 기기 (1·2열 도장만)", go: "#/staff/door" }
   };
   const PHASES = [["prep", "준비 중", { siteOpen: false, playMode: "dev" }], ["promo", "홍보 기간", { siteOpen: true, playMode: "dev" }], ["day", "발표회 당일", { siteOpen: true, playMode: "lab" }], ["open", "모두 공개", { siteOpen: true, playMode: "all" }]];
   const JUMPS = [
     ["홈", "#/", null], ["랭킹", "#/rank", null], ["전광판 (TV)", "#/rank/tv", null],
-    ["뒷문 · 좌석", "#/staff", "staff"], ["앞문 · 도장", "#/staff/door", "staff"], ["준비 점검", "#/staff/ready", "staff"],
+    ["운영 한눈에 (관리자)", "#/staff/hq", "admin"], ["키캡 (관리자)", "#/staff/cap", "admin"],
+    ["뒷문 · 좌석", "#/staff", "staff"], ["앞문 · 도장", "#/staff/door", "door"], ["준비 점검", "#/staff/ready", "admin"],
     ["개발자 스튜디오", "#/studio", "dev"], ["관리자 홈", "#/admin", "admin"], ["게임 검토", "#/admin/review", "admin"],
     ["홍보판", "#/admin/ads", "admin"], ["랭킹·좌석 설정", "#/admin/live", "admin"], ["인쇄물", "#/admin/print", "admin"]
   ];
@@ -38,7 +40,7 @@
         F.put("portal_sessions/" + u.uid, { sn: "10001", name: "가짜학생", guest: false, code: "1234", at: new Date() });
         ss.set("ks-entered", u.uid); ss.set("ks-who", hex()); ss.set("ks-seat-on", "9");
       } else {
-        F.put("portal_staff/" + u.uid, { code: "246810", label: "미리보기 태블릿", at: new Date() });
+        F.put("portal_staff/" + u.uid, r === "door" ? { code: "111111", role: "door1", label: "미리보기 앞문 1번 줄", at: new Date() } : { code: "246810", role: "back", label: "미리보기 뒷문", at: new Date() });
       }
     }
     role = r; ss.set(ROLE_KEY, r);
@@ -124,11 +126,11 @@
       <div class="pv-head"><b>미리보기 조작판</b><button class="pv-x" data-t aria-label="조작판 닫기">✕</button></div>
       <p class="pv-note">가짜 데이터로 실제 포털 코드를 돌리는 화면이에요. 새로고침하면 처음 상태로 돌아가요.</p>
       <h3>누구로 볼까요?</h3>
-      <div class="pv-seg">${["admin", "dev", "student", "staff"].map((k) => `<button data-role="${k}" aria-pressed="${role === k}">${ROLES[k].t}</button>`).join("")}</div>
+      <div class="pv-seg">${["admin", "dev", "student", "staff", "door"].map((k) => `<button data-role="${k}" aria-pressed="${role === k}">${ROLES[k].t}</button>`).join("")}</div>
       <h3>발표회 단계</h3>
       <div class="pv-seg">${PHASES.map(([k, t]) => `<button data-ph="${k}" aria-pressed="${ph === k}">${t}</button>`).join("")}</div>
       <h3>바로가기</h3>
-      <div class="pv-grid">${JUMPS.map(([t, h, need], i) => `<button data-j="${i}"${location.hash === h || (h === "#/" && !location.hash) ? ' aria-current="page"' : ""}>${esc(t)}${need && need !== role && !(role === "admin" && need === "staff") ? `<small>${ROLES[need].t}로 전환</small>` : ""}</button>`).join("")}</div>
+      <div class="pv-grid">${JUMPS.map(([t, h, need], i) => `<button data-j="${i}"${location.hash === h || (h === "#/" && !location.hash) ? ' aria-current="page"' : ""}>${esc(t)}${need && need !== role && !(role === "admin" && (need === "staff" || need === "door")) ? `<small>${ROLES[need].t}로 전환</small>` : ""}</button>`).join("")}</div>
       <h3>연출 (전광판·앞문에 바로 보여요)</h3>
       <div class="pv-grid pv-acts"><button data-sim>가짜 방문자 한 판 끝내기</button><button data-top>1~3위 기록 만들기</button><button data-q>새 팀 줄 서기</button><button data-auto aria-pressed="${!!auto}">${auto ? "자동 연출 멈추기" : "자동 연출 (7초마다)"}</button></div>
       <button class="pv-link" data-reset>처음 상태로 되돌리기</button>
@@ -141,7 +143,7 @@
     if (t.dataset.ph) { open = false; await setPhase(t.dataset.ph); return; }
     if (t.dataset.j) {
       const [, h, need] = JUMPS[Number(t.dataset.j)];
-      if (need && need !== role && !(role === "admin" && need === "staff")) await loginAs(need, { go: false });
+      if (need && need !== role && !(role === "admin" && (need === "staff" || need === "door"))) await loginAs(need, { go: false });
       if (location.hash === h) window.dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = h;
       open = false; draw(); return;
     }
