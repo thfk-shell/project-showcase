@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { S, saveS, DIFF, SENS_TH, KIND, KNAME, KCALL, ANCHOR, REACH, COL, clamp, lerp, rand, pick, easeOut, easeIn, easeInOut, damp } from './config.js';
+import { S, saveS, DF, STAGES, CUSTOM, stageOf, applyStage, syncStage, FIRST_STAGE_SETUP, SENS_TH, KIND, KNAME, KCALL, ANCHOR, REACH, COL, clamp, lerp, rand, pick, easeOut, easeIn, easeInOut, damp } from './config.js';
 import { AU, VO, BGM } from './audio.js';
 import { PE, T, VIEW, setView, toS, fromS, lmS, vis, segDist } from './tracker.js';
 import { Boxer, makeGlove } from './boxer.js';
@@ -171,7 +171,7 @@ const G = {
 };
 const newStats = () => ({ thrown: 0, hits: 0, miss: 0, wrong: 0, weak: 0, clean: 0, react: [], power: [], perfect: 0, dOk: 0, dFail: 0, maxStreak: 0, score: 0, combos: 0, downs: 0, selfDown: 0, fin: 0, blocked: 0, dmgDealt: 0, dmgTaken: 0, cards: null });
 let TID = 0;
-const OPP_MAX = 160;
+let OPP_MAX = 160;
 const lead = () => S.stance === 'orthodox' ? 'L' : 'R';
 const mult = () => 1 + Math.min(3, Math.floor(G.streak / 10));
 const pop = (text, sub, x, y, c, s = 1) => G.pops.push({ text, sub, x, y, c, s, t: G.rt });
@@ -182,7 +182,7 @@ function mkTarget(n, i, hand, extra = {}) {
   return { id: ++TID, num: n, hand, kind, uv: { x: sg * (a.x + rand(-0.06, 0.06)), y: a.y + rand(-0.06, 0.06) }, r: kind === 'finish' ? 0.58 : 0.42, state: i === 0 ? 'active' : 'queued', order: i, tA: i === 0 ? G.t : 0, ttl: 0, armed: { L: false, R: false }, endT: 0, wrongT: -9, ...extra };
 }
 function spawnCombo(forceNums) {
-  const D = DIFF[S.diff], ld = lead(), rr = ld === 'L' ? 'R' : 'L';
+  const D = DF(), ld = lead(), rr = ld === 'L' ? 'R' : 'L';
   const nums = forceNums || (G.finReady ? [1, 2, 9] : pick(D.combos));
   const seen = {};
   const ts = nums.map((n, i) => {
@@ -212,7 +212,7 @@ function hitPoint(t) {
 const DOWN = { PERFECT: 'GREAT', GREAT: 'GOOD', GOOD: 'GOOD' };
 const TYPE_HINT = { hook: '훅은 옆으로 휘둘러요', upper: '어퍼는 아래에서 위로', jab: '잽은 곧게 뻗어요', cross: '스트레이트는 곧게 뻗어요' };
 function hitTarget(t, power, hand, touch, match = true) {
-  const react = G.t - t.tA, st = G.cur, D = DIFF[S.diff];
+  const react = G.t - t.tA, st = G.cur, D = DF();
   let g = gradeOf(power, react, t.ttl, touch);
   if (!match && !touch) g = DOWN[g];
   const clean = match && !touch && (t.kind === 'hook' || t.kind === 'upper');
@@ -260,7 +260,7 @@ function missTarget(t) {
   const p = M(t.uv); pop('MISS', '', p.x, p.y, '#9aa0b5', 0.9);
   if (G.combo) for (const q of G.combo.ts) if (q.state === 'queued') { q.state = 'gone'; q.endT = G.rt; }
   if (t.kind === 'finish') { G.finReady = true; }
-  G.combo = null; G.banner = null; opp.clearOpen(); G.nextAt = G.t + DIFF[S.diff].gap + 0.2;
+  G.combo = null; G.banner = null; opp.clearOpen(); G.nextAt = G.t + DF().gap + 0.2;
 }
 function wrongHand(t) {
   if (G.rt - t.wrongT < 0.6) return; t.wrongT = G.rt; G.cur.wrong++; G.streak = 0; AU.wrong();
@@ -275,19 +275,24 @@ function damageOpp(d, kind, side, quiet) {
   G.oppHP = Math.max(0, G.oppHP - d); if (G.cur) G.cur.dmgDealt += d;
   if (!quiet) { const hp = opp.headWorld(new THREE.Vector3()), p = proj(hp); G.pops.push({ text: '-' + Math.round(d), sub: '', x: p.x + rand(-40, 40), y: p.y - 30, c: '#ff8a5c', s: 0.7, t: G.rt, dmg: true }); }
   opp.daze = G.oppHP < OPP_MAX * 0.25 ? 1 : 0;
-  if (G.oppHP <= 0 && !G.down && !G.cine) startDown(side, false);
+  if (G.oppHP <= 0 && !G.down && !G.cine) {
+    if (G.practice) { G.oppHP = OPP_MAX; pop('REFILL', '연습 모드: 체력이 다시 차요', W / 2, H * 0.3, COL.gold, 1); AU.charge(); }
+    else startDown(side, false);
+  }
 }
 
 /* ---------- 상대의 공격 (피하기) ---------- */
-function spawnAttack() {
-  const type = Math.random() < 0.3 ? 'hook' : 'straight', D = DIFF[S.diff];
-  const hand = Math.random() < 0.5 ? 'L' : 'R';
+function spawnAttack(follow) {
+  const D = DF(), type = follow ? 'straight' : Math.random() < D.hookP ? 'hook' : 'straight';
+  const hand = follow || (Math.random() < 0.5 ? 'L' : 'R');
   const dodge = type === 'hook' ? 'duck' : hand === 'L' ? 'left' : 'right'; // 캐릭터 왼손(화면 오른쪽)에서 오면 왼쪽으로 피하기
   const tgtBase = CAM0.clone().add(_v.set(0, -0.06, -0.4));
-  const at = opp.attack(hand, type, tgtBase, D.tele);
-  G.atk = { dodge, hand, type, t0: G.t, imp: G.t + D.tele + at.strike, base: { ...T.Nf }, best: 0, done: false, ok: false, endT: 0 };
+  const tele = follow ? Math.max(0.5, D.tele * 0.6) : D.tele;
+  const at = opp.attack(hand, type, tgtBase, tele);
+  // 4단계 이상: 가끔 잽-스트레이트 2연타 (첫 공격이 끝나면 반대 손으로 한 번 더)
+  G.atk = { dodge, hand, type, t0: G.t, imp: G.t + tele + at.strike, base: { ...T.Nf }, best: 0, done: false, ok: false, endT: 0, dbl: !follow && type === 'straight' && Math.random() < D.dblP };
   G.touchDodge = null;
-  VO.say(dodge === 'duck' ? '숙여!' : '피해!', 1.4); AU.warn();
+  VO.say(follow ? '한 번 더!' : dodge === 'duck' ? '숙여!' : '피해!', 1.4); AU.warn();
 }
 function updAttack() {
   const a = G.atk; if (!a) return;
@@ -307,7 +312,7 @@ function updAttack() {
         G.ts = 0.25; G.slowUntil = G.rt + 0.45; G.speed = 0.8; G.desat = 0.3; addGauge(18);
         G.counterNext = true;
       } else {
-        const dmg = (a.type === 'hook' ? 19 : 15) * DIFF[S.diff].dmg;
+        const dmg = (a.type === 'hook' ? 19 : 15) * DF().dmg;
         G.cur.dFail++; G.cur.dmgTaken += dmg; G.streak = 0; G.shake = 1; G.red = 0.75; G.flash = 0.5; G.flashCol = [1, 0.25, 0.25]; G.chroma = 1.2;
         G.kick.set(a.dodge === 'left' ? 0.08 : a.dodge === 'right' ? -0.08 : 0, 0, 0.18); G.plHP = Math.max(0, G.plHP - dmg); G.plHitT = G.rt;
         mkCrack(W * (a.dodge === 'left' ? 0.6 : a.dodge === 'right' ? 0.4 : 0.5), H * 0.42);
@@ -315,6 +320,8 @@ function updAttack() {
         if (G.plHP <= 0) { G.atk = null; startPlayerDown(); return; }
       }
     }
+  } else if (a.dbl && G.t - a.endT > 0.12) {
+    G.atk = null; G.touchDodge = null; spawnAttack(a.hand === 'L' ? 'R' : 'L');
   } else if (G.t - a.endT > 0.5) {
     G.atk = null; G.nextAt = G.t + 0.25; G.touchDodge = null;
     if (G.counterNext) { G.counterNext = false; spawnCombo([2]); G.combo.ts[0].r = 0.5; G.combo.ts[0].ttl = 1.6; G.combo.ts[0].counter = true; }
@@ -331,15 +338,13 @@ function mkCrack(x, y) {
 }
 
 /* ---------- 다운 · 필살기 컷인 (연출 감독) ---------- */
-const COUNT_DT = 0.9;            // 주심 카운트 간격(초)
-const RISE_HP = [0.62, 0.46, 0.34];
+const COUNT_DT = 1.0, COUNT_MAX = 5;   // 주심 카운트: 하나~다섯 (1초 간격)
 function startDown(side, fromFinisher) {
   G.cur.downs++; G.fightDowns++;
-  // 실제 규칙: 10카운트 안에 못 일어나면 KO, 한 라운드 3번 다운이면 TKO(아마추어 규칙)
-  const tko = !fromFinisher && G.cur.downs >= 3;
-  const stay = fromFinisher || tko || G.fightDowns >= 4;
-  const rise = stay ? 99 : Math.min(9, 4 + G.fightDowns + (Math.random() < 0.5 ? 1 : 0));
-  G.down = { t0: G.rt, side, fin: fromFinisher, phase: 'fall', rise, tko, n: 0 };
+  // 50% 확률로 한 번 일어난다 (라운드마다 1번까지, 설정에서 끌 수 있음). 못 일어나면 5카운트 KO
+  const rise = S.riseOn && !G.cur.rose && Math.random() < 0.5;
+  if (rise) G.cur.rose = true;
+  G.down = { t0: G.rt, side, fin: fromFinisher, phase: 'fall', rise: rise ? (Math.random() < 0.5 ? 3 : 4) : 99, n: 0 };
   opp.knockdown(side || (Math.random() < 0.5 ? -1 : 1));
   G.tg.forEach(t => { if (t.state === 'active' || t.state === 'queued') { t.state = 'gone'; t.endT = G.rt; } });
   G.combo = null; G.banner = null; G.atk = null;
@@ -349,29 +354,27 @@ function startDown(side, fromFinisher) {
 }
 function updDown() {
   const d = G.down; if (!d || G.cine) return; const k = G.rt - d.t0;
-  if (d.phase === 'fall' && k > (d.fin ? 0.35 : 1.5)) {
-    if (d.tko) { d.phase = 'over'; G.ko = { t: G.rt, text: 'T.K.O.' }; VO.say('티케이오! 경기 끝!', 1.15); AU.bell(4); AU.cheer(1.8, 3.5); setTimeout(() => endFight('TKO', true), 2600); return; }
-    d.phase = 'count'; d.tc = G.rt - COUNT_DT + 0.25; d.n = 0;
-  }
+  if (d.phase === 'fall' && k > (d.fin ? 0.35 : 1.3)) { d.phase = 'count'; d.tc = G.rt - COUNT_DT + 0.2; d.n = 0; }
   if (d.phase === 'count') {
     const n = Math.floor((G.rt - d.tc) / COUNT_DT);
     if (n !== d.n && n >= 1) {
       d.n = n; AU.tick(); VO.count(n);
       if (n >= d.rise) { d.phase = 'up'; d.tu = G.rt; opp.getUp(); AU.ooh(0.8); }
-      else if (n >= 10) { d.phase = 'over'; G.ko = { t: G.rt + 0.1, text: 'K.O.!' }; AU.bell(4); AU.cheer(2, 4); AU.boom(1); VO.say('케이오!', 1.1); setTimeout(() => endFight('KO', true), 2600); }
+      else if (n >= COUNT_MAX) { d.phase = 'over'; G.ko = { t: G.rt + 0.1, text: 'K.O.!' }; AU.bell(4); AU.cheer(2, 4); AU.boom(1); VO.say('케이오!', 1.1); setTimeout(() => endFight('KO', true), 2400); }
     }
   }
   if (d.phase === 'up') {
     if (G.rt - d.tu > 0.9 && !d.said) { d.said = true; VO.say('일어났다! 박스!', 1.3); G.ko = { t: G.rt, text: 'BOX!' }; }
     if (!opp.isDown() || G.rt - d.tu > 3.4) {
-      G.down = null; G.oppHP = OPP_MAX * RISE_HP[Math.min(2, G.fightDowns - 1)]; G.oppLag = G.oppHP; opp.daze = 0.6; G.nextAt = G.t + 0.6; G.ko = null; BGM.muffle(false);
+      G.down = null; G.oppHP = OPP_MAX * 0.45; G.oppLag = G.oppHP; opp.daze = 0.6; G.nextAt = G.t + 0.6; G.ko = null; BGM.muffle(false);
     }
   }
 }
 /* ---------- 내가 다운 ---------- */
 function startPlayerDown() {
   G.cur.selfDown++;
-  G.plDown = { t0: G.rt, phase: 'fall', n: 0, hold: 0, tko: G.cur.selfDown >= 3 };
+  // 나도 상대와 같은 규칙: 라운드마다 한 번만 일어날 수 있고, 설정을 끄면 다운 = KO
+  G.plDown = { t0: G.rt, phase: 'fall', n: 0, hold: 0, can: S.riseOn && !G.cur.plRose };
   G.tg.forEach(t => { if (t.state === 'active' || t.state === 'queued') { t.state = 'gone'; t.endT = G.rt; } });
   G.combo = null; G.banner = null; opp.clearOpen(); opp.act = null;
   G.desat = 0.6; G.red = 1; G.flash = 0.7; G.flashCol = [1, 0.2, 0.2];
@@ -385,17 +388,14 @@ function guardUp() {
 }
 function updPlayerDown(rdt) {
   const d = G.plDown; if (!d) return; const k = G.rt - d.t0;
-  if (d.phase === 'fall' && k > 1.1) {
-    if (d.tko) { d.phase = 'over'; G.ko = { t: G.rt, text: 'T.K.O.' }; VO.say('티케이오.', 1.1); AU.bell(4); setTimeout(() => endFight('TKO', false), 2400); return; }
-    d.phase = 'count'; d.tc = G.rt - COUNT_DT + 0.2;
-  }
+  if (d.phase === 'fall' && k > 1.0) { d.phase = 'count'; d.tc = G.rt - COUNT_DT + 0.2; }
   if (d.phase === 'count') {
     const n = Math.floor((G.rt - d.tc) / COUNT_DT);
-    if (n !== d.n && n >= 1) { d.n = n; AU.tick(); VO.count(n); if (n >= 10) { d.phase = 'over'; G.ko = { t: G.rt, text: 'K.O.' }; AU.bell(4); setTimeout(() => endFight('KO', false), 2400); return; } }
-    // 가드를 올리고 버티면(터치는 연타) 일어난다 — 카운트 2부터
-    if (d.n >= 2) { if (guardUp()) d.hold += rdt; else if (G.mode === 'camera') d.hold = Math.max(0, d.hold - rdt * 0.5); }
-    if (d.hold >= 1.3) {
-      d.phase = 'up'; d.tu = G.rt; G.plHP = 100 * RISE_HP[Math.min(2, G.cur.selfDown - 1)]; G.plLag = G.plHP;
+    if (n !== d.n && n >= 1) { d.n = n; AU.tick(); VO.count(n); if (n >= COUNT_MAX) { d.phase = 'over'; G.ko = { t: G.rt, text: 'K.O.' }; AU.bell(4); setTimeout(() => endFight('KO', false), 2400); return; } }
+    // 가드를 올리고 1초 버티면(터치는 연타) 일어난다 — 이번 라운드에 아직 안 일어났을 때만
+    if (d.can && d.n >= 1) { if (guardUp()) d.hold += rdt; else if (G.mode === 'camera') d.hold = Math.max(0, d.hold - rdt * 0.5); }
+    if (d.can && d.hold >= 1.0) {
+      d.phase = 'up'; d.tu = G.rt; G.cur.plRose = true; G.plHP = 50; G.plLag = G.plHP;
       AU.charge(); VO.say('좋아, 다시!', 1.3); G.ko = { t: G.rt, text: 'BOX!' }; BGM.muffle(false);
     }
   }
@@ -429,7 +429,8 @@ function updCine() {
       opp.hit('finish', c.side, 2.6); AU.ult(); AU.punch(2.4); AU.ooh(1.4);
       const pts = 1500 * mult(); G.score += pts; G.cur.score += pts; G.streak++; G.cur.hits++;
       G.oppHP = Math.max(0, G.oppHP - 70); G.cur.dmgDealt += 70;
-      if (G.oppHP <= 0) { c.ko = true; G.oppHP = 0; startDown(c.side, true); G.ko = { t: G.rt + 0.25, text: 'DOWN!' }; AU.cheer(1.8, 3); }
+      if (G.oppHP <= 0 && G.practice) { G.oppHP = OPP_MAX; pop('REFILL', '연습 모드: 체력이 다시 차요', W / 2, H * 0.3, COL.gold, 1); }
+      else if (G.oppHP <= 0) { c.ko = true; G.oppHP = 0; startDown(c.side, true); G.ko = { t: G.rt + 0.25, text: 'DOWN!' }; AU.cheer(1.8, 3); }
       else { G.ko = { t: G.rt + 0.2, text: 'CRITICAL!' }; AU.cheer(1.2, 2); }
       pop('+' + pts, '원투 피니시', W / 2, H * 0.74, COL.gold, 1.2);
     }
@@ -444,7 +445,10 @@ function updCine() {
 function startSession() {
   G.round = 1; G.score = 0; G.shown = 0; G.stats = []; G.streak = 0; G.gauge = 0; G.finReady = false; G.oppHP = G.oppLag = OPP_MAX; G.plHP = G.plLag = 100;
   G.stam = 100; G.fightDowns = 0; G.match = null; G.end = null; G.plDown = null;
-  if (opp) { opp.setMode(null); opp.daze = 0; }
+  // 단계(또는 직접 조절)에 맞춰 상대 체력·생김새를 정한다
+  G.practice = !!S.practice; G.elapsed = 0; G.stage = stageOf(); G.cur = newStats();
+  OPP_MAX = DF().hp; G.oppHP = G.oppLag = OPP_MAX;
+  if (opp) { opp.setMode(null); opp.daze = 0; opp.setColors(G.stage); }
   if (avatar) avatar.root.visible = avatar.shadow.visible = false;
   if (G.mode === 'camera') toCalib(); else startCount();
 }
@@ -454,14 +458,15 @@ function clearField() { G.tg = []; G.combo = null; G.atk = null; G.banner = null
 function startRound() {
   G.phase = 'round'; G.left = S.roundSec; G.cur = newStats(); G.nextAt = G.t + 1.1;
   AU.kkwaeng(); setTimeout(() => AU.bell(1), 850); AU.crowdOn(); BGM.start(1); BGM.muffle(false);
-  VO.say(`라운드 ${['', '원', '투', '쓰리', '포', '파이브'][G.round] || G.round}, 파이트!`, 1.2);
-  G.ann = { t: G.rt, text: `ROUND ${G.round}`, sub: 'FIGHT!' };
+  const sg = G.stage || stageOf();
+  if (G.practice) { VO.say('연습 시작! 숫자를 쳐요.', 1.2); G.ann = { t: G.rt, text: 'PRACTICE', sub: '공격 없음 · 일시정지 → 끝내기' }; }
+  else { VO.say(`${G.round === 1 && sg.n > 0 ? sg.n + '단계, ' + sg.name + '. ' : ''}라운드 ${['', '원', '투', '쓰리', '포', '파이브'][G.round] || G.round}, 파이트!`, 1.2); G.ann = { t: G.rt, text: `ROUND ${G.round}`, sub: G.round === 1 && sg.n > 0 ? `STAGE ${sg.n} · ${sg.name}` : 'FIGHT!' }; }
 }
 function endRound() {
   AU.bell(3); AU.crowdOff(); BGM.level(0);
   G.tg.forEach(t => { if (t.state === 'active' || t.state === 'queued') { t.state = 'gone'; t.endT = G.rt; } });
   G.combo = null; G.atk = null; G.banner = null; opp.clearOpen(); opp.act = null;
-  G.cur.cards = judgeRound(G.cur); G.stats.push(G.cur);
+  G.cur.elapsed = S.roundSec; G.cur.cards = judgeRound(G.cur); G.stats.push(G.cur);
   if (G.round < S.rounds) { G.phase = 'rest'; G.restLeft = S.restSec; showRest(); }
   else { const d = decision(); endFight('DEC', d.win, d); }
 }
@@ -486,7 +491,7 @@ function decision() {
 function endFight(method, win, dec) {
   if (G.end) return;
   const rd = G.round, el = Math.max(0, S.roundSec - G.left);
-  if (G.phase === 'round' && !G.stats.includes(G.cur)) { G.cur.cards = null; G.stats.push(G.cur); }
+  if (G.phase === 'round' && !G.stats.includes(G.cur)) { G.cur.cards = null; G.cur.elapsed = el; G.stats.push(G.cur); }
   G.match = { method, win, round: rd, time: `${Math.floor(el / 60)}:${String(Math.floor(el % 60)).padStart(2, '0')}`, dec };
   G.phase = 'ending'; G.end = { t0: G.rt }; G.down = null; G.plDown = null; G.atk = null; G.combo = null; G.tg = []; G.ko = null; G.cine = null;
   hudBtns(false); AU.crowdOn(); BGM.stop(1.2); BGM.muffle(false);
@@ -595,14 +600,14 @@ function update(rdt) {
     BGM.level(G.left <= 10 || G.plHP < 35 || G.finReady || G.oppHP < OPP_MAX * 0.25 ? 2 : 1);
     if (G.plHP < 35 && !G.plDown && G.rt - G.hbT > 0.8) { G.hbT = G.rt; AU.heartbeat(); }
     if (!G.frozen()) {
-      G.left -= gdt;
+      if (G.practice) G.elapsed += gdt; else G.left -= gdt;
       const t = activeT();
       if (t && t.state === 'active' && G.t - t.tA > t.ttl) missTarget(t);
       updAttack();
       if (!G.combo && !G.atk && G.t >= G.nextAt && G.left > 1) {
-        if (G.t > 3 && Math.random() < DIFF[S.diff].atkP * (G.mode === 'touch' ? 0.8 : 1)) spawnAttack(); else spawnCombo();
+        if (G.t > 3 && Math.random() < DF().atkP * (G.mode === 'touch' ? 0.8 : 1)) spawnAttack(); else spawnCombo();
       }
-      if (G.left <= 0) endRound();
+      if (G.left <= 0 && !G.practice) endRound();
     }
   }
   if (G.phase === 'rest') {
@@ -819,15 +824,17 @@ function drawHUD() {
   const cw = u * 0.2, cx = W / 2, by = pad, bh = u * 0.04;
   const left = G.phase === 'round' ? Math.max(0, G.left) : S.roundSec, sec = Math.ceil(left), warn = G.phase === 'round' && left <= 10;
   hx.fillStyle = 'rgba(8,6,14,.85)'; rr(cx - cw / 2, by - 4, cw, u * 0.13, 14); hx.fill(); hx.strokeStyle = warn ? '#ff4d5a' : 'rgba(255,200,61,.7)'; hx.lineWidth = 2; hx.stroke();
-  txt(`ROUND ${G.round}/${S.rounds}`, cx, by + u * 0.018, u * 0.026, COL.gold, FONT_N, null);
-  txt(`${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`, cx, by + u * 0.075, u * 0.075 * (warn ? 1 + 0.06 * Math.abs(Math.sin(G.rt * Math.PI * 2)) : 1), warn ? '#ff4d5a' : '#fff', FONT_N, 'rgba(0,0,0,.6)');
+  const shownSec = G.practice ? Math.floor(G.elapsed || 0) : sec;
+  txt(G.practice ? 'PRACTICE' : `ROUND ${G.round}/${S.rounds}`, cx, by + u * 0.018, u * 0.026, COL.gold, FONT_N, null);
+  txt(`${Math.floor(shownSec / 60)}:${String(shownSec % 60).padStart(2, '0')}`, cx, by + u * 0.075, u * 0.075 * (warn ? 1 + 0.06 * Math.abs(Math.sin(G.rt * Math.PI * 2)) : 1), warn ? '#ff4d5a' : '#fff', FONT_N, 'rgba(0,0,0,.6)');
   // 양쪽 체력
   const bw = Math.min((W - cw) / 2 - pad - 14, 560), lx = cx - cw / 2 - 12 - bw, rx = cx + cw / 2 + 12, yb = by + u * 0.035;
   const hitFl = G.rt - (G.plHitT || -9) < 0.25;
   hpBar(lx, yb, bw, bh, G.plHP / 100, G.plLag / 100, G.plHP < 30 ? ['#ff6b5a', '#c81e2e'] : ['#ff5a6a', '#d61f37'], false, hitFl);
   hpBar(rx, yb, bw, bh, G.oppHP / OPP_MAX, G.oppLag / OPP_MAX, G.oppHP < OPP_MAX * 0.25 ? ['#ffb03d', '#ff4d2e'] : ['#5b92ff', '#1f4fd6'], true, false);
   txt('YOU', lx + 4, by + 2, u * 0.03, '#ff8a93', FONT_N, null, 'left'); txt('RED CORNER', lx + u * 0.075, by + 3, u * 0.018, 'rgba(255,255,255,.55)', FONT_N, null, 'left');
-  txt('SPAR-BOT', rx + bw - 4, by + 2, u * 0.03, '#8fb0ff', FONT_N, null, 'right'); txt('BLUE CORNER', rx + bw - u * 0.13, by + 3, u * 0.018, 'rgba(255,255,255,.55)', FONT_N, null, 'right');
+  const sg = G.stage || stageOf();
+  txt(sg.name, rx + bw - 4, by + 2, u * 0.03, sg.hud, FONT_D, null, 'right'); txt(sg.n > 0 ? `STAGE ${sg.n} · ${sg.tag}` : sg.tag, rx + bw - u * 0.2, by + 4, u * 0.018, 'rgba(255,255,255,.6)', FONT_D, null, 'right');
   // 스태미나(내 숨)
   const sy = yb + bh + 8, sw = bw * 0.62, low = G.stam < 25;
   hx.fillStyle = 'rgba(0,0,0,.5)'; rr(lx + bw - sw - 2, sy - 2, sw + 4, u * 0.012 + 4, 6); hx.fill();
@@ -997,8 +1004,9 @@ function drawPlayerDown() {
   if (d.phase === 'count' || d.phase === 'over') {
     if (d.n) txt(String(d.n), W / 2, H * 0.36, u * 0.2 * (1 + 0.15 * Math.max(0, 1 - ((G.rt - d.tc) % COUNT_DT) * 4)), '#fff', FONT_N);
     if (d.phase === 'count') {
-      txt(d.n < 2 ? '정신 차려요…' : G.mode === 'touch' ? '화면을 연타해서 일어나요!' : '양 주먹을 얼굴 앞으로! 가드를 올리고 버텨요', W / 2, H * 0.6, u * 0.048, COL.gold, FONT_D, 'rgba(0,0,0,.8)');
-      const pw = Math.min(W * 0.5, 520), px = W / 2 - pw / 2, py = H * 0.67, f = clamp(d.hold / 1.3, 0, 1);
+      if (!d.can) { txt(S.riseOn ? '이번 라운드엔 이미 한 번 일어났어요…' : '다운 = KO 규칙', W / 2, H * 0.6, u * 0.044, '#ffb3b8', FONT_D, 'rgba(0,0,0,.8)'); return; }
+      txt(d.n < 1 ? '정신 차려요…' : G.mode === 'touch' ? '화면을 연타해서 일어나요!' : '양 주먹을 얼굴 앞으로! 가드를 올리고 버텨요', W / 2, H * 0.6, u * 0.048, COL.gold, FONT_D, 'rgba(0,0,0,.8)');
+      const pw = Math.min(W * 0.5, 520), px = W / 2 - pw / 2, py = H * 0.67, f = clamp(d.hold / 1.0, 0, 1);
       hx.fillStyle = 'rgba(0,0,0,.6)'; rr(px - 4, py - 4, pw + 8, u * 0.03 + 8, 10); hx.fill();
       hx.fillStyle = COL.mint; rr(px, py, Math.max(6, pw * f), u * 0.03, 8); hx.fill();
       txt('일어나기', px + pw / 2, py + u * 0.015, u * 0.024, '#06210f', FONT_D, null);
@@ -1113,7 +1121,7 @@ window.addEventListener('resize', resize);
    ========================================================= */
 hud.addEventListener('pointerdown', e => {
   if (G.phase === 'ending' && G.end && G.rt - G.end.t0 > 2.5) { finish(); return; }
-  if (G.phase === 'round' && G.plDown && G.plDown.phase === 'count' && G.mode === 'touch') { if (G.plDown.n >= 2) { G.plDown.hold += 0.27; AU.beep(600 + G.plDown.hold * 300, 0.05, 0.12); } return; }
+  if (G.phase === 'round' && G.plDown && G.plDown.phase === 'count' && G.mode === 'touch') { if (G.plDown.n >= 1 && G.plDown.can) { G.plDown.hold += 0.2; AU.beep(600 + G.plDown.hold * 300, 0.05, 0.12); } return; }
   if (G.phase !== 'round' || G.frozen() || G.mode !== 'touch') return;
   if (G.atk && !G.atk.done) {
     const x = e.clientX, y = e.clientY, dir = y > H * 0.62 && x > W * 0.3 && x < W * 0.7 ? 'duck' : x < W * 0.4 ? 'left' : x > W * 0.6 ? 'right' : null;
@@ -1158,9 +1166,10 @@ $('bRetry').onclick = () => startCamera();
 $('bPause').onclick = () => { if (['round', 'count', 'calib'].includes(G.phase)) { G.paused = true; show('pause'); AU.crowdOff(); } };
 $('bResume').onclick = () => { G.paused = false; show(null); if (G.phase === 'round') AU.crowdOn(); };
 $('bRecal').onclick = () => { G.paused = false; if (G.phase === 'round') G.cur = newStats(); if (G.mode === 'camera') toCalib(); else { show(null); startCount(); } };
-$('bQuit').onclick = () => { G.paused = false; show(null); if (G.cur && G.phase === 'round') G.stats.push(G.cur); if (!G.stats.length) { goHome(); return; } finish(); };
+$('bQuit').onclick = () => { G.paused = false; show(null); if (G.cur && G.phase === 'round') { G.cur.elapsed = G.practice ? G.elapsed : S.roundSec - Math.max(0, G.left); G.stats.push(G.cur); } if (!G.stats.length) { goHome(); return; } finish(); };
 $('bSkipRest').onclick = () => { G.restLeft = 0.01; };
 $('bAgain').onclick = () => { show(null); startSession(); wake(); };
+$('bNext').onclick = () => { const n = (G.stage || stageOf()).n; if (n > 0 && n < 5) { applyStage(n + 1); saveS(); renderStagePick(); show(null); startSession(); wake(); } };
 $('bResRec').onclick = () => { backTo = 'result'; buildRecords(); show('records'); };
 $('bRecCopy').onclick = () => copyText(recordsCSV());
 $('bRecClear').onclick = () => ask('기록 지우기', '저장된 기록을 모두 지울까요? 되돌릴 수 없어요.', () => { saveRecs([]); buildRecords(); });
@@ -1189,13 +1198,36 @@ function setProg(msg, p) { $('loadMsg').textContent = msg; $('loadBar').style.wi
 async function wake() { try { if ('wakeLock' in navigator) { G.wl = await navigator.wakeLock.request('screen'); G.wl.addEventListener('release', () => { G.wl = null; }); } } catch (e) { G.wl = null; } }
 function releaseWake() { try { G.wl && G.wl.release(); } catch (e) {} G.wl = undefined; }
 
+/* ---------- 단계 선택 (홈 화면) ---------- */
+const SKEY = 'onetwo3d.stars.v1';
+const loadStars = () => { try { return JSON.parse(localStorage.getItem(SKEY) || '{}'); } catch (e) { return {}; } };
+const starStr = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+function renderStagePick() {
+  const box = $('stagePick'); if (!box) return; const st = loadStars();
+  box.innerHTML = `<button data-s="p" class="${S.practice ? 'on' : ''}"><b class="d">연습</b><small>공격·승패 없음</small></button>`
+    + STAGES.slice(1).map(g => `<button data-s="${g.n}" class="${!S.practice && S.stage === g.n ? 'on' : ''}" style="--c:${g.hud}"><b class="n">${g.n}</b><small>${g.tag} · ${g.name}</small><i>${starStr(st[g.n] || 0)}</i></button>`).join('');
+  $('stageNote').textContent = S.practice ? '연습 모드: 상대가 공격하지 않고, 쓰러뜨려도 체력이 다시 차요. 일시정지 → 끝내기로 마쳐요.'
+    : S.stage > 0 ? `${STAGES[S.stage].tag} · 때리기 ${S.lvHit} · 상대 공격 ${S.lvAtk} · 펀치 속도 ${S.sens}` : `직접 조절 중 · 때리기 ${S.lvHit} · 상대 공격 ${S.lvAtk} · 펀치 속도 ${S.sens} (설정에서 바꿔요)`;
+}
+$('stagePick').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; AU.beep(880, 0.04, 0.1);
+  if (b.dataset.s === 'p') S.practice = !S.practice; else { S.practice = false; applyStage(+b.dataset.s); }
+  saveS(); renderStagePick();
+};
+if (FIRST_STAGE_SETUP) { applyStage(2); saveS(); }
+renderStagePick();
+
 /* ---------- 설정 ---------- */
 const SET_ITEMS = [
-  ['diff', '난이도', '', [['easy', '쉬움'], ['normal', '보통'], ['hard', '어려움']]],
+  ['stage', '단계', '고르면 아래 조절바 3개가 한 번에 맞춰져요. 조절바를 직접 움직이면 "직접 조절"이 돼요.', [[1, '1 입문'], [2, '2 초급'], [3, '3 중급'], [4, '4 상급'], [5, '5 챔피언'], [0, '직접 조절']]],
+  ['lvHit', '① 얼마나 많이 때려야 하나', '상대 체력과 콤보 길이 (높을수록 많이 쳐야 쓰러져요)', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']]],
+  ['lvAtk', '② 상대 공격이 얼마나 많나', '공격 빈도·예고 시간·맞을 때 피해 (4부터 2연타, 2부터 훅)', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']]],
+  ['sens', '③ 얼마나 빨라야 유효타인가', '높을수록 빠르게 쳐야 맞아요. 세게 쳐도 "약해요!"가 자주 뜨면 내리세요.', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']]],
+  ['riseOn', '다운 후 일어나기 (50%)', '켜면 쓰러져도 50% 확률로 한 번 일어나요(라운드마다 1번까지, 나도 같은 규칙). 끄면 다운 = KO', [[true, '켜기'], [false, '끄기']]],
   ['rounds', '라운드 수', '', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']]],
   ['roundSec', '라운드 시간', '', [[30, '30초'], [45, '45초'], [60, '1분'], [90, '1분 30초']]],
   ['restSec', '휴식 시간', '', [[10, '10초'], [15, '15초'], [30, '30초'], [45, '45초']]],
-  ['sens', '펀치 판정 강도', '높을수록 빠르게 쳐야 맞아요. 손만 대도 맞으면 올리고, 세게 쳐도 안 맞으면 내리세요.', [[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']]],
+  ['weight', '체중 (칼로리 추정용)', '운동량 기록의 추정 칼로리 계산에만 써요', [[45, '45kg'], [55, '55kg'], [65, '65kg'], [75, '75kg']]],
   ['stance', '자세', '오른손잡이는 보통 오소독스(왼손 잽), 왼손잡이는 사우스포(오른손 잽)', [['orthodox', '오소독스'], ['southpaw', '사우스포']]],
   ['handCheck', '손 구분', '끄면 어느 손으로 쳐도 인정해요', [[true, '켜기'], [false, '끄기']]],
   ['voice', '코치 음성', '', [[true, '켜기'], [false, '끄기']]],
@@ -1210,7 +1242,10 @@ function buildSettings() {
     + `<div><label>소리 크기</label><input type="range" id="vol" min="0" max="1" step="0.05" value="${S.volume}"></div>`;
   box.querySelectorAll('.seg').forEach(seg => seg.onclick = e => {
     const b = e.target.closest('button'); if (!b) return; const k = seg.dataset.k; S[k] = JSON.parse(b.dataset.v);
-    seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); saveS(); AU.beep(990, 0.04, 0.1);
+    seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); AU.beep(990, 0.04, 0.1);
+    if (k === 'stage') { if (S.stage > 0) applyStage(S.stage); S.practice = false; saveS(); buildSettings(); renderStagePick(); return; }
+    if (k === 'lvHit' || k === 'lvAtk' || k === 'sens') { syncStage(); saveS(); buildSettings(); renderStagePick(); return; }
+    saveS();
     if (k === 'quality') { fpsMon.locked = S.quality !== 'auto'; setTier(S.quality === 'auto' ? 'high' : S.quality); }
     if (k === 'stance' && opp) opp.stance = S.stance;
   });
@@ -1222,6 +1257,7 @@ const RKEY = 'onetwo3d.records.v1';
 const loadRecs = () => { try { return JSON.parse(localStorage.getItem(RKEY) || '[]'); } catch (e) { return []; } };
 const saveRecs = r => { try { localStorage.setItem(RKEY, JSON.stringify(r)); } catch (e) {} };
 const DLBL = { easy: '쉬움', normal: '보통', hard: '어려움' };
+const recLbl = x => x.stage === -1 ? '연습' : x.stage > 0 ? x.stage + '단계' : x.stage === 0 ? '직접 조절' : (DLBL[x.diff] || '');
 const fmtDate = ts => { const d = new Date(ts); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function buildRecords() {
@@ -1232,11 +1268,11 @@ function buildRecords() {
   box.innerHTML = `<div class="recsum"><div class="kv"><b>${best.toLocaleString()}</b><span>최고 점수</span></div><div class="kv"><b>${r.length}</b><span>플레이 횟수</span></div><div class="kv"><b>${avgAcc}%</b><span>평균 정확도</span></div></div>
   <div class="n" style="font-size:18px;color:var(--dim)">최근 점수 변화</div>
   <div class="bars">${last.map(x => `<div style="height:${Math.max(4, x.score / mx * 100)}%"></div>`).join('')}</div>
-  <div class="rlist">${r.slice().reverse().map(x => `<div><span>${esc(fmtDate(x.ts))} · ${esc(DLBL[x.diff] || '')}${x.mode === 'touch' ? ' · 터치' : ''}</span><b>${(+x.score).toLocaleString()}</b><span>정확 ${+x.acc}%</span><span>${esc(x.result || 'KO ' + (+x.downs || 0))}</span></div>`).join('')}</div>`;
+  <div class="rlist">${r.slice().reverse().map(x => `<div><span>${esc(fmtDate(x.ts))} · ${esc(recLbl(x))}${x.mode === 'touch' ? ' · 터치' : ''}</span><b>${(+x.score).toLocaleString()}</b><span>정확 ${+x.acc}%</span><span>${esc(x.result || 'KO ' + (+x.downs || 0))}</span></div>`).join('')}</div>`;
 }
 function recordsCSV() {
-  return ['날짜,모드,난이도,라운드,경기결과,점수,등급,명중,놓침,정확도(%),평균반응(초),던진펀치,피하기성공률(%),다운시킨횟수,필살기,지구력(%)']
-    .concat(loadRecs().map(x => [new Date(x.ts).toLocaleString('ko-KR'), x.mode === 'touch' ? '터치' : '카메라', DLBL[x.diff], x.rounds, x.result || '', x.score, x.grade, x.hits, x.miss, x.acc, x.react ? (x.react / 1000).toFixed(2) : '', x.thrown, x.dodge == null ? '' : x.dodge, x.downs || 0, x.fin || 0, x.endu == null ? '' : x.endu].join(','))).join('\n');
+  return ['날짜,모드,단계,라운드,경기결과,점수,등급,명중,놓침,정확도(%),평균반응(초),던진펀치,피하기성공률(%),다운시킨횟수,필살기,지구력(%)']
+    .concat(loadRecs().map(x => [new Date(x.ts).toLocaleString('ko-KR'), x.mode === 'touch' ? '터치' : '카메라', recLbl(x), x.rounds, x.result || '', x.score, x.grade, x.hits, x.miss, x.acc, x.react ? (x.react / 1000).toFixed(2) : '', x.thrown, x.dodge == null ? '' : x.dodge, x.downs || 0, x.fin || 0, x.endu == null ? '' : x.endu].join(','))).join('\n');
 }
 
 /* ---------- 휴식 · 결과 ---------- */
@@ -1275,23 +1311,44 @@ function showResult() {
   const endu = st.length > 1 && st[0].hits ? Math.round(st[st.length - 1].hits / st[0].hits * 100) : null;
   const ppm = Math.round(thrown / Math.max(1, st.length * S.roundSec / 60));
   $('resGrade').textContent = gr; $('resScore').textContent = G.score.toLocaleString();
-  const m = G.match, mt = !m ? '경기 중단' : m.win === null ? '무승부' : m.method === 'DEC' ? (m.win ? '판정승' : '판정패') : m.method + (m.win ? ' 승' : ' 패');
-  const md = !m ? '끝까지 하지 않았어요' : m.method === 'DEC' ? m.dec.kind + ` · 심판 ${m.dec.tot.map(t => t[0] + '-' + t[1]).join(', ')}` : `${m.round}라운드 ${m.time} · ${m.method === 'KO' ? '10카운트' : '한 라운드 3다운 / 경기 중단'}`;
+  const m = G.match, mt = G.practice ? '연습 모드' : !m ? '경기 중단' : m.win === null ? '무승부' : m.method === 'DEC' ? (m.win ? '판정승' : '판정패') : m.method + (m.win ? ' 승' : ' 패');
+  const md = G.practice ? `${Math.floor((G.elapsed || 0) / 60)}분 ${Math.floor((G.elapsed || 0) % 60)}초 연습` : !m ? '끝까지 하지 않았어요' : m.method === 'DEC' ? m.dec.kind + ` · 심판 ${m.dec.tot.map(t => t[0] + '-' + t[1]).join(', ')}` : `${m.round}라운드 ${m.time} · 5카운트 안에 못 일어남`;
+  // 단계 별: 이기면 1개, 등급 A 이상 +1, 내가 한 번도 안 쓰러지면 +1
+  const sg = G.stage || stageOf(); let stars = 0, best = 0;
+  if (m && m.win && sg.n > 0) {
+    stars = 1 + (gr === 'S' || gr === 'A' ? 1 : 0) + (sum('selfDown') === 0 ? 1 : 0);
+    const all = loadStars(); best = Math.max(all[sg.n] || 0, stars);
+    if (G.src !== 'sim' || window.__ot3SaveSim) { all[sg.n] = best; try { localStorage.setItem(SKEY, JSON.stringify(all)); } catch (e) {} }
+  }
+  $('resStars').textContent = stars ? starStr(stars) : '';
+  // 결과 버튼: 이기면 다음 단계, 5단계를 이기면 챔피언 달성
+  const nb = $('bNext');
+  nb.style.display = sg.n > 0 ? '' : 'none';
+  nb.disabled = !(m && m.win) || sg.n >= 5;
+  nb.style.opacity = nb.disabled && !(sg.n >= 5 && m && m.win) ? 0.45 : 1;
+  nb.textContent = sg.n >= 5 && m && m.win ? '챔피언 달성!' : m && m.win ? `다음 단계로 (${sg.n + 1}단계)` : '이겨야 다음 단계로';
+  $('bAgain').textContent = G.practice ? '연습 다시' : sg.n > 0 ? `${sg.n}단계 다시` : '다시 하기';
+  // 운동량 (추정): 복싱 연습 약 7 MET × 체중 × 시간
+  const mins = G.practice ? (G.elapsed || 0) / 60 : st.reduce((a, s, i) => a + (s.elapsed != null ? s.elapsed : S.roundSec), 0) / 60;
+  const kcal = G.mode === 'camera' ? Math.round(7 * 3.5 * S.weight / 200 * mins) : null;
   $('resMT').textContent = mt; $('resMD').textContent = md; $('resMatch').classList.toggle('win', !!(m && m.win));
   $('resCards').innerHTML = cardsHTML();
-  $('resLine').textContent = `${DLBL[S.diff]} · ${st.length}라운드 × ${S.roundSec}초${G.mode === 'touch' ? ' · 터치 모드' : ''}`;
+  const sLbl = G.practice ? '연습 모드' : sg.n > 0 ? `${sg.n}단계 ${sg.tag} · ${sg.name}` : `직접 조절 (${S.lvHit}·${S.lvAtk}·${S.sens})`;
+  $('resLine').textContent = `${sLbl} · ${G.practice ? '' : st.length + '라운드 × ' + S.roundSec + '초'}${G.mode === 'touch' ? ' · 터치 모드' : ''}`;
   $('resGrid').innerHTML = kv(Math.round(acc * 100) + '%', '정확도') + kv(react.length ? avg(react).toFixed(2) + '초' : '-', '평균 반응속도')
     + kv(G.mode === 'camera' ? thrown : hits, G.mode === 'camera' ? '던진 펀치' : '명중') + kv(maxStreak, '최대 연속 명중')
-    + kv(downs, '다운시킨 횟수') + kv(fin, '필살기') + kv(dRate == null ? '-' : Math.round(dRate * 100) + '%', '피하기 성공률') + kv(G.mode === 'camera' ? ppm : perfect, G.mode === 'camera' ? '분당 펀치' : 'PERFECT');
+    + kv(downs, '다운시킨 횟수') + kv(fin, '필살기') + kv(dRate == null ? '-' : Math.round(dRate * 100) + '%', '피하기 성공률') + kv(G.mode === 'camera' ? ppm : perfect, G.mode === 'camera' ? '분당 펀치' : 'PERFECT')
+    + kv(`${Math.floor(mins)}분 ${Math.round(mins % 1 * 60)}초`, '운동 시간') + kv(kcal == null ? '-' : '약 ' + kcal + 'kcal', `추정 소모 칼로리 (${S.weight}kg 기준)`);
   const mx = Math.max(1, ...st.map(s => s.hits));
   $('resBars').innerHTML = st.map((s, i) => `<div class="rbar"><span class="n" style="font-size:18px">ROUND ${i + 1}</span><span class="tr"><i style="width:${s.hits / mx * 100}%;background:${i === st.length - 1 ? 'var(--gold)' : 'var(--red)'}"></i></span><b class="n" style="font-size:20px;font-weight:400">${s.hits}</b></div>`).join('');
   $('resNote').textContent = endu == null ? '라운드를 2개 이상 하면 지구력(첫 라운드 대비 마지막 라운드 명중 비율)이 계산돼요.'
     : `지구력 ${endu}% · 마지막 라운드 명중이 첫 라운드의 ${endu}%예요. ${endu >= 95 ? '끝까지 페이스를 지켰어요!' : endu >= 80 ? '조금 지쳤지만 잘 버텼어요.' : '후반에 많이 지쳤어요. 휴식 때 호흡에 집중해 보세요.'}`;
-  const rec = { ts: Date.now(), mode: G.mode, diff: S.diff, rounds: st.length, score: G.score, grade: gr, result: mt, hits, miss, acc: Math.round(acc * 100), react: react.length ? Math.round(avg(react) * 1000) : 0, thrown, dodge: dRate == null ? null : Math.round(dRate * 100), endu, downs, fin, perRound: st.map(s => s.hits) };
+  const rec = { ts: Date.now(), mode: G.mode, stage: G.practice ? -1 : sg.n, lv: [S.lvHit, S.lvAtk, S.sens], stars, mins: +mins.toFixed(1), kcal, rounds: st.length, score: G.score, grade: gr, result: mt, hits, miss, acc: Math.round(acc * 100), react: react.length ? Math.round(avg(react) * 1000) : 0, thrown, dodge: dRate == null ? null : Math.round(dRate * 100), endu, downs, fin, perRound: st.map(s => s.hits) };
   if (G.src !== 'sim' || window.__ot3SaveSim) { const r = loadRecs(); r.push(rec); saveRecs(r.slice(-200)); }
-  lastResult = `[원투 3D 복싱 결과] ${new Date().toLocaleString('ko-KR')}\n경기 결과 ${mt} (${md})\n등급 ${gr} · 점수 ${G.score}\n난이도 ${DLBL[S.diff]} · ${st.length}라운드 × ${S.roundSec}초\n정확도 ${Math.round(acc * 100)}% (명중 ${hits} / 놓침 ${miss})\n평균 반응속도 ${react.length ? avg(react).toFixed(2) + '초' : '-'}\n던진 펀치 ${thrown}${G.mode === 'camera' ? ` (분당 ${ppm})` : ''}\n피하기 성공률 ${dRate == null ? '-' : Math.round(dRate * 100) + '%'}\n다운 ${downs}회 · 필살기 ${fin}회\n라운드별 명중: ${st.map(s => s.hits).join(' → ')}${endu == null ? '' : `\n지구력 ${endu}%`}`;
+  lastResult = `[원투 3D 복싱 결과] ${new Date().toLocaleString('ko-KR')}\n경기 결과 ${mt} (${md})\n등급 ${gr} · 점수 ${G.score}\n단계 ${sLbl} · ${st.length}라운드 × ${S.roundSec}초${stars ? ' · 별 ' + starStr(stars) : ''}\n운동 시간 ${mins.toFixed(1)}분${kcal == null ? '' : ` · 추정 ${kcal}kcal`}\n정확도 ${Math.round(acc * 100)}% (명중 ${hits} / 놓침 ${miss})\n평균 반응속도 ${react.length ? avg(react).toFixed(2) + '초' : '-'}\n던진 펀치 ${thrown}${G.mode === 'camera' ? ` (분당 ${ppm})` : ''}\n피하기 성공률 ${dRate == null ? '-' : Math.round(dRate * 100) + '%'}\n다운 ${downs}회 · 필살기 ${fin}회\n라운드별 명중: ${st.map(s => s.hits).join(' → ')}${endu == null ? '' : `\n지구력 ${endu}%`}`;
   show('result');
-  VO.say(m && m.win ? '훌륭해!' : '수고했어!', 1.1);
+  VO.say(m && m.win ? (sg.n >= 5 ? '챔피언 달성! 축하해!' : '훌륭해!') : '수고했어!', 1.1);
+  renderStagePick();
   window.__ot3Last = rec;
 }
 $('bResCopy').onclick = () => copyText(lastResult);

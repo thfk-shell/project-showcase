@@ -108,6 +108,12 @@ export class Boxer {
     this.update(0);
   }
 
+  // 단계마다 다른 상대: 글러브·트렁크·줄무늬 색
+  setColors(o) {
+    if (!o) return;
+    for (const sd of ['L', 'R']) { const g = this.glove[sd]; g.userData.mat.color.setHex(o.glove); g.children[1].material.color.setHex(o.glove).multiplyScalar(0.7); }
+    this.trunks.children[0].material.color.setHex(o.trunks); this.trunks.children[2].material.color.setHex(o.stripe);
+  }
   /* --- 동작 겹치기 --- */
   action(n) {
     if (!this.acts[n]) { const a = this.mixer.clipAction(this.clips[n]); a.setLoop(THREE.LoopRepeat, Infinity); a.play(); a.enabled = false; this.acts[n] = a; }

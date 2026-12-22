@@ -66,6 +66,15 @@ body.nogl #title .menu{display:none}body.nogl .nogl-msg{display:block}.nogl-msg{
 .chip{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid var(--line);font-size:14px}
 .dot{width:14px;height:14px;border-radius:50%}
 .menu{display:grid;gap:12px}
+.stp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stp button{--c:var(--gold);display:grid;justify-items:center;gap:0;padding:8px 6px;min-height:76px;border-radius:14px;background:rgba(0,0,0,.5);border:1px solid var(--line);color:var(--ink);line-height:1.15}
+.stp button b{font-size:30px;font-weight:400;color:var(--c);line-height:1}
+.stp button b.d{font-size:21px;margin:4px 0 2px}
+.stp button small{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.stp button i{font-style:normal;font-size:13px;color:var(--gold);letter-spacing:1px}
+.stp button.on{background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.06));border-color:var(--c);box-shadow:0 0 0 2px var(--c) inset}
+.stp-note{font-size:13px;color:var(--dim);text-align:center;margin-top:-4px}
+.stars{font-size:22px;color:var(--gold);letter-spacing:2px}
 .menu .tip{font-size:14px;color:var(--dim);text-align:center;margin-top:4px}
 @media (max-width:760px),(orientation:portrait){.tt{grid-template-columns:minmax(0,1fr);gap:22px;align-content:center}.logo{font-size:clamp(76px,20vw,150px)}}
 </style>
@@ -84,6 +93,8 @@ body.nogl #title .menu{display:none}body.nogl .nogl-msg{display:block}.nogl-msg{
       <p class="nogl-msg" style="color:#ffb3b8">이 기기에서는 3D 그래픽(WebGL)을 쓸 수 없어요. <a href="classic.html" style="color:#ffc83d">2D 클래식 버전</a>으로 해보세요.</p>
     </div>
     <div class="menu">
+      <div class="stp" id="stagePick" aria-label="단계 선택"></div>
+      <div class="stp-note" id="stageNote"></div>
       <button class="btn red" id="bCam">카메라로 시작</button>
       <button class="btn blue" id="bTouch">터치로 해보기</button>
       <div class="row">
@@ -117,7 +128,8 @@ body.nogl #title .menu{display:none}body.nogl .nogl-msg{display:block}.nogl-msg{
       <li><div><b>펀치 종류</b><span>1·2는 곧게 뻗는 스트레이트, 3·4는 옆으로 휘두르는 훅, 5·6은 아래에서 올려 치는 어퍼. 종류까지 맞히면 점수가 더 높아요. 마구 휘두르면 숨(스태미나)이 떨어져 펀치가 약해져요.</span></div></li>
       <li><div><b>카운터 피하기</b><span>상대 글러브가 빛나며 "피해!"가 뜨면 화살표 방향으로 머리를 빼고, "숙여!"면 무릎을 굽혀 숙여요. 피하면 화면도 같이 비켜나고 카운터 찬스! (터치 모드는 화살표를 톡)</span></div></li>
       <li><div><b>필살기</b><span>아래 게이지가 꽉 차면 원·투 다음에 FINISH 표적이 떠요. 강하게 치면 필살기 컷인!</span></div></li>
-      <li><div><b>실제 복싱 규칙</b><span>3라운드 · 다운되면 주심이 10까지 세요. 10카운트 안에 못 일어나면 KO, 한 라운드에 3번 다운이면 TKO. 끝까지 가면 심판 3명이 라운드마다 10점 만점으로 채점해 판정승부를 가려요. 내가 다운되면 가드를 올려 버티면 일어나요.</span></div></li>
+      <li><div><b>경기 규칙</b><span>3라운드 · 다운되면 주심이 다섯까지 세요. 50% 확률로 한 번 일어나고(라운드마다 1번), 못 일어나면 KO. 끝까지 가면 심판 3명이 라운드마다 10점 만점으로 채점해 판정승부를 가려요. 내가 다운되면 가드를 올리고 1초 버티면 일어나요.</span></div></li>
+      <li><div><b>단계</b><span>1 입문부터 5 챔피언까지. 이기면 별(승리 · 등급 A 이상 · 무다운)을 받고 다음 단계가 열려요. 설정에서 '때리는 양 · 상대 공격 · 펀치 속도'를 따로 조절할 수도 있어요. 처음이라면 <b>연습</b>부터!</span></div></li>
     </ol>
     <div class="warn">안전: 주변 2m를 비우고, 태블릿이나 옆 사람을 치지 않게 거리를 꼭 지켜요.</div>
     <button class="btn" data-back>돌아가기</button>
@@ -262,17 +274,20 @@ textarea.cp{width:100%;height:110px;background:#000;color:var(--ink);border:1px 
         <div id="resLine" style="color:var(--dim)"></div>
       </div>
     </div>
-    <div class="match" id="resMatch"><span class="mt d" id="resMT"></span><span class="md" id="resMD"></span></div>
+    <div class="match" id="resMatch"><span class="mt d" id="resMT"></span><span class="stars" id="resStars"></span><span class="md" id="resMD"></span></div>
     <div class="cards" id="resCards"></div>
     <div class="rgrid" id="resGrid"></div>
     <div class="n" style="font-size:20px;color:var(--dim)">라운드별 명중 수 (지치는 정도)</div>
     <div class="rbars" id="resBars"></div>
     <div class="note" id="resNote"></div>
+    <div class="row" style="margin-bottom:10px">
+      <button class="btn red" id="bNext">다음 단계로</button>
+      <button class="btn blue" id="bAgain">현재 단계 다시</button>
+      <button class="btn" data-home>홈 화면으로</button>
+    </div>
     <div class="row">
-      <button class="btn red" id="bAgain">다시 하기</button>
       <button class="btn sm" id="bResCopy">결과 복사</button>
       <button class="btn sm" id="bResRec">기록 보기</button>
-      <button class="btn sm" data-home>처음으로</button>
     </div>
   </div>
 </section>
