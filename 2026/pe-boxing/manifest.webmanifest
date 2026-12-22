@@ -1,0 +1,10 @@
+{
+  "name": "원투 3D 복싱",
+  "short_name": "원투 3D",
+  "start_url": "game.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b0812",
+  "theme_color": "#0b0812",
+  "icons": [{ "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

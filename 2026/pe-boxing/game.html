@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>원투 3D 복싱</title>
+<meta name="description" content="카메라로 몸 동작을 인식해 3D 스파링 봇과 복싱하는 체감형 웹 게임. 체육 수행평가 프로젝트.">
+<meta name="theme-color" content="#0b0812">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23e63946'/%3E%3Ctext x='32' y='43' font-size='30' text-anchor='middle' fill='white' font-family='Arial Black'%3E12%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--red:#e63946;--blue:#2f6bff;--gold:#ffc83d;--ink:#f6f3ee;--bg:#0b0812;--panel:rgba(18,13,28,.92);--line:rgba(255,255,255,.14);--dim:rgba(246,243,238,.68);color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;font:16px/1.5 'Noto Sans KR',system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.d{font-family:'Black Han Sans','Noto Sans KR',sans-serif;font-weight:400;letter-spacing:.01em}
+.n{font-family:'Bebas Neue','Black Han Sans',sans-serif;letter-spacing:.03em}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="hud"></canvas>
+<video id="cam" playsinline muted autoplay></video>
+<style>
+#gl,#hud{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{touch-action:none}
+#cam{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0}
+#title{background:linear-gradient(90deg,rgba(11,8,18,.82) 0%,rgba(11,8,18,.35) 55%,rgba(11,8,18,0) 100%)}
+@media (max-width:760px),(orientation:portrait){#title{background:linear-gradient(180deg,rgba(11,8,18,.85),rgba(11,8,18,.3) 60%,rgba(11,8,18,.75))}}
+.boot{margin-top:14px;font-size:14px;color:var(--dim)}.boot i{display:block;height:6px;border-radius:9px;background:linear-gradient(90deg,var(--red),var(--gold));width:0;transition:width .2s;margin-top:6px}
+body.ready .boot{display:none}
+body:not(.ready) #bCam,body:not(.ready) #bTouch{opacity:.45;pointer-events:none}
+.links{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;font-size:14px}.links a{color:var(--dim)}
+body.nogl #title .menu{display:none}body.nogl .nogl-msg{display:block}.nogl-msg{display:none}
+.scr{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));overflow:auto;z-index:5}
+.scr.on{display:flex}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:26px;width:min(620px,100%);max-height:100%;overflow:auto;box-shadow:0 30px 80px rgba(0,0,0,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.panel h2{margin:0 0 6px;font-size:34px;line-height:1.1}
+.panel p{margin:0 0 14px;color:var(--dim)}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:58px;padding:0 24px;border-radius:16px;background:rgba(255,255,255,.1);font-weight:700;font-size:18px;border:1px solid var(--line);transition:transform .12s,background .2s}
+.btn:active{transform:scale(.97)}
+.btn.red{background:linear-gradient(180deg,#ff4d5a,#c81e2e);border-color:#ff6b75;box-shadow:0 10px 30px rgba(230,57,70,.45);font-size:22px}
+.btn.blue{background:linear-gradient(180deg,#4a82ff,#1f4fd6);border-color:#6b98ff}
+.btn.gold{background:var(--gold);color:#1b1205;border-color:#ffd970}
+.btn.sm{min-height:46px;font-size:16px;padding:0 16px;border-radius:12px}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.row>.btn{flex:1 1 160px}
+</style>
+
+<!-- 타이틀 -->
+<style>
+#title{align-items:stretch;justify-content:center}
+.tt{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.85fr);gap:40px;align-items:center;width:min(1180px,100%);margin:auto}
+.logo{font-size:clamp(80px,11vw,168px);line-height:.9;margin:0;color:#fff;text-shadow:6px 6px 0 var(--red),-5px -4px 0 var(--blue),0 20px 50px rgba(0,0,0,.6);transform:rotate(-4deg);transform-origin:left bottom}
+.logo span{display:block;font-family:'Bebas Neue',sans-serif;font-size:.52em;letter-spacing:.06em;line-height:1;text-shadow:4px 4px 0 var(--red),-3px -3px 0 var(--blue)}
+.sub{font-size:clamp(20px,2.6vw,30px);margin:22px 0 10px;color:var(--gold)}
+.lead{color:var(--dim);font-size:17px;max-width:30em;margin:0}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:20px}
+.chip{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid var(--line);font-size:14px}
+.dot{width:14px;height:14px;border-radius:50%}
+.menu{display:grid;gap:12px}
+.menu .tip{font-size:14px;color:var(--dim);text-align:center;margin-top:4px}
+@media (max-width:760px),(orientation:portrait){.tt{grid-template-columns:minmax(0,1fr);gap:22px;align-content:center}.logo{font-size:clamp(76px,20vw,150px)}}
+</style>
+<section id="title" class="scr on">
+  <div class="tt">
+    <div>
+      <h1 class="logo d">원투<span>ONE&#8209;TWO 3D</span></h1>
+      <div class="sub d">카메라 복싱 · 스파링 봇을 쓰러뜨려라</div>
+      <p class="lead">카메라 앞에서 진짜 주먹을 뻗으세요. 상대가 보이는 빈틈(숫자)을 정해진 손으로 치고, 날아오는 카운터는 머리를 빼서 피하세요. 게이지를 채우면 필살기 컷인!</p>
+      <div class="legend">
+        <span class="chip"><span class="dot" style="background:var(--red)"></span>빨강 = 왼손</span>
+        <span class="chip"><span class="dot" style="background:var(--blue)"></span>파랑 = 오른손</span>
+        <span class="chip n" style="font-size:17px">1 잽 · 2 스트레이트 · 3·4 훅 · 5·6 어퍼</span>
+      </div>
+      <div class="boot" id="bootMsg">3D 경기장 준비 중<i id="bootBar"></i></div>
+      <p class="nogl-msg" style="color:#ffb3b8">이 기기에서는 3D 그래픽(WebGL)을 쓸 수 없어요. <a href="classic.html" style="color:#ffc83d">2D 클래식 버전</a>으로 해보세요.</p>
+    </div>
+    <div class="menu">
+      <button class="btn red" id="bCam">카메라로 시작</button>
+      <button class="btn blue" id="bTouch">터치로 해보기</button>
+      <div class="row">
+        <button class="btn sm" id="bHow">사용법</button>
+        <button class="btn sm" id="bSet">설정</button>
+        <button class="btn sm" id="bRec">기록</button>
+      </div>
+      <button class="btn sm" id="bFull">전체 화면</button>
+      <div class="tip">태블릿을 가슴 높이에 가로로 세우고 1.5~2m 뒤에 서세요</div>
+      <div class="links"><a href="./">프로젝트 소개</a><a href="classic.html">2D 클래식 버전</a></div>
+    </div>
+  </div>
+</section>
+
+<!-- 사용법 -->
+<style>
+.steps{display:grid;gap:12px;margin:14px 0 18px;padding:0;list-style:none;counter-reset:s}
+.steps li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start}
+.steps li::before{counter-increment:s;content:counter(s);font-family:'Bebas Neue',sans-serif;font-size:30px;line-height:44px;text-align:center;background:var(--red);border-radius:12px;color:#fff}
+.steps b{display:block;font-size:17px}
+.steps span{color:var(--dim);font-size:15px}
+.warn{background:rgba(255,200,61,.12);border:1px solid rgba(255,200,61,.4);border-radius:14px;padding:12px 14px;font-size:15px;margin-bottom:16px}
+</style>
+<section id="how" class="scr">
+  <div class="panel">
+    <h2 class="d">사용법</h2>
+    <ol class="steps">
+      <li><div><b>태블릿 세우기</b><span>가슴 높이에 가로로 세우고, 밝은 곳에서 창문을 등지지 않게 해요.</span></div></li>
+      <li><div><b>위치 맞추기</b><span>화면 안내대로 앞뒤·좌우로 움직여요. 얼굴 앞에 양 주먹을 올리고(가드) 잠깐 버티면 시작해요.</span></div></li>
+      <li><div><b>빈틈 치기</b><span>상대가 가드를 내리면 그 자리에 숫자가 떠요. 빨강은 왼손, 파랑은 오른손. 팔을 <b>쭉 뻗었다가 접는 진짜 펀치</b>여야 맞아요. 손만 갖다 대거나 느리게 밀면 "약해요!"로 막혀요.</span></div></li>
+      <li><div><b>펀치 종류</b><span>1·2는 곧게 뻗는 스트레이트, 3·4는 옆으로 휘두르는 훅, 5·6은 아래에서 올려 치는 어퍼. 종류까지 맞히면 점수가 더 높아요. 마구 휘두르면 숨(스태미나)이 떨어져 펀치가 약해져요.</span></div></li>
+      <li><div><b>카운터 피하기</b><span>상대 글러브가 빛나며 "피해!"가 뜨면 화살표 방향으로 머리를 빼고, "숙여!"면 무릎을 굽혀 숙여요. 피하면 화면도 같이 비켜나고 카운터 찬스! (터치 모드는 화살표를 톡)</span></div></li>
+      <li><div><b>필살기</b><span>아래 게이지가 꽉 차면 원·투 다음에 FINISH 표적이 떠요. 강하게 치면 필살기 컷인!</span></div></li>
+      <li><div><b>실제 복싱 규칙</b><span>3라운드 · 다운되면 주심이 10까지 세요. 10카운트 안에 못 일어나면 KO, 한 라운드에 3번 다운이면 TKO. 끝까지 가면 심판 3명이 라운드마다 10점 만점으로 채점해 판정승부를 가려요. 내가 다운되면 가드를 올려 버티면 일어나요.</span></div></li>
+    </ol>
+    <div class="warn">안전: 주변 2m를 비우고, 태블릿이나 옆 사람을 치지 않게 거리를 꼭 지켜요.</div>
+    <button class="btn" data-back>돌아가기</button>
+  </div>
+</section>
+
+<!-- 설정 -->
+<style>
+.set{display:grid;gap:16px;margin:10px 0 20px}
+.set label{display:block;font-weight:700;margin-bottom:8px}
+.set small{display:block;color:var(--dim);font-weight:400;font-size:13px;margin-top:-4px;margin-bottom:8px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;background:rgba(255,255,255,.06);padding:5px;border-radius:14px}
+.seg button{flex:1 1 0;min-height:44px;border-radius:10px;background:transparent;color:var(--dim);font-weight:700;padding:0 8px;white-space:nowrap}
+.seg button.on{background:var(--ink);color:#120d1c}
+input[type=range]{width:100%;accent-color:var(--red);height:32px}
+</style>
+<section id="settings" class="scr">
+  <div class="panel">
+    <h2 class="d">설정</h2>
+    <div class="set" id="setBox"></div>
+    <button class="btn" data-back>저장하고 돌아가기</button>
+  </div>
+</section>
+
+<!-- 기록 -->
+<style>
+.recsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.kv{background:rgba(255,255,255,.06);border-radius:14px;padding:12px}
+.kv b{display:block;font-family:'Bebas Neue',sans-serif;font-size:34px;line-height:1;font-weight:400}
+.kv span{font-size:13px;color:var(--dim)}
+.bars{display:flex;align-items:flex-end;gap:6px;height:120px;padding:10px 0;border-bottom:1px solid var(--line);margin-bottom:12px}
+.bars div{flex:1 1 0;background:var(--red);border-radius:6px 6px 0 0;min-height:4px;position:relative}
+.bars div:last-child{background:var(--gold)}
+.rlist{display:grid;gap:6px;margin-bottom:16px;max-height:34vh;overflow:auto}
+.rlist div{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:8px;font-size:14px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04)}
+.rlist div b{font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:20px}
+.empty{color:var(--dim);padding:20px 0;text-align:center}
+textarea.cp{width:100%;height:110px;background:#000;color:var(--ink);border:1px solid var(--line);border-radius:10px;font:13px/1.4 monospace;margin-bottom:10px}
+</style>
+<section id="records" class="scr">
+  <div class="panel">
+    <h2 class="d">내 기록</h2>
+    <div id="recBox"></div>
+    <div class="row">
+      <button class="btn sm" id="bRecCopy">기록 복사</button>
+      <button class="btn sm" id="bRecClear">모두 지우기</button>
+      <button class="btn sm" data-back>돌아가기</button>
+    </div>
+  </div>
+</section>
+
+<!-- 로딩 -->
+<style>
+.prog{height:14px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin:16px 0 8px}
+.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--red),var(--gold));transition:width .2s}
+#loadMsg{font-size:15px;color:var(--dim)}
+#loadErr{display:none}
+#loadErr.on{display:block}
+#loadErr p{color:#ffb3b8}
+</style>
+<section id="loading" class="scr">
+  <div class="panel">
+    <h2 class="d">준비 중</h2>
+    <p>처음 한 번은 AI 인식 모델(약 6MB)을 내려받아서 조금 걸려요. 다음부터는 저장된 모델을 써요.</p>
+    <div class="prog"><i id="loadBar"></i></div>
+    <div id="loadMsg">카메라 권한을 확인하는 중</div>
+    <div id="loadErr">
+      <p id="loadErrMsg"></p>
+      <div class="row">
+        <button class="btn sm" id="bRetry">다시 시도</button>
+        <button class="btn sm blue" id="bToTouch">터치로 해보기</button>
+        <button class="btn sm" data-home>처음으로</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 일시정지 -->
+<section id="pause" class="scr">
+  <div class="panel" style="width:min(440px,100%)">
+    <h2 class="d">일시정지</h2>
+    <p>숨 돌리고 오세요.</p>
+    <div class="menu">
+      <button class="btn red" id="bResume">계속하기</button>
+      <button class="btn" id="bRecal">위치 다시 맞추기</button>
+      <button class="btn" id="bQuit">그만하고 결과 보기</button>
+      <button class="btn" data-home>처음으로</button>
+    </div>
+  </div>
+</section>
+
+<!-- 휴식 -->
+<style>
+#rest .panel{text-align:center;width:min(560px,100%)}
+.rest-n{font-size:120px;line-height:1;margin:6px 0;color:var(--gold)}
+.rs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 18px}
+.breath{font-size:18px;margin-bottom:14px}
+.cards{display:grid;gap:6px;margin:4px 0 16px;text-align:left}
+.cards div{display:grid;grid-template-columns:76px repeat(5,minmax(0,1fr));gap:6px;align-items:center;font-size:15px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.06)}
+.cards div.h{background:none;color:var(--dim);font-size:13px;padding:0 10px}
+.cards b{font-family:'Bebas Neue',sans-serif;font-size:22px;font-weight:400;text-align:center}
+.cards b.w{color:var(--gold)}
+.cards span{text-align:center}
+</style>
+<section id="rest" class="scr">
+  <div class="panel">
+    <div class="n" id="restTitle" style="font-size:28px;color:var(--dim)">ROUND 1 끝</div>
+    <div class="rest-n n" id="restN">15</div>
+    <div class="breath d" id="restTip">코로 들이마시고, 입으로 길게 내쉬세요</div>
+    <div class="rs" id="restStats"></div>
+    <div class="n" style="font-size:18px;color:var(--dim);text-align:left">심판 채점표 (10점 만점 · 나 - 상대)</div>
+    <div class="cards" id="restCards"></div>
+    <button class="btn red" id="bSkipRest">바로 다음 라운드</button>
+  </div>
+</section>
+
+<!-- 결과 -->
+<style>
+#result .panel{width:min(760px,100%)}
+.rhead{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;margin-bottom:16px}
+.grade{font-size:132px;line-height:.85;width:1.1em;text-align:center;color:var(--gold);text-shadow:5px 5px 0 var(--red)}
+.score{font-size:64px;line-height:1}
+.rgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.rbars{display:grid;gap:8px;margin:8px 0 18px}
+.rbar{display:grid;grid-template-columns:100px minmax(0,1fr) 56px;white-space:nowrap;gap:10px;align-items:center;font-size:14px}
+.rbar i{display:block;height:18px;border-radius:6px;background:var(--red)}
+.rbar .tr{background:rgba(255,255,255,.07);border-radius:6px}
+.note{font-size:14px;color:var(--dim);margin-bottom:16px}
+.match{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:-6px 0 14px;padding:12px 16px;border-radius:14px;background:linear-gradient(90deg,rgba(230,57,70,.28),rgba(47,107,255,.22));border:1px solid var(--line)}
+.match .mt{font-size:30px;line-height:1}
+.match.win .mt{color:var(--gold)}
+.match .md{color:var(--dim);font-size:15px}
+@media (max-width:600px){.rgrid,.rs,.recsum{grid-template-columns:repeat(2,minmax(0,1fr))}.grade{font-size:96px}.score{font-size:48px}}
+</style>
+<section id="result" class="scr">
+  <div class="panel">
+    <div class="rhead">
+      <div class="grade d" id="resGrade">A</div>
+      <div>
+        <div class="n" style="font-size:22px;color:var(--dim)">TOTAL SCORE</div>
+        <div class="score n" id="resScore">0</div>
+        <div id="resLine" style="color:var(--dim)"></div>
+      </div>
+    </div>
+    <div class="match" id="resMatch"><span class="mt d" id="resMT"></span><span class="md" id="resMD"></span></div>
+    <div class="cards" id="resCards"></div>
+    <div class="rgrid" id="resGrid"></div>
+    <div class="n" style="font-size:20px;color:var(--dim)">라운드별 명중 수 (지치는 정도)</div>
+    <div class="rbars" id="resBars"></div>
+    <div class="note" id="resNote"></div>
+    <div class="row">
+      <button class="btn red" id="bAgain">다시 하기</button>
+      <button class="btn sm" id="bResCopy">결과 복사</button>
+      <button class="btn sm" id="bResRec">기록 보기</button>
+      <button class="btn sm" data-home>처음으로</button>
+    </div>
+  </div>
+</section>
+
+<!-- 확인창 -->
+<section id="confirm" class="scr" style="z-index:9">
+  <div class="panel" style="width:min(420px,100%)">
+    <h2 class="d" id="cfT">확인</h2>
+    <p id="cfM"></p>
+    <div class="row"><button class="btn sm" id="cfNo">취소</button><button class="btn sm red" id="cfYes">확인</button></div>
+  </div>
+</section>
+
+<!-- 복사창 -->
+<section id="copybox" class="scr" style="z-index:9">
+  <div class="panel" style="width:min(520px,100%)">
+    <h2 class="d">복사하기</h2>
+    <p id="cpMsg">아래 내용을 길게 눌러 복사하세요.</p>
+    <textarea class="cp" id="cpText" readonly></textarea>
+    <button class="btn sm" id="cpClose">닫기</button>
+  </div>
+</section>
+
+<!-- 게임 중 버튼 -->
+<style>
+#hudBtns{position:fixed;z-index:4;bottom:max(14px,env(safe-area-inset-bottom));left:max(14px,env(safe-area-inset-left));display:none;gap:8px}
+#hudBtns.on{display:flex}
+#hudBtns button{width:52px;height:52px;border-radius:50%;background:rgba(0,0,0,.5);border:1px solid var(--line);font-size:20px;font-weight:900}
+</style>
+<div id="hudBtns"><button id="bPause" aria-label="일시정지">II</button></div>
+
+
+<script type="module" src="js/game.js"></script>
+<script>
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+window.addEventListener('error', e => { const m = document.getElementById('bootMsg'); if (m && !document.body.classList.contains('ready')) m.textContent = '불러오기 오류: ' + (e.message || ''); });
+</script>
+</body>
+</html>
