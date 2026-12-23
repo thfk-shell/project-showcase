@@ -73,7 +73,7 @@ export function stickySide(el, gap = 16) {
 }
 export const BAD_MSG = "비속어와 욕설은 사용하면 안 돼요. 다른 말로 바꿔 주세요.";
 export const PLAY_TIME = Object.fromEntries(PLAY_TIMES);
-export const DEFAULT_RULES = "한 자리에서 한 게임씩 플레이해요\n다 하면 별점을 남기고 자리를 비워 주세요\n앞문에서 자리 번호를 말하면 도장을 찍어 줘요\n도장판 3·5·7·9·11칸에 선물이 있어요";
+export const DEFAULT_RULES = "게임을 하나 골라 한 판 플레이해요\n다 하면 별점과 한 줄 평을 남겨 주세요\n나갈 때 앞문에서 도장판을 보여 주세요\n도장 1·3번째는 간식, 5번째는 키캡이에요";
 
 /* ---------- 화면 도우미 ---------- */
 export const $ = (s, r = document) => r.querySelector(s);
