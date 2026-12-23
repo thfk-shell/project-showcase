@@ -58,6 +58,9 @@ auth.onAuthStateChanged(async (u) => {
   }
   if (skip || S.entering) return;
   if (u && !u.isAnonymous) sessionStorage.removeItem("ks-entered");
+  // 개발자·관리자도 로그인 버튼으로 들어올 때 학생과 같은 입장 연출 (화면이 하얗게 덮인 사이에 홈을 그린다)
+  const intro = u && !u.isAnonymous && (S.role.kind === "dev" || S.role.kind === "admin") && sessionStorage.getItem("ks-intro") === "1";
+  if (intro) { sessionStorage.removeItem("ks-intro"); if (!S.play) await portalIntro(); }
   if (S.cfg && (S.cfg.siteOpen || isAdmin()) && !S.loaded) await loadPublic();
   syncInbox();
   if (!S.play) { lastRoute = ""; route(); }
@@ -253,20 +256,23 @@ let loginBusy = false;
 async function devLogin(btn) {
   if (loginBusy) return;
   loginBusy = true;
+  const noIntro = () => sessionStorage.removeItem("ks-intro");
+  sessionStorage.setItem("ks-intro", "1"); // 로그인이 끝나면 입장 연출 (이동식 로그인에서 돌아온 뒤에도)
   try {
     const r = await api.google();
-    if (!r || r.kind === "cancel" || r.kind === "redirect") return;
-    if (r.kind === "unregistered") return notRegistered(r.email);
-    if (r.kind === "unknown") return toast("계정을 확인하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.", true);
+    if (r && r.kind === "redirect") return;
+    if (!r || r.kind === "cancel") return noIntro();
+    if (r.kind === "unregistered") { noIntro(); return notRegistered(r.email); }
+    if (r.kind === "unknown") { noIntro(); return toast("계정을 확인하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.", true); }
     if (r.kind === "again") {
       // 확인은 끝났는데 자격 증명을 넘기지 못한 경우: 한 번 더 누르면 같은 계정으로 바로 들어간다
       if (await confirmBox("한 번만 더 눌러 주세요", `${esc(r.email)} 계정은 등록된 ${r.role === "admin" ? "관리자" : "개발자"} 계정이에요. 아래 버튼을 누르고 같은 계정을 한 번 더 골라 주세요.`, { ok: "로그인 마치기", cancel: "닫기" })) {
-        try { await api.googleDirect(); } catch (err) { toast(loginErr(err), true); }
-      }
+        try { const d = await api.googleDirect(); if (!d || d.kind !== "ok") noIntro(); } catch (err) { noIntro(); toast(loginErr(err), true); }
+      } else noIntro();
       return;
     }
-    toast(r.kind === "admin" ? "관리자로 로그인했어요" : "개발자로 로그인했어요");
-  } catch (err) { toast(loginErr(err), true); }
+    setTimeout(() => toast(r.kind === "admin" ? "관리자로 로그인했어요" : "개발자로 로그인했어요"), reduced() ? 0 : 2400);
+  } catch (err) { noIntro(); toast(loginErr(err), true); }
   finally { loginBusy = false; }
 }
 function notRegistered(email) {
