@@ -35,12 +35,12 @@ const TAB_HINT = {
   devs: "누가 개발자 스튜디오를 쓸 수 있는지 관리해요. 주제 선정 명단 학생은 자동이에요.",
   ads: "공개된 게임의 대표 이미지를 한눈에 봐요. 홈 홍보판은 여기서 '보이는 중'인 이미지 중에서 무작위로 골라 보여 줘요.",
   reviews: "최근 한줄평이에요. 심한 말은 '숨기기'로 가릴 수 있어요.",
-  live: "발표회 날 쓰는 랭킹·좌석·추가 간식을 켜고, 안내 부원용 운영 코드와 랭킹 기록을 관리해요.",
-  print: "도장판, 자리 번호표, 문 카드, 도우미 카드, 당일 준비 가이드를 A4로 인쇄해요.",
+  live: "발표회 날 쓰는 랭킹을 켜고, 랭킹 기록을 관리해요.",
+  print: "도장판 앞·뒷면, 학번 체크판, 큰 안내판을 A4로 인쇄해요.",
   data: "발표회가 끝나면 선생님께 드릴 평가 데이터를 내려받아요."
 };
 const FP = (...a) => new firebase.firestore.FieldPath(...a);
-const LOCK_DEFAULT = new Date("2026-12-28T05:00:00+09:00");
+const LOCK_DEFAULT = new Date("2026-12-30T08:00:00+09:00");
 let C = null;
 
 export function render(app, ctx) {
@@ -77,14 +77,14 @@ const FEAT_BASE = { rankDup: false, devPlay: false, sfx: true, rewardTop: 3, rew
 const PHASES = [
   { k: "prep", n: 1, t: "준비 중", when: "공개 전", ic: "wrench", cfg: { siteOpen: false, playMode: "dev" }, feat: { ...FEAT_BASE, rankOn: false, seatOn: false, rvHide: false, autoPub: false }, see: ["모두에게 '서버 점검 중' 화면이 보여요", "관리자만 들어올 수 있어요"] },
   { k: "promo", n: 2, t: "홍보 기간", when: "12월 22일 ~ 29일", ic: "megaphone", cfg: { siteOpen: true, playMode: "dev" }, feat: { ...FEAT_BASE, rankOn: false, seatOn: false, rvHide: false, autoPub: true }, see: ["누구나 게임을 구경해요", "플레이는 개발자만 (방문자는 안내 문구)"] },
-  { k: "day", n: 3, t: "발표회 당일", when: "12월 30일 (21일 마무리 테스트)", ic: "monitor", cfg: { siteOpen: true, playMode: "lab" }, feat: { ...FEAT_BASE, rankOn: true, seatOn: true, rvHide: true, autoPub: false }, see: ["학번·이름·입장 코드로 입장해요", "별점을 남기면 다음 사람 차례"] },
+  { k: "day", n: 3, t: "발표회 당일", when: "12월 30일 (21일 마무리 테스트)", ic: "monitor", cfg: { siteOpen: true, playMode: "lab" }, feat: { ...FEAT_BASE, rankOn: true, seatOn: false, rvHide: true, autoPub: false }, see: ["아무 빈자리에서 학번·이름·입장 코드로 입장해요", "별점을 남기면 다음 사람 차례"] },
   { k: "open", n: 4, t: "모두에게 공개", when: "발표회 뒤", ic: "users", cfg: { siteOpen: true, playMode: "all" }, feat: { ...FEAT_BASE, rankOn: true, seatOn: false, rvHide: false, autoPub: false }, see: ["입장 없이 누구나 플레이해요", "별점·한줄평도 누구나 남겨요"] }
 ];
 /* 단계마다 맞춰지는 스위치를 짧게 */
 const presetLines = (f) => [
   f.rankOn ? "랭킹 켬" : "랭킹 끔", f.seatOn ? "좌석 자동 표시 켬" : "좌석 표시 끔",
-  f.rvHide ? "별점·한줄평 숨김(2교시쯤 공개)" : "별점·한줄평 보임", f.autoPub ? "바로 공개 (12/28 05:00까지)" : "검토 후 공개",
-  "개발자 계정 플레이 끔", `추가 간식 ${f.rewardTop}등까지 · 1인 ${f.rewardCap}개`, "효과음 켬"
+  f.rvHide ? "별점·한줄평 숨김(2교시쯤 공개)" : "별점·한줄평 보임", f.autoPub ? "바로 공개 (12/27 일요일까지)" : "검토 후 공개",
+  "개발자 계정 플레이 끔", "효과음 켬"
 ];
 const phaseOf = (c) => (!c.siteOpen ? "prep" : c.playMode === "lab" ? "day" : c.playMode === "all" ? "open" : "promo");
 function recommendedPhase() { const d = toKstInput(new Date()).slice(0, 10); return d < "2026-12-30" ? "promo" : d === "2026-12-30" ? "day" : "open"; }
@@ -141,7 +141,7 @@ async function opsTab(box) {
       <div class="card panel sw-card"><h2>${icon("bolt")}공개 · 숨기기 <small>누를 때마다 바뀌어요</small></h2><div data-sw></div></div>
       <div class="card panel qr-card"><h2>${icon("megaphone")}홍보용 QR 코드 <small>홍보지·포스터에 넣어요</small></h2>
         <div class="qr-row"><img class="qr-img" src="assets/qr.png" alt="게임 포털 주소 QR 코드" width="112" height="112">
-          <div><p>휴대폰 카메라로 찍으면 이 포털 첫 화면이 열려요.</p>
+          <div><p>카메라로 찍으면 이 포털 첫 화면이 열려요.</p>
           <div class="row-acts"><a class="btn" href="assets/qr.png" download="하이브리드-게임포털-QR.png">${icon("download")}QR 내려받기</a><button type="button" class="btn ghost" data-copy-url>${icon("copy")}주소 복사</button></div></div></div>
       </div></div>
     </div>
@@ -155,7 +155,7 @@ async function opsTab(box) {
         <label class="field"><span>컴퓨터실 이용 규칙 <small>'발표회 당일'에 화면 아래 알림창으로 떠요 · 한 줄에 하나씩, 최대 5줄</small></span><textarea class="textarea" name="rulesText" maxlength="${LIMITS.rulesText}" rows="4">${esc(cfg.rulesText || DEFAULT_RULES)}</textarea></label></fieldset>
       <fieldset class="set-sec" id="deadline"><legend>개발자 수정 마감 <span class="chip" data-dday>${esc(dday(lock))}</span></legend>
         <label class="field" style="max-width:320px"><span>이 시각부터 개발자는 게임을 고칠 수 없어요 (한국 시간)</span><input class="input" type="datetime-local" name="devLockAt" value="${toKstInput(lock)}"></label>
-        <p class="mini-hint">확정 일정: 12월 28일 05:00 게임 제출 마감. '바로 공개'는 이 칸과 상관없이 그 시각에 끝나요. 마감을 뒤로 미루면 그 사이 고친 게임은 <b>검토 후 공개</b>로 받아요.</p></fieldset>
+        <p class="mini-hint">확정 일정: <b>12월 27일(일) 24:00</b> 게임 제출 마감. '바로 공개'는 이 칸과 상관없이 그 시각에 끝나요. 이 칸은 '검토 요청'까지 완전히 막는 시각이에요(기본 12월 30일 08:00). 그 사이 고친 게임은 <b>검토 후 공개</b>로 받아요.</p></fieldset>
       <div class="savebar" data-savebar hidden><span>${icon("alert")}저장하지 않은 변경이 있어요</span><span class="grow"></span><button type="button" class="btn ghost" data-undo>되돌리기</button><button class="btn primary" type="submit">${icon("check")}저장</button></div>
     </form>
     <details class="card panel guide"><summary>${icon("book")}처음이라면: 관리자 화면 쓰는 순서</summary>
@@ -256,7 +256,7 @@ async function opsTab(box) {
     const F = { ...FEAT_DEFAULT, ...C.S.feat }, past = Date.now() >= AUTO_PUB_END, ap = autoPubOn(F), allHid = !!(F.rankHide && F.rvHide);
     const row = (k, t, hid, d) => `<div class="tg-row"><span class="tg-t"><b>${t}</b><span class="tg-st ${hid ? "off" : "on"}">${icon(hid ? "eyeoff" : "eye")}${hid ? "숨김" : "보이는 중"}</span><small>${d}</small></span><button type="button" class="btn sm${hid ? " primary" : ""}" data-tg="${k}" aria-label="${t} ${hid ? "보이기" : "숨기기"}">${icon(hid ? "eye" : "eyeoff")}${hid ? "보이기" : "숨기기"}</button></div>`;
     swBox.innerHTML = `<div class="tg-row"><span class="tg-t"><b>게임 공개 방식</b><span class="tg-st ${ap ? "on" : "off"}">${ap ? icon("bolt") + "바로 공개" : icon("check") + "검토 후 공개"}</span>
-        <small>${past ? "12월 28일 05:00 제출 마감이 지나서 <b>검토 후 공개</b>로 바뀌었어요. 마감 뒤 수정은 관리자가 확인하고 공개해요." : "바로 공개: 개발자가 '공개하기'로 바로 공개하고 관리자에게 알림이 와요 (이전 공개본은 '검토' 탭에서 되돌려요). 검토 후 공개: 관리자가 확인하고 공개. <b>12월 28일 05:00</b>에 저절로 검토 후 공개로 바뀌어요."}</small></span>
+        <small>${past ? "12월 27일(일) 제출 마감이 지나서 <b>검토 후 공개</b>로 바뀌었어요. 마감 뒤 수정은 관리자가 확인하고 공개해요." : "바로 공개: 개발자가 '공개하기'로 바로 공개하고 관리자에게 알림이 와요 (이전 공개본은 '검토' 탭에서 되돌려요). 검토 후 공개: 관리자가 확인하고 공개. <b>12월 27일(일) 24:00</b>에 저절로 검토 후 공개로 바뀌어요."}</small></span>
         ${past ? "" : `<button type="button" class="btn sm" data-tg="autoPub">${ap ? "검토 후 공개로" : "바로 공개로"}</button>`}</div>
       ${row("rankHide", "랭킹", !!F.rankHide, `숨기면 랭킹 메뉴·게임 랭킹·전광판이 가려져요. 기록은 계속 쌓여요.${F.rankOn ? "" : " (지금은 랭킹 기능이 꺼져 있어요 · '랭킹·좌석' 탭)"}`)}
       ${row("rvHide", "별점·한줄평", !!F.rvHide, "숨겨도 평가는 계속 저장돼요. 보이면 그동안 쌓인 평가가 한꺼번에 보여요.")}
@@ -270,7 +270,7 @@ async function opsTab(box) {
     let part;
     if (k === "autoPub") {
       const on = !autoPubOn(F);
-      const msg = on ? ["바로 공개로 바꿀까요?", "개발자가 검토 없이 바로 공개할 수 있어요. 공개되면 '할 일'과 '검토' 탭에 알림이 떠요. 12월 28일 05:00에 저절로 검토 후 공개로 돌아가요."] : ["검토 후 공개로 바꿀까요?", "이제부터 개발자는 '검토 요청'만 할 수 있어요. 이미 공개된 게임은 그대로예요."];
+      const msg = on ? ["바로 공개로 바꿀까요?", "개발자가 검토 없이 바로 공개할 수 있어요. 공개되면 '할 일'과 '검토' 탭에 알림이 떠요. 12월 27일(일) 24:00에 저절로 검토 후 공개로 돌아가요."] : ["검토 후 공개로 바꿀까요?", "이제부터 개발자는 '검토 요청'만 할 수 있어요. 이미 공개된 게임은 그대로예요."];
       if (!(await confirmBox(msg[0], msg[1], { ok: "바꾸기" }))) return;
       part = { autoPub: on };
     } else if (k === "all") { const hide = !(F.rankHide && F.rvHide); part = { rankHide: hide, rvHide: hide }; }
@@ -743,7 +743,7 @@ async function live(box) {
       <div class="row-acts" style="margin-top:12px"><button type="button" class="btn danger sm" data-unall hidden>${icon("trash")}연결 모두 풀기</button></div>
       <p class="mini-hint">학교 컴퓨터는 껐다 켜면 브라우저 기록이 지워질 수 있어요. 그러면 그 컴퓨터는 자리를 잃고, 자리는 '이미 연결됨'으로 남아요 → 그 자리만 풀어 주면 돼요. 12월 21일 테스트 뒤에는 '연결 모두 풀기'를 한 번 눌러 두세요.</p></section>
     <section class="card panel"><h2>${icon("podium")}게임별 랭킹 끄기 <small>누르면 바로 바뀌어요</small></h2>
-      <p>같은 최고 점수가 너무 많아 순위를 가릴 수 없는 게임은 랭킹을 꺼요. 꺼도 도장은 받을 수 있고, 플레이 전에 사과 안내가 보여요. 꺼 둔 동안의 기록은 랭킹에 들어가지 않아요.</p>
+      <p><b>1·2·3등 기록이 모두 똑같아지면 그 게임 랭킹은 저절로 꺼져요</b> (여기서 끄지 않아도 돼요). 랭킹이 꺼진 게임은 플레이 버튼을 누르면 "랭킹 간식은 없어요, 도장판 간식과는 별개예요. 그래도 할까요?"를 물어요. 아래 스위치는 그 밖의 이유로 직접 끌 때만 써요.</p>
       ${gl.length ? `<ul class="roff-list">${gl.map((g) => `<li><label class="switch-row"><input type="checkbox" data-roff="${esc(g.id)}" ${rankOffFor(F, g.id) ? "checked" : ""}><span><b>${esc(g.title)} 랭킹 끄기</b><small>${esc(ruleShort(g.scoreRule || { better: "high" }))}</small></span></label></li>`).join("")}</ul>` : `<p class="empty-line">공개된 게임이 없어요</p>`}</section>
     <section class="card panel"><h2>${icon("podium")}랭킹 기록 관리</h2>
       <p>장난으로 남긴 기록은 지울 수 있어요. 지운 기록은 되돌릴 수 없어요. (닉네임 · 점수 · 자리 · 시간만 보여요)</p>
@@ -753,15 +753,13 @@ async function live(box) {
       <p class="mini-hint">CSV는 발표회가 끝난 뒤 랭킹 선물을 줄 학생을 찾을 때 써요. 게임마다 한 사람당 최고 기록 하나로 10등까지 들어 있어요.</p></section>
     <details class="card panel guide"><summary>${icon("book")}발표회 날 쓰는 순서</summary>
       <ol>
-        <li><b>전날까지:</b> 위에서 '랭킹 보이기'와 '좌석 자동 표시'를 켜고 저장해요. 운영 코드를 만들어 안내 부원에게만 알려요. '인쇄물' 탭에서 도장판·자리 번호표·문 카드·도우미 카드·당일 준비 가이드를 뽑아요.</li>
-        <li><b>리허설(12/29) 뒤:</b> '랭킹·간식·도장 기록 모두 지우기'로 연습 기록을 지워요.</li>
-        <li><b>당일 아침:</b> 운영 화면 '좌석·대기' 탭에서 '좌석 24개 만들기'를 한 번 눌러요. 벽 쪽 8자리는 '사용 안 함'으로 시작해요.</li>
-        <li><b>컴퓨터실 PC마다:</b> 포털 주소 뒤에 <code>#/seat</code>를 붙여 열고 운영 코드를 넣은 뒤, 숫자판에서 그 자리 번호를 눌러요. 입장 화면에 '9번 자리'처럼 보이면 끝이에요.</li>
-        <li><b>TV:</b> 관리자 계정으로 로그인한 컴퓨터에서 '랭킹 전광판' → 전체 화면. 입장 코드도 함께 보여요. 새 1~3등과 키캡 지급 때 축하 화면이 떠요.</li>
-        <li><b>30분 전:</b> 운영 화면 '준비 점검'에서 좌석 PC 신호(초록)·키캡 수·띠 문구를 확인하고 점검표를 체크해요.</li>
-        <li><b>뒷문 태블릿:</b> '좌석·대기' 탭에서 같이 온 사람 수를 눌러 줄에 넣고, 차례가 오면 '자리 안내'로 추천 자리에 앉혀요.</li>
-        <li><b>앞문 태블릿:</b> '앞문' 탭에서 자리 번호를 확인하고 도장 → '도장 줌'. 11칸이면 '키캡 1개 드림', 랭킹 추가 간식은 '지급 완료'.</li>
-        <li><b>끝나면:</b> 랭킹 CSV를 내려받고, 운영 기기를 모두 내보내요.</li>
+        <li><b>전날까지:</b> 관리자 홈에서 발표회 단계를 '발표회 당일'로 바꿀 준비를 해요(랭킹 켬 · 좌석 표시는 쓰지 않아요). '인쇄물' 탭에서 도장판 앞·뒷면, 학번 체크판 3장, 큰 안내판 4장을 뽑아요.</li>
+        <li><b>리허설 뒤:</b> '랭킹·간식·도장 기록 모두 지우기'로 연습 기록을 지워요.</li>
+        <li><b>4교시 준비:</b> 컴퓨터 24대에 포털 입장 화면을 띄우고 F11. TV는 관리자 계정 컴퓨터에서 '랭킹 전광판' → 전체 화면(입장 코드가 2분마다 바뀌어요).</li>
+        <li><b>뒷문:</b> 학번 체크판에 표시하고 도장판에 도장 → 빈자리로 보내요. 자리 번호는 정하지 않아요.</li>
+        <li><b>앞문:</b> 나가는 학생의 도장판을 보고 1·3칸 간식, 5칸 키캡(다 떨어지면 더 좋은 간식).</li>
+        <li><b>사진관:</b> 뒤쪽 25·26번에서 사진관 주소를 열고, 인쇄 노트북은 '인쇄 화면'을 켜 둬요.</li>
+        <li><b>끝나면:</b> 랭킹 CSV를 내려받고, 사진관 인쇄 화면에서 남은 사진을 모두 지워요.</li>
       </ol></details>`;
   // 기능 저장
   const ff = $("[data-feat]", box);

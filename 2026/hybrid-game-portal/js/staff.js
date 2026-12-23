@@ -486,7 +486,7 @@ function mainView(app, ctx) {
           <li><b>도장판을 잃어버렸어요</b> → 새 도장판에 목록의 '몇 칸째'만큼 찍어 줘요.</li>
           <li><b>키캡이 다 떨어졌어요</b> → "${esc(STAMP.keycapNote)}"</li></ul></section>
         <section class="card panel"><h2>${icon("gift")}도장판 선물</h2><ol class="ladder">${ladder}</ol>
-          <p class="mini-hint">1칸은 입장 선물로 미리 찍혀 있어요. 게임 한 판에 도장 하나.</p></section></div></div>`;
+          <p class="mini-hint">도장은 뒷문에서 들어올 때마다 하나씩 찍어요.</p></section></div></div>`;
     const ff = $("[data-findf]", box);
     ff.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -655,7 +655,7 @@ function mainView(app, ctx) {
     });
     $("[data-sample]", f).addEventListener("click", () => {
       formDirty = true;
-      f.ticker.value = ["게임 한 판마다 도장 하나! 앞문에서 자리 번호를 말해 주세요", "도장판 3·7·9칸 간식 · 5칸 더 좋은 간식 · 11칸 키캡", "랭킹 3등 안에 들면 추가 간식도 있어요", "다른 게임도 하고 싶으면 뒷문 줄에 다시 서 주세요"].join("\n");
+      f.ticker.value = ["뒷문에서 도장 받고 → 빈자리에서 한 판 → 앞문에서 도장판 보여 주고 선물!", "도장판 1·3칸 간식 · 5칸 키캡", "뒤쪽 25·26번 사진관에서 네 컷 스티커 사진도 찍어 가세요", "한 판 더 하고 싶으면 뒷문 줄에 다시 서 주세요"].join("\n");
     });
     $("[data-test]", f).addEventListener("click", async (e) => {
       const b = e.currentTarget; busy(b, true, "보내는 중…");

@@ -1,7 +1,7 @@
 /* 게임 포털 본체: 시작 · 길 안내(해시 주소) · 입장 · 홈 · 게임 상세 · 개발자 프로필 · 알림 · 플레이 · 별점 */
 import {
   $, $$, esc, safeImg, icon, LOGO_MARK, AD_SECONDS, IDLE_MS, LIMITS, DEFAULT_RULES, MENU_URL, PLAY_TIME,
-  avg, nf, nf1x, scoreText, runText, ruleSteps, ruleShort, scoreItem, rankOffFor, shuffle, reduced, coarse, toast, openDialog, confirmBox, busy, copyText,
+  avg, nf, nf1x, scoreText, runText, ruleSteps, ruleShort, scoreItem, rankOffFor, tiedTop, RANK_TIE_MSG, shuffle, reduced, coarse, toast, openDialog, confirmBox, busy, copyText,
   initFirebase, api, auth, mountGame, when, relTime, starRow, avatarHtml, swap, revealOnScroll, countUp, ms,
   ops, FEAT_DEFAULT, whoKey, mySeat, rankList, rankRows, STAMP, CONTROL, REVIEW_TAGS, TAG, hasBad, BAD_MSG, nickErr, stickySide,
   EMU, emuDevLogin, checkSeatLink
@@ -13,6 +13,7 @@ const S = {
   cfg: undefined, user: null, role: { kind: "visitor" }, authReady: false,
   catalog: {}, order: [], stats: {}, ads: { hide: [] }, loaded: false, loadErr: "",
   q: "", play: null, last: null, board: null, idle: null,
+  autoOff: {}, // 11차: 1·2·3등 동점으로 저절로 꺼진 랭킹 (게임 id → true)
   thumbs: {}, peeks: {}, profiles: {}, homeScroll: 0, backFrom: "",
   my: { gids: [], reviews: [], read: {}, unsub: null, uid: "", first: true },
   feat: { ...FEAT_DEFAULT }, featOk: false, unmount: null, unmountFor: "", lastDone: null
@@ -153,7 +154,7 @@ async function mod(name, r) {
 function header() {
   const g = S.user && !S.user.isAnonymous;
   const staffDev = (() => { try { return localStorage.getItem("ks-staffdev") === "1"; } catch (e) { return false; } })();
-  const opsOn = S.feat.seatOn || S.feat.rankOn;
+  const opsOn = S.feat.seatOn; // 10차: 좌석을 쓰지 않으면 운영 화면도 숨김 (관리자는 관리자 화면에서)
   // 운영 주소(#/staff)에서는 운영에 필요한 메뉴만: 운영 · 랭킹 (홈·스튜디오 없음)
   const onStaff = parse().a === "staff" && !isAdmin();
   const nav = onStaff ? [
@@ -192,7 +193,7 @@ function footer() {
     mode() === "lab" ? `<button class="linkbtn" data-act="rules">컴퓨터실 이용 규칙</button>` : "",
     mode() === "lab" && browseOnly() && !S.user ? `<button class="linkbtn" data-act="gate">입장 화면</button>` : "",
     signedDev() ? `<a href="${MENU_URL}" target="_blank" rel="noopener noreferrer">게임 형식 메뉴판</a><a href="#/studio">개발자 스튜디오</a>` : "",
-    (isAdmin() || staffDev) && (S.feat.seatOn || S.feat.rankOn) ? `<a href="#/staff">운영 화면</a>` : ""
+    (isAdmin() || staffDev) && S.feat.seatOn ? `<a href="#/staff">운영 화면</a>` : ""
   ].join("");
   return `<footer class="foot"><div class="wrap"><span>숭신여자고등학교 2026 하이브리드 동아리 · 게임 포털</span>${links ? `<span class="row-acts">${links}</span>` : ""}</div></footer>`;
 }
@@ -783,7 +784,7 @@ function detailView(gid, rid) {
   const others = makers().find((m) => (g.devUid ? m.uid === g.devUid : m.name === g.devName));
   const more = others ? others.games.filter((x) => x.id !== gid) : [];
   const recs = shuffle(games().filter((x) => x.id !== gid && !more.some((m) => m.id === x.id))).slice(0, 3);
-  const rule = g.scoreRule || { better: "high" }, rOff = rankOffFor(S.feat, gid);
+  const rule = g.scoreRule || { better: "high" }, rOff = rankIsOff(gid);
   app.innerHTML = header() + `<main id="main" class="detail">
     <section class="d-hero"><div class="d-bg" aria-hidden="true">${th ? `<img src="${th}" alt="">` : ""}</div><div class="wrap">
       <a class="d-back" href="#/" data-back>${icon("back")}<span>모든 게임</span></a>
@@ -866,6 +867,13 @@ function detailView(gid, rid) {
   if (rankShow() && !rOff) loadRanking(g, main);
 }
 /* 점수 산정 방식: 플레이 버튼 바로 아래(플레이 전에 보는 곳)와 '자세히 보기' 창 */
+function rankIsOff(gid) { return rankOffFor(S.feat, gid) || !!S.autoOff[gid]; }
+async function checkAutoOff(gid) {
+  const g = S.catalog[gid] || {}, rule = g.scoreRule || { better: "high" };
+  const top = rankList(await ops.runs(gid, rule, 60), rule, 3, !!S.feat.rankDup);
+  S.autoOff[gid] = tiedTop(top, rule);
+  return S.autoOff[gid];
+}
 const RANK_OFF_MSG = "이 게임은 도장은 받을 수 있지만, 지금은 랭킹에 오를 수 없어요. 같은 최고 점수가 너무 많이 나와서 순위를 가릴 수 없기 때문이에요. 불편을 드려 죄송해요.";
 function ruleBox(rule, off) {
   const st = ruleSteps(rule);
@@ -1025,6 +1033,11 @@ async function tryPlay(g, gid, btn) {
     }
     await confirmBox("발표회 당일 입장은 컴퓨터실에서만 가능해요", "컴퓨터실에서 입장해 주세요. 지금은 게임 소개와 별점, 한줄평을 구경할 수 있어요.", { ok: "구경 계속하기", cancel: "" });
     return;
+  }
+  // 11차: 랭킹이 꺼진 게임(기획자가 껐거나 1·2·3등 동점으로 저절로 꺼짐)은 플레이 전에 한 번 묻는다
+  if (S.feat.rankOn && m !== "dev") {
+    if (!rankIsOff(gid)) { busy(btn, true); try { await Promise.race([checkAutoOff(gid), new Promise((r) => setTimeout(r, 1500))]); } catch (e) {} busy(btn, false); }
+    if (rankIsOff(gid) && !(await confirmBox("이 게임은 랭킹이 꺼져 있어요", "이 게임은 랭킹을 달성해도 랭킹 간식을 주지 않아요. 도장판을 채우면서 주는 간식과는 별개예요. 그래도 하시겠어요?", { ok: "그래도 할래요", cancel: "다른 게임 볼래요" }))) return;
   }
   if (coarse() && !(await confirmBox("컴퓨터에서 하는 게 좋아요", "이 게임들은 컴퓨터(키보드·마우스) 기준으로 만들어졌어요. 그래도 해 볼까요?", { ok: "그래도 할래요", cancel: "다음에 할게요" }))) return;
   const r = btn.getBoundingClientRect();
@@ -1212,12 +1225,13 @@ async function recordRun(gid, pid, score, score2) {
   // 발표회 날(컴퓨터실 모드): 입장한 사람 + '개발자 계정으로 플레이 허용'일 때의 개발자 계정만 랭킹에 넣는다 (관리자 계정은 넣지 않음)
   const devRun = mode() === "lab" && !entered() && isDev() && !!S.feat.devPlay && S.user && !S.user.isAnonymous;
   if (mode() === "lab" && !entered() && !devRun) return null;
-  if (rankOffFor(S.feat, gid)) return null; // 관리자가 이 게임의 랭킹을 꺼 두었다 (도장은 그대로)
+  if (rankIsOff(gid)) return null; // 관리자가 껐거나 1·2·3등 동점으로 저절로 꺼졌다 (도장은 그대로)
   try {
     const g = S.catalog[gid] || {}, rule = g.scoreRule || { better: "high" };
     const who = devRun ? await whoKey("dev" + (S.role.sn || S.user.uid), "") : sessionStorage.getItem("ks-who") || "", seat = devRun ? 0 : Number(sessionStorage.getItem("ks-seat-on")) || 0;
     await ops.addRun(gid, pid, { score, score2, rule, who, seat });
     const top = rankList(await ops.runs(gid, rule, 60), rule, 10, S.feat.rankDup), me = top.find((x) => x.id === pid);
+    if (tiedTop(top.slice(0, 3), rule)) { S.autoOff[gid] = true; return null; } // 이번 기록으로 1·2·3등이 모두 같아졌다 → 랭킹 꺼짐, 랭킹 간식 없음
     const rank = me ? me.rank : 0;
     if (S.lastDone && S.lastDone.gid === gid) S.lastDone.rank = rank;
     let reward = false;
@@ -1413,8 +1427,8 @@ async function afterDone(sent) {
   lastRoute = ""; location.replace(gid ? "#/g/" + encodeURIComponent(gid) + (sent ? "/" + encodeURIComponent(pid) : "") : "#/"); route();
 }
 
-/* 체험 끝 안내: 자리 번호를 크게 보여 주고 앞문에서 도장 받기. 확인은 2초 뒤에 눌리고, 6초 뒤에 저절로 닫힌다 */
-const BYE = { lock: 2, life: 6 };
+/* 체험 끝 안내 (10차): 앞문에서 도장판을 보여 주고 선물 받기 + 뒤쪽 사진관 안내. 확인은 2초 뒤에 눌리고, 8초 뒤에 저절로 닫힌다 */
+const BYE = { lock: 2, life: 8 };
 function byeScreen(done, seat) {
   const g = done && done.gid ? gameById(done.gid) : null;
   const el = document.createElement("div");
@@ -1422,10 +1436,10 @@ function byeScreen(done, seat) {
   el.innerHTML = `<div class="bye-card card">
     <div class="bye-art">${icon("stamp")}</div>
     <h2>${g ? "수고했어요!" : "다음에 또 와요!"}</h2>
-    ${g ? `${seat ? `<div class="bye-seat"><span>당신의 자리는</span><b class="num">${seat}</b><span>번</span></div>` : ""}
-      <p class="bye-big">앞문에서 ${seat ? `<b class="num">“${seat}번”</b>이라고 말하고 ` : ""}<b>도장</b>을 받아 가세요</p>
+    ${g ? `<p class="bye-big">앞문으로 나가면서 <b>도장판</b>을 보여 주세요</p>
       <p class="bye-g"><img src="${safeImg(g.icon)}" alt="" width="40" height="40"><span><b>${esc(g.title)}</b>${done.rank ? ` · <span class="chip c-rank">${icon("medal")}${done.rank}등</span>` : ""}</span></p>
-      <p class="bye-sub">도장판 ${Object.keys(STAMP.prizes).filter((k) => k !== "1").join("·")}칸에 선물이 있어요. 다른 게임도 하고 싶으면 뒷문 줄에 다시 서 주세요.</p>` : `<p class="bye-sub">게임을 하지 않아서 도장은 없어요. 하고 싶으면 뒷문 줄에 다시 서 주세요.</p>`}
+      <p class="bye-sub">도장판 ${Object.keys(STAMP.prizes).map((k) => k + "칸 " + STAMP.prizes[k]).join(" · ")}. 한 판 더 하고 싶으면 뒷문 줄에 다시 서 주세요.</p>` : `<p class="bye-sub">게임을 하고 싶으면 아무 빈자리에서 다시 입장해 주세요.</p>`}
+    <p class="bye-photo">${icon("camera")}<span>뒤쪽 <b>25·26번 사진관</b>에서 네 컷 스티커 사진도 찍어 가세요!</span></p>
     <button class="btn primary big bye-ok" data-ok disabled aria-disabled="true"><span>확인</span><i class="bye-lock" aria-hidden="true"></i></button>
     <p class="bye-count" aria-live="off"><b class="num" data-left>${BYE.life}</b>초 뒤에 사라져요</p></div>`;
   document.body.appendChild(el);

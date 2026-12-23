@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>타임 · 역할 기록 · 발표회</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{--ink:#1f1b3a;--sub:#5d5880;--line:#e4e0f5;--bg:#f6f5fb;--vi:#6b4ef0;--vis:#efeaff;--teal:#0fa391;--pink:#e2448d;--amb:#e48a06;--ambS:#fff1d6;--grn:#17a34a;--grnS:#dcf8e6;--sky:#2f8fe8;--red:#e0464f;--redS:#ffe3e5}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Pretendard Variable",Pretendard,system-ui,-apple-system,"Malgun Gothic",sans-serif;color:var(--ink);background:var(--bg);line-height:1.5;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1040px;margin:0 auto;padding:26px 20px 60px}
+a{color:var(--vi)}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top h1{font-size:30px;margin:0;letter-spacing:-.02em}
+.top .sp{flex:1}
+.btn{font:inherit;font-weight:800;border:1px solid var(--line);background:#fff;border-radius:14px;padding:10px 16px;cursor:pointer;color:var(--ink)}
+.btn:hover{border-color:var(--vi);color:var(--vi)}
+.btn.pri{background:var(--vi);border-color:var(--vi);color:#fff}
+.btn.pri:hover{filter:brightness(1.08);color:#fff}
+.btn.sm{padding:6px 10px;font-size:13px;border-radius:10px}
+.btn:disabled{opacity:.5;cursor:default}
+.card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:20px 22px;box-shadow:0 8px 24px rgba(60,40,140,.05);margin-top:16px}
+.muted{color:var(--sub)}
+.msg{padding:12px 16px;border-radius:14px;font-weight:700;margin-top:14px}
+.msg.warn{background:var(--ambS);color:#8a5200}
+.msg.bad{background:var(--redS);color:#a3222b}
+.msg.ok{background:var(--grnS);color:#0f6e32}
+.seg{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 14px}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:inline-flex;align-items:center;gap:8px;border:2px solid var(--line);border-radius:14px;padding:10px 14px;font-weight:800;cursor:pointer;background:#fff}
+.seg input:checked+span{border-color:var(--vi);background:var(--vis);color:var(--vi)}
+.seg input:focus-visible+span{outline:3px solid #b9a8ff}
+.seg small{font-weight:600;color:var(--sub)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.col h2{margin:0 0 4px;font-size:22px;display:flex;align-items:center;gap:10px}
+.col h2 b{margin-left:auto;font-size:18px;color:var(--vi)}
+.role{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px dashed var(--line)}
+.role:last-child{border-bottom:0}
+.dot{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;font-size:20px;flex:none}
+.role .nm{font-weight:800}
+.role .need{font-size:13px;font-weight:800;margin-left:6px}
+.need.ok{color:var(--grn)}.need.no{color:var(--red)}.need.over{color:var(--amb)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#f3f1fa;border-radius:999px;padding:4px 10px;font-weight:700;font-size:14px}
+.chip.me{background:var(--vis);color:var(--vi)}
+.chip button{border:0;background:none;color:var(--red);font-weight:900;cursor:pointer;padding:0 2px}
+.none{color:#aaa5c6;font-size:14px}
+table{border-collapse:collapse;width:100%}
+td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
+@media print{.btn,.seg,#mine{display:none}body{background:#fff}.card{box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <div class="top"><h1>타임 · 역할 기록</h1><span class="sp"></span><a class="btn sm" href="./">← 운영 안내</a></div>
+  <p class="muted">발표회(12/30) 날 누가 어느 타임에 어떤 역할을 맡는지 적는 곳이에요. 학교 계정으로 로그인한 동아리 부원만 볼 수 있어요.</p>
+  <div id="body"><div class="card muted">불러오는 중…</div></div>
+</div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+(function () {
+  var CFG = { apiKey: "AIzaSyDYmxDbV_gnjuF41plOT4C2rFoviNsJhQI", authDomain: "hybrid-club-2026.firebaseapp.com", projectId: "hybrid-club-2026" };
+  var EMU = /[?&]emu=1/.test(location.search);
+  var TIMES = [{ id: "front", t: "앞타임", s: "5교시 12:50 ~ 13:35", goal: "6 ~ 7명" }, { id: "back", t: "뒷타임", s: "6교시 13:45 ~ 14:30", goal: "나머지 11 ~ 12명" }];
+  // 목표 인원: [최소, 최대] (최대 0 = 제한 없음)
+  var ROLES = [
+    { id: "rear", t: "뒷문 도장", c: "#0fa391", i: "🔖", need: { front: [1, 1], back: [1, 1] }, d: "학번 확인 · 체크판 · 도장" },
+    { id: "front", t: "앞문 선물", c: "#e2448d", i: "🎁", need: { front: [1, 1], back: [1, 1] }, d: "도장판 보고 간식 · 키캡" },
+    { id: "photo", t: "사진관", c: "#6b4ef0", i: "📷", need: { front: [1, 1], back: [1, 2] }, d: "촬영 안내 · 인쇄 · 빨랫줄" },
+    { id: "ps", t: "플스", c: "#2f8fe8", i: "🕹️", need: { front: [1, 1], back: [1, 1] }, d: "기다리는 사람만 · 3분" },
+    { id: "help", t: "컴퓨터실 도우미", c: "#17a34a", i: "🚶", need: { front: [2, 3], back: [2, 0] }, d: "공기처럼 · 빈자리 · 남은 로그인 닫기" }
+  ];
+  var RMAP = {}; ROLES.forEach(function (r) { RMAP[r.id] = r; });
+  var body = document.getElementById("body");
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  if (!window.firebase) { body.innerHTML = '<div class="msg bad">인터넷 연결을 확인해 주세요.</div>'; return; }
+  firebase.initializeApp(CFG); var db = firebase.firestore(), auth = firebase.auth();
+  if (EMU) { db.useEmulator("127.0.0.1", 8085); auth.useEmulator("http://127.0.0.1:9099", { disableWarnings: true }); window.__emuSignIn = function (email) { return auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({ sub: email.replace(/\W/g, ""), email: email, email_verified: true }))); }; }
+  var S = { user: null, sn: "", mid: "", admin: false, members: {}, shifts: {}, err: "", busy: false, note: "", loading: true };
+  var unsub = [];
+  function stop() { unsub.forEach(function (f) { try { f(); } catch (e) {} }); unsub = []; }
+  function schoolSn(u) { var m = /^s26_(\d{5})@ssh\.hs\.kr$/i.exec((u && u.email) || ""); return m ? m[1] : ""; }
+  function login() {
+    var p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" });
+    auth.signInWithPopup(p).catch(function (e) {
+      var c = e && e.code;
+      if (c === "auth/popup-blocked" || c === "auth/operation-not-supported-in-this-environment") return auth.signInWithRedirect(p);
+      if (c === "auth/popup-closed-by-user" || c === "auth/cancelled-popup-request") return;
+      S.err = c === "auth/unauthorized-domain" ? "이 주소는 아직 로그인이 허용되지 않았어요. 기획자에게 알려 주세요." : "로그인하지 못했어요. 다시 해 보거나 기획자에게 알려 주세요."; render();
+    });
+  }
+  function counts() {
+    var c = { front: {}, back: {} };
+    Object.keys(S.shifts).forEach(function (sn) { var x = S.shifts[sn]; if (!c[x.time]) return; (c[x.time][x.role] = c[x.time][x.role] || []).push(sn); });
+    return c;
+  }
+  function nameOf(sn) { var x = S.shifts[sn], m = x && S.members[x.mid]; return m ? m.name : "부원"; }
+  function render() {
+    if (S.loading) { body.innerHTML = '<div class="card muted">불러오는 중…</div>'; return; }
+    if (!S.user || S.user.isAnonymous) {
+      body.innerHTML = '<div class="card"><b>로그인해 주세요</b><p class="muted" style="margin:6px 0 14px">학교 계정 <b>s26_학번@ssh.hs.kr</b>로 로그인하면 내 타임과 역할을 적고, 전체 표를 볼 수 있어요.</p><button class="btn pri" data-act="login">학교 계정으로 로그인</button></div>' + (S.err ? '<div class="msg bad">' + esc(S.err) + '</div>' : "");
+      return;
+    }
+    if (S.err) { body.innerHTML = '<div class="msg bad">' + esc(S.err) + '</div><div style="margin-top:12px"><button class="btn" data-act="logout">로그아웃</button></div>'; return; }
+    var c = counts(), mine = S.sn && S.shifts[S.sn], h = "";
+    h += '<div class="card" id="mine"><div class="top"><b style="font-size:18px">' + (S.admin ? "관리자" : esc(nameOf(S.sn) !== "부원" ? nameOf(S.sn) : (S.members[S.mid] ? S.members[S.mid].name : "")) + " (" + esc(S.sn) + ")") + '</b><span class="sp"></span><button class="btn sm" data-act="logout">로그아웃</button></div>';
+    if (!S.admin) {
+      h += '<p class="muted" style="margin:6px 0 2px">내 타임</p><div class="seg">' + TIMES.map(function (t) { return '<label><input type="radio" name="time" value="' + t.id + '"' + (mine && mine.time === t.id ? " checked" : "") + '><span>' + t.t + ' <small>' + t.s + '</small></span></label>'; }).join("") + '</div>';
+      h += '<p class="muted" style="margin:0 0 2px">내 역할</p><div class="seg">' + ROLES.map(function (r) { return '<label><input type="radio" name="role" value="' + r.id + '"' + (mine && mine.role === r.id ? " checked" : "") + '><span>' + r.i + " " + r.t + '</span></label>'; }).join("") + '</div>';
+      h += '<div class="top"><button class="btn pri" data-act="save"' + (S.busy ? " disabled" : "") + '>' + (mine ? "바꾸기" : "저장") + '</button>' + (mine ? '<button class="btn" data-act="del">내 기록 지우기</button>' : "") + '<span class="muted" style="font-size:14px">' + esc(S.note) + '</span></div>';
+      h += '<p class="muted" style="font-size:13.5px;margin:12px 0 0">상주 4자리(뒷문 · 앞문 · 사진관 · 플스)가 비면 안 돼요. 아래 표에서 빨간 칸을 먼저 채워 주세요. 겹치면 친구들끼리 · 기획자와 조정해요.</p>';
+    }
+    h += '</div>';
+    h += '<div class="cols">' + TIMES.map(function (t) {
+      var total = 0; ROLES.forEach(function (r) { total += (c[t.id][r.id] || []).length; });
+      return '<div class="card col"><h2>' + t.t + ' <small class="muted" style="font-size:14px">' + t.s + '</small><b>' + total + '명</b></h2><div class="muted" style="font-size:13.5px">목표 ' + t.goal + '</div>' + ROLES.map(function (r) {
+        var list = c[t.id][r.id] || [], nd = r.need[t.id], n = list.length, cls = n < nd[0] ? "no" : (nd[1] && n > nd[1]) ? "over" : "ok", txt = n < nd[0] ? (nd[0] - n) + "명 더 필요" : (nd[1] && n > nd[1]) ? "많아요" : "OK";
+        return '<div class="role"><div class="dot" style="background:' + r.c + '">' + r.i + '</div><div style="flex:1"><span class="nm">' + r.t + '</span><span class="need ' + cls + '">' + n + (nd[1] ? " / " + nd[1] : "") + ' · ' + txt + '</span><div class="muted" style="font-size:13px">' + r.d + '</div><div class="chips">' + (list.length ? list.map(function (sn) { return '<span class="chip' + (sn === S.sn ? " me" : "") + '">' + esc(nameOf(sn)) + (S.admin ? ' <button title="지우기" data-del="' + esc(sn) + '">×</button>' : "") + '</span>'; }).join("") : '<span class="none">아직 없음</span>') + '</div></div></div>';
+      }).join("") + '</div>';
+    }).join("") + '</div>';
+    // 아직 안 적은 부원
+    var done = {}; Object.keys(S.shifts).forEach(function (sn) { done[S.shifts[sn].mid] = 1; });
+    var left = Object.keys(S.members).filter(function (id) { return !done[id]; }).map(function (id) { return S.members[id]; }).sort(function (a, b) { return (b.grade || 0) - (a.grade || 0) || String(a.name).localeCompare(String(b.name), "ko"); });
+    h += '<div class="card"><b>아직 안 적은 부원 ' + left.length + '명</b><div class="chips">' + (left.length ? left.map(function (m) { return '<span class="chip">' + esc(m.name) + '</span>'; }).join("") : '<span class="none">모두 적었어요 🎉</span>') + '</div></div>';
+    if (S.admin) h += '<div class="card"><button class="btn" data-act="print">표 인쇄하기</button> <span class="muted" style="font-size:13.5px">관리자는 이름 옆 × 로 기록을 지울 수 있어요.</span></div>';
+    body.innerHTML = h;
+  }
+  body.addEventListener("click", function (ev) {
+    var b = ev.target.closest("button"); if (!b) return;
+    if (b.dataset.del) { if (!confirm(nameOf(b.dataset.del) + " 기록을 지울까요?")) return; db.doc("day_shifts/" + b.dataset.del).delete().catch(function () { alert("지우지 못했어요."); }); return; }
+    var a = b.dataset.act;
+    if (a === "login") login();
+    else if (a === "logout") auth.signOut();
+    else if (a === "print") window.print();
+    else if (a === "save") {
+      var t = body.querySelector('input[name="time"]:checked'), r = body.querySelector('input[name="role"]:checked');
+      if (!t || !r) { S.note = "타임과 역할을 모두 골라 주세요."; render(); return; }
+      S.busy = true; S.note = "저장 중…"; render();
+      db.doc("day_shifts/" + S.sn).set({ time: t.value, role: r.value, mid: S.mid, at: firebase.firestore.FieldValue.serverTimestamp() })
+        .then(function () { S.busy = false; S.note = "저장했어요 ✓"; render(); }, function () { S.busy = false; S.note = "저장하지 못했어요. 새로고침 후 다시 해 주세요."; render(); });
+    } else if (a === "del") {
+      if (!confirm("내 기록을 지울까요?")) return;
+      db.doc("day_shifts/" + S.sn).delete().then(function () { S.note = "지웠어요."; render(); }, function () { S.note = "지우지 못했어요."; render(); });
+    }
+  });
+  function watch() {
+    unsub.push(db.collection("members").onSnapshot(function (qs) { var n = {}; qs.forEach(function (d) { var x = d.data() || {}; n[d.id] = { name: String(x.name || ""), grade: Number(x.grade) || 0 }; }); S.members = n; render(); }, function () {}));
+    unsub.push(db.collection("day_shifts").onSnapshot(function (qs) { var n = {}; qs.forEach(function (d) { var x = d.data() || {}; if (RMAP[x.role]) n[d.id] = { time: x.time, role: x.role, mid: String(x.mid || "") }; }); S.shifts = n; S.loading = false; render(); },
+      function (e) { window.__lastErr = e && (e.code + " " + e.message); S.loading = false; S.err = "표를 불러오지 못했어요. 동아리 부원으로 등록된 학교 계정인지 확인해 주세요. (보안 규칙이 아직 게시되지 않았을 수도 있어요)"; render(); }));
+  }
+  auth.onAuthStateChanged(function (u) {
+    stop(); S = { user: u, sn: "", mid: "", admin: false, members: {}, shifts: {}, err: "", busy: false, note: "", loading: !!u };
+    if (!u) { S.loading = false; render(); return; }
+    render();
+    var sn = schoolSn(u);
+    if (sn) {
+      db.doc("idmap/" + sn).get().then(function (d) {
+        if (!d.exists) { S.loading = false; S.err = "이 학교 계정은 동아리 부원 명단에 없어요. 기획자에게 알려 주세요."; render(); return; }
+        S.sn = sn; S.mid = String(d.data().mid || ""); watch();
+      }, function () { S.loading = false; S.err = "부원 확인을 하지 못했어요. 잠시 뒤 다시 해 주세요."; render(); });
+      return;
+    }
+    db.doc("admin/private").get().then(function () { S.admin = true; watch(); }, function () { S.loading = false; S.err = "학교 계정(s26_학번@ssh.hs.kr)으로 로그인해 주세요."; render(); });
+  });
+})();
+</script>
+</body>
+</html>

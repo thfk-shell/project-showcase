@@ -2162,3 +2162,51 @@ body.tv-locked { overscroll-behavior: none; touch-action: none; }
 .tv-hid { display: grid; place-items: center; gap: 12px; text-align: center; }
 .tv-hid svg { width: clamp(48px, 5vw, 96px); height: auto; color: var(--violet); }
 .tv-hid p { font-size: clamp(18px, 1.8vw, 34px); line-height: 1.5; }
+
+/* ---------- 10차 인쇄물: 5칸 도장판 · 학번 체크판 · 큰 안내판 ---------- */
+.stamp-front { gap: 4.4mm; }
+.stamp-front .sc-grid { grid-template-columns: repeat(5, 1fr); gap: 2mm; margin-top: 5mm; }
+.stamp-front .sc.cap { grid-column: auto; grid-row: auto; }
+.stamp-front .sc-o { width: 15.5mm; height: 15.5mm; font-size: 5.2mm; }
+.stamp-front .sc.cap .sc-o { width: 15.5mm; height: 15.5mm; }
+.stamp-front .pc-rule { margin-top: 3mm; }
+.ck { padding: 8mm 8mm 6mm; height: 297mm; box-sizing: border-box; display: grid; grid-template-rows: auto 1fr auto; gap: 3mm; font-family: var(--font); }
+.ck-h { display: flex; align-items: center; gap: 4mm; }
+.ck-h > div { display: grid; line-height: 1.25; flex: 1; }
+.ck-h b { font-size: 6mm; letter-spacing: -.02em; }
+.ck-h small { font-size: 3mm; color: #625e7c; font-weight: 600; }
+.ck-h .logo-mark { width: 9mm; height: 9mm; border-radius: 2.6mm; flex: none; }
+.ck-gr { display: grid; place-items: center; width: 17mm; height: 17mm; border-radius: 4mm; background: #1c1932; color: #fff; font-size: 9mm; font-weight: 900; line-height: .9; }
+.ck-gr small { font-size: 2.8mm; font-weight: 800; opacity: .8; }
+.ck-t { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; }
+.ck-t th, .ck-t td { border: .25mm solid #bdb7d3; }
+.ck-t thead th { height: 7mm; font-size: 3.4mm; font-weight: 900; background: #efeaff; color: #3d2bb0; }
+.ck-t thead th:first-child { width: 12mm; background: #fff; border-color: transparent transparent #bdb7d3 transparent; }
+.ck-no { font-size: 3mm; font-weight: 800; color: #3d2bb0; background: #f7f5fd; }
+.ck-t td { position: relative; }
+.ck-t td span { position: absolute; left: .8mm; top: .5mm; font-size: 1.9mm; color: #b8b2cf; font-weight: 700; letter-spacing: .02em; }
+.ck-t tbody tr:nth-child(5n) td, .ck-t tbody tr:nth-child(5n) th { border-bottom-width: .5mm; border-bottom-color: #8f88ad; }
+.ck-foot { margin: 0; font-size: 2.8mm; color: #625e7c; font-weight: 600; text-align: center; }
+.sg { --sg: #6d4aff; height: 297mm; box-sizing: border-box; padding: 16mm 14mm 12mm; display: grid; grid-template-rows: auto 1fr auto; gap: 10mm; font-family: var(--font); background: linear-gradient(180deg, color-mix(in srgb, var(--sg) 10%, #fff), #fff 40%); }
+.sg-h { display: grid; gap: 4mm; justify-items: start; }
+.sg-k { display: inline-flex; align-items: center; gap: 3mm; padding: 3mm 6mm 3mm 4mm; border-radius: 99mm; background: var(--sg); color: #fff; font-size: 9mm; font-weight: 900; letter-spacing: -.02em; }
+.sg-k .ic { width: 10mm; height: 10mm; stroke-width: 2.2; }
+.sg-h > b { font-size: 17mm; line-height: 1.05; letter-spacing: -.04em; color: #1c1932; word-break: keep-all; }
+.sg-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6mm; align-content: center; }
+.sg-steps li { display: grid; grid-template-columns: 22mm 1fr; align-items: center; gap: 6mm; padding: 6mm 7mm; border-radius: 6mm; background: #fff; border: .6mm solid color-mix(in srgb, var(--sg) 35%, #fff); box-shadow: 0 1.5mm 0 color-mix(in srgb, var(--sg) 25%, #fff); }
+.sg-n { display: grid; place-items: center; width: 22mm; height: 22mm; border-radius: 50%; background: var(--sg); color: #fff; font-size: 12mm; font-weight: 900; }
+.sg-steps b { display: block; font-size: 9.5mm; letter-spacing: -.03em; line-height: 1.15; word-break: keep-all; }
+.sg-steps small { display: block; margin-top: 1.5mm; font-size: 5.6mm; color: #5a5674; font-weight: 600; word-break: keep-all; }
+.sg-f { display: flex; align-items: center; gap: 3mm; justify-content: center; font-size: 4mm; color: #625e7c; font-weight: 700; }
+.sg-f .logo-mark { width: 8mm; height: 8mm; border-radius: 2.4mm; }
+.bye-photo { display: flex; align-items: center; gap: 10px; margin: 2px 0 0; padding: 10px 14px; border-radius: 14px; background: #e6f7f4; color: #0b6f63; font-size: var(--fs-14); font-weight: 600; text-align: left; }
+.bye-photo .ic { width: 22px; height: 22px; flex: none; }
+.bye-photo b { color: #075a50; }
+.stamp-front .sc-o { width: 16.5mm; height: 16.5mm; }
+.stamp-front .sc.cap .sc-o { width: 16.5mm; height: 16.5mm; }
+.sf-flow { list-style: none; margin: 1mm 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2mm; counter-reset: sf; }
+.sf-flow li { position: relative; display: flex; align-items: center; gap: 1.6mm; padding: 2mm 2.2mm; border-radius: 2.6mm; background: #f4f1fe; }
+.sf-flow li + li::before { content: "›"; position: absolute; left: -2.1mm; top: 50%; transform: translateY(-55%); font-size: 4mm; font-weight: 900; color: #9a8fd6; }
+.sf-flow .ic { width: 6mm; height: 6mm; color: #5233e0; flex: none; }
+.sf-flow span { display: grid; line-height: 1.15; font-size: 2.5mm; color: #4b4768; font-weight: 600; }
+.sf-flow b { font-size: 3.1mm; color: #1c1932; }

@@ -2,11 +2,12 @@
    전광판: 한 화면에 게임 3개(세로 기둥). 1~3등은 위에 고정, 4등부터는 일정한 속도로 흘러간다
    (4등에서 1초 → 끝까지 → 0.5초 → 4등으로 돌아와 0.5초). 아래 띠(키캡·빈자리·안내 문구·만든 사람),
    새 1~3등·키캡 지급 때 축하 화면(팡파르·꽃가루·가운데 꽃잎) 차례대로 */
-import { $, $$, esc, safeImg, icon, LOGO_MARK, scoreText, runText, ruleShort, rankOffFor, ops, rankList, rankRows, reduced, toast, ms, STAMP, mountLabCode } from "./lib.js";
+import { $, $$, esc, safeImg, icon, LOGO_MARK, scoreText, runText, ruleShort, rankOffFor, tiedTop, RANK_TIE_MSG, ops, rankList, rankRows, reduced, toast, ms, STAMP, mountLabCode } from "./lib.js";
 import { SFX } from "./sfx.js";
 import { rankerCut, RANK_LEN } from "./cine.js";
 
 const PAGE = 3, PX_PER_S = 70, NICK_WAIT = 25000;
+let state0 = null; // 지금 화면의 게임별 상태 (paintCard가 동점 여부를 본다)
 // 4등부터 흐르기: 처음 멈춤 1초, 끝에서 0.5초, 다시 4등에서 0.5초. 속도는 일정(초당 px)
 const REST = { head: 1000, tail: 500, back: 500, speed: 46 }, PAGE_MIN = 10000, PAGE_MAX = 18000, TV_N = 20;
 
@@ -33,6 +34,7 @@ export function render(app, ctx) {
   // 관리자가 랭킹을 꺼 둔 게임은 랭킹·전광판에서 뺀다
   const all = hid ? [] : games().filter((g) => !rankOffFor(S.feat, g.id)), real = all.filter((g) => !g.isTest), list = real.length ? real : all;
   const state = { cleanup: [] }; // gid → { top, known:Set, first:true }
+  state0 = state;
   const unsubs = [], pend = {}; // pend: 닉네임을 기다리는 새 기록 (게임별 하나)
   state.cleanup.push(() => Object.values(pend).forEach((p) => clearTimeout(p.t)));
   S.unmount = () => {
@@ -49,7 +51,8 @@ export function render(app, ctx) {
     const rule = g.scoreRule || { better: "high" };
     state[g.id] = { top: null, known: new Set(), first: true };
     unsubs.push(ops.watchRuns(g.id, rule, tv ? 60 : 40, (runs) => {
-      const st = state[g.id], top = rankList(runs, rule, tv ? TV_N : 5, dup);
+      const st = state[g.id], full = rankList(runs, rule, tv ? TV_N : 5, dup), tie = tiedTop(full.slice(0, 3), rule), top = tie ? [] : full;
+      st.tie = tie;
       if (!st.first && tv && state.announce) {
         // 새로 들어온 1~3등 기록 (가장 높은 등수 하나만). 닉네임은 별점 화면에서 적으니 조금 기다렸다가 알린다
         const fresh = top.filter((x) => x.rank <= 3 && !st.known.has(x.id)).sort((a, b) => a.rank - b.rank)[0];
@@ -86,8 +89,9 @@ function paintCard(g, top) {
   const rule = g.scoreRule || { better: "high" };
   $$(`[data-rk="${CSS.escape(g.id)}"]`).forEach((card) => {
     const ol = $(".rk-list", card), rest = $(".tv-rest-in", card);
+    const tie = state0 && state0[g.id] && state0[g.id].tie;
     if (!top.length) {
-      ol.innerHTML = `<li class="rk-empty">${icon("trophy")}<span>아직 기록이 없어요. 첫 1등에 도전해 보세요!</span></li>`;
+      ol.innerHTML = tie ? `<li class="rk-empty">${icon("info")}<span>${RANK_TIE_MSG}</span></li>` : `<li class="rk-empty">${icon("trophy")}<span>아직 기록이 없어요. 첫 1등에 도전해 보세요!</span></li>`;
       if (rest) { rest.innerHTML = ""; card.classList.add("no-rest"); }
       return;
     }
@@ -130,7 +134,7 @@ function renderTv(app, ctx, list, state, unsubs, hid) {
       <span class="grow"></span>
       <span class="tv-free" data-free hidden></span>
       ${isAdmin() ? `<span class="tv-code" data-code hidden><span class="tv-code-k">입장 코드</span><span data-lc></span></span>`
-        : `<span class="tv-qr"><img src="assets/qr.png" alt="게임 포털 주소 QR 코드" width="64" height="64"><span><b>게임 포털</b><small>휴대폰 카메라로 찍어 보세요</small></span></span>`}
+        : `<span class="tv-qr"><img src="assets/qr.png" alt="게임 포털 주소 QR 코드" width="64" height="64"><span><b>게임 포털</b><small>QR을 찍으면 포털이 열려요</small></span></span>`}
       <span class="tv-clock num" data-clock></span>
       <span class="tv-tools"><button class="btn sm" data-snd aria-pressed="false">${icon("mute")}<span>소리 꺼짐</span></button><button class="btn sm" data-fs>${icon("expand")}<span>전체 화면</span></button><button class="btn sm" data-lock>${icon("lock")}<span>터치 잠금</span></button><a class="btn sm ghost" href="#/rank">${icon("close")}<span>나가기</span></a></span>
     </header>
@@ -207,8 +211,8 @@ function renderTv(app, ctx, list, state, unsubs, hid) {
   const messages = () => {
     const out = [];
     const live = V.live;
-    (live && live.ticker ? live.ticker.split("\n").map((s) => s.trim()).filter(Boolean) : ["게임 한 판마다 도장 하나! 앞문에서 자리 번호를 말해 주세요"]).forEach((s) => out.push(s));
-    out.push(`도장판 선물: ${Object.entries(STAMP.prizes).filter(([k]) => k !== "1").map(([k, v]) => `${k}칸 ${v}`).join(" · ")}`);
+    (live && live.ticker ? live.ticker.split("\n").map((s) => s.trim()).filter(Boolean) : ["뒷문에서 도장 받고 → 빈자리에서 한 판 → 앞문에서 도장판 보여 주고 선물!", "뒤쪽 25·26번 사진관에서 네 컷 스티커 사진도 찍어 가세요"]).forEach((s) => out.push(s));
+    out.push(`도장판 선물: ${Object.entries(STAMP.prizes).map(([k, v]) => `${k}칸 ${v}`).join(" · ")}`);
     if (live && live.keycapTotal) out.push(live.keycapLeft ? `키캡 ${live.keycapLeft}개 남았어요` : STAMP.keycapNote);
     if (V.free != null) out.push(V.free ? `지금 빈자리 ${V.free}개` : "지금은 자리가 꽉 찼어요. 뒷문에서 조금만 기다려 주세요");
     const empty = list.filter((g) => state[g.id] && state[g.id].top && !state[g.id].top.length).map((g) => g.title);

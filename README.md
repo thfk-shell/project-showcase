@@ -47,6 +47,13 @@ index.html
 - 홈(큰 카드·홍보판·만든 사람들) → 게임 상세 페이지(플레이 화면·업데이트 내역·별점 분포·한줄평과 개발자 답글) → 플레이 순서이고, 개발자는 프로필 꾸미기·현황판(플레이 수·별점)·한줄평 알림과 답글을 씁니다. 개발자 프로필 주소에는 학번 대신 계정 id를 씁니다.
 - 공개 범위(사이트 공개·점검, 플레이 모두·컴퓨터실·개발자만)와 수정 마감은 Firebase 보안 규칙이 서버에서 지킵니다. 플레이 전 본인 확인 정보는 관리자만 읽을 수 있고, 페이지 소스에는 들어 있지 않습니다.
 
+### 2026 — 하이브리드 동아리 발표회: 네 컷 사진관 · 운영 안내
+
+- [하이브리드 네 컷 사진관](2026/hybrid-photo-booth/) — 촬영 PC에서 4초마다 10장을 찍고 4장을 골라 보내면, 인쇄 PC([print.html](2026/hybrid-photo-booth/print.html), 관리자 전용)가 받아 AI 그림체로 바꾸고 스티커로 인쇄합니다. 게임 포털과는 완전히 따로 돌아갑니다.
+- AI 변환은 인쇄 PC 브라우저 안에서만 실행됩니다 (onnxruntime-web, AnimeGANv2 face_paint_512_v2 모델). 사진은 인쇄가 끝나 '걸었어요'를 누르면 서버에서 지워집니다.
+- [발표회 운영 안내](2026/club-day-guide/) — 부원용 역할·배치·준비 점검표. [타임·역할 기록](2026/club-day-guide/shift.html)은 학교 계정으로 로그인한 부원만 볼 수 있습니다.
+- 사용한 외부 코드: onnxruntime-web 1.31.1 (MIT, `vendor/ort/LICENSE`), AnimeGANv2 PyTorch 변환 모델 (MIT, `models/LICENSE-animegan2-pytorch.txt`).
+
 ## 배포
 
 GitHub 저장소 → Settings → Pages → Build and deployment → Deploy from a branch → main / (root) 설정.

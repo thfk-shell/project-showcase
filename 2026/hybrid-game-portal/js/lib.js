@@ -232,7 +232,10 @@ const P = {
   list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>',
   volume: '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4Z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
   mute: '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4Z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>',
-  wifi: '<path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r=".8" fill="currentColor"/>'
+  wifi: '<path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19" r=".8" fill="currentColor"/>',
+  camera: '<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.5-2h5.6l1.5 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.8" r="3.4"/>',
+  door: '<path d="M6 21V4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21M3.5 21h17"/><circle cx="14.5" cy="12.5" r=".9" fill="currentColor"/>',
+  flag: '<path d="M5 21V4M5 4.5h11l-2 4 2 4H5"/>'
 };
 export function icon(name, cls = "") { return `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[name] || ""}</svg>`; }
 export const LOGO_MARK = '<span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10a5 5 0 0 1 4.9 6l-.6 3a3 3 0 0 1-5.2 1.4L14.5 16h-5l-1.6 1.4a3 3 0 0 1-5.2-1.4l-.6-3A5 5 0 0 1 7 7Z" fill="rgba(255,255,255,.18)"/><path d="M8 10.5v3M6.5 12h3"/><circle cx="15.5" cy="11" r=".9" fill="#fff" stroke="none"/><circle cx="17.6" cy="13.1" r=".9" fill="#fff" stroke="none"/></svg></span>';
@@ -576,8 +579,8 @@ export function emuDevLogin(email) {
    벽 쪽 자리(1·7·13·19, 6·12·18·24)는 통로가 없어 기본으로 '사용 안 함' */
 export const SEAT = { count: 24, cols: 6, wall: [1, 6, 7, 12, 13, 18, 19, 24], longMin: 10, doneMin: 5 };
 export const FEAT_DEFAULT = { rankOn: false, seatOn: false, rewardTop: 3, rewardCap: 2, rankDup: false, devPlay: false, sfx: true, rankOff: [], rvHide: false, autoPub: false, rankHide: false };
-/* 게임 제출 마감 (확정): 2026-12-28 05:00. 이때부터 '바로 공개'는 저절로 꺼지고 '검토 후 공개'가 된다 (보안 규칙도 같은 시각) */
-export const AUTO_PUB_END = Date.parse("2026-12-28T05:00:00+09:00");
+/* 게임 제출 마감 (11차 변경): 2026-12-27(일) 24:00 = 12-28 00:00. 이때부터 '바로 공개'는 저절로 꺼지고 '검토 후 공개'가 된다 (보안 규칙도 같은 시각) */
+export const AUTO_PUB_END = Date.parse("2026-12-28T00:00:00+09:00");
 export function autoPubOn(feat) { return !!(feat && feat.autoPub) && Date.now() < AUTO_PUB_END; }
 /* 7차: 게임별 랭킹 끄기 (같은 최고 점수가 너무 많을 때) */
 export function rankOffFor(feat, gid) { return !!(feat && Array.isArray(feat.rankOff) && feat.rankOff.includes(gid)); }
@@ -631,6 +634,13 @@ export function rankList(runs, rule, n = 10, dup = false) {
   }
   return out;
 }
+/* 11차: 1·2·3등 기록이 모두 똑같으면 순위가 의미 없으니 그 게임 랭킹은 저절로 꺼진다 (기획자가 끄지 않아도) */
+export function tiedTop(top, rule) {
+  if (!Array.isArray(top) || top.length < 3) return false;
+  const two = !!asRule(rule).two, k = (x) => (two ? x.score + "|" + (x.score2 == null ? "" : x.score2) : String(x.score));
+  return k(top[0]) === k(top[1]) && k(top[1]) === k(top[2]);
+}
+export const RANK_TIE_MSG = "1·2·3등 기록이 모두 똑같아서 이 게임은 랭킹이 저절로 꺼졌어요.";
 export function rankRows(top, rule, { mine = "" } = {}) {
   return top.map((x) => `<li class="rk-row r${x.rank <= 3 ? x.rank : ""}${x.id === mine ? " me" : ""}"><span class="rk-n num" aria-label="${x.rank}등">${x.rank <= 3 ? icon("medal") : ""}<b>${x.rank}</b></span><span class="rk-nick">${esc(x.nick || "익명")}</span><span class="rk-score num">${esc(runText(x, rule))}</span><span class="rk-when">${esc(relTime(x.at))}</span></li>`).join("");
 }
@@ -810,10 +820,10 @@ export const ops = {
 
 /* ---------- 4차: 도장판 · 전광판 · 자리 추천 ---------- */
 export const APP_V = "8.0";
-/* 도장판 11칸: 1칸은 입장 선물로 미리 찍혀 있다. 게임 한 판 = 도장 하나 */
+/* 10차: 도장판 5칸. 뒷문에서 들어올 때마다 도장 하나(부원이 직접 찍음), 앞문에서 도장판을 보고 선물 */
 export const STAMP = {
-  cells: 11,
-  prizes: { 1: "입장 선물", 3: "간식", 5: "더 좋은 간식", 7: "간식", 9: "간식", 11: "키캡" },
+  cells: 5,
+  prizes: { 1: "간식", 3: "간식", 5: "키캡" },
   keycapNote: "키캡은 준비한 수량이 다 떨어지면 더 좋은 간식으로 대신 드려요."
 };
 export const LIVE_DEFAULT = { keycapTotal: 0, keycapLeft: 0, ticker: "", cut: null };
@@ -964,7 +974,7 @@ export function scanHtml(html) {
   if (!hasDef) warns.push("점수 전송 함수(sendScoreToClub)가 없어요. 점수가 기록되지 않아요.");
   else if (calls < 1) warns.push("점수 전송 함수가 있지만 부르지 않아요. 게임이 끝날 때 한 번 불러야 해요.");
   if (/\.key\s*[!=]==?\s*["'`]/.test(html) && !/\.code\s*[!=]==?\s*["'`]/.test(html)) warns.push("키를 e.key로 확인하고 있어요. 한글 입력 상태에서는 키가 안 먹을 수 있어요. AI에게 “키 확인을 e.code(KeyA, Space, ArrowLeft)로 바꿔 줘”라고 요청하세요.");
-  if (/\b(new\s+Audio|AudioContext|<audio)/i.test(html)) warns.push("소리 코드가 있어요. 발표회 규칙상 소리는 넣지 않아요.");
+  if (/\b(new\s+Audio|AudioContext|<audio)/i.test(html)) warns.push("소리가 들어 있어요. 넣어도 괜찮지만 컴퓨터실에서는 소리가 나지 않아요. 소리 없이도 플레이할 수 있는지 확인해 주세요.");
   return { hosts: Array.from(hosts).slice(0, 30), warns };
 }
 
