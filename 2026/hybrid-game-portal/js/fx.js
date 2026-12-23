@@ -40,6 +40,7 @@ export function mountBackground() {
 }
 
 /* ---------- 2. 누르면 동그란 물결, 마우스를 따라다니는 고리 ---------- */
+const CURSOR_RING = false;
 export function mountPointer() {
   if (reduced()) return;
   document.addEventListener("pointerdown", (e) => {
@@ -50,7 +51,8 @@ export function mountPointer() {
       document.body.appendChild(r); setTimeout(() => r.remove(), 900);
     }
   }, { passive: true });
-  if (!fine()) return;
+  // 마우스를 따라다니는 고리는 꺼 둠 (12/23). 나중에 '지나온 길에 반짝이가 남는 별가루' 효과로 바꿀 자리
+  if (!CURSOR_RING || !fine()) return;
   const ring = document.createElement("span"); ring.className = "cur-ring"; ring.setAttribute("aria-hidden", "true");
   document.body.appendChild(ring);
   let tx = -100, ty = -100, x = -100, y = -100, raf = 0, live = false;
