@@ -175,31 +175,45 @@ summary{cursor:pointer;font-weight:700;min-height:28px}
 </div></section>
 
 <style>
-.flow{display:grid;gap:10px;margin-top:6px}
-.flow .row{display:grid;grid-template-columns:minmax(0,1fr) 34px minmax(0,1.15fr) 34px minmax(0,1.2fr);align-items:stretch;gap:0}
-.flow .cell{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
-.flow .cell small{display:block;font-size:12.5px;color:var(--mute);margin-bottom:2px}
-.flow .cell b{display:block;font-size:17px;line-height:1.35}
-.flow .cell span{display:block;font-size:14.5px;color:var(--mute);line-height:1.5;margin-top:3px}
-.flow .hs{border-left:5px solid var(--teal)}.flow .uni{border-left:5px solid var(--coral)}.flow .world{background:var(--navy);border-color:var(--navy);color:#e9f1f8}.flow .world span{color:#b8cadb}.flow .world small{color:var(--teal)}
-.flow .ar{display:grid;place-items:center;color:var(--coral);font-size:22px;font-weight:700}
-.flow .hdr{display:grid;grid-template-columns:minmax(0,1fr) 34px minmax(0,1.15fr) 34px minmax(0,1.2fr);font-weight:700;font-size:15px;color:var(--mute);padding:0 4px}
+.ex{display:grid;gap:12px;margin-top:6px}
+.ex article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:0;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.ex .t{background:var(--navy);color:#fff;padding:16px 18px;display:flex;flex-direction:column;justify-content:center}
+.ex .t em{font-style:normal;font-family:var(--num);color:var(--teal);font-size:13px;font-weight:700}
+.ex .t b{font-size:20px;line-height:1.3;margin-top:2px}
+.ex dl{margin:0;padding:14px 18px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;align-items:baseline}
+.ex dt{font-size:13px;font-weight:700;color:var(--coral);white-space:nowrap}
+.ex dd{margin:0;font-size:15.5px;line-height:1.55}
+.ex dd.term{color:var(--mute);font-size:14.5px}
 .uses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}
 .uses div{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
 .uses b{display:block;font-size:19px;margin-bottom:4px}.uses span{color:var(--mute);font-size:15.5px}
 .uses em{display:block;font-style:normal;font-family:var(--num);font-weight:700;color:var(--coral);font-size:14px;margin-bottom:6px}
-@media(max-width:860px){.flow .row,.flow .hdr{grid-template-columns:minmax(0,1fr)}.flow .hdr{display:none}.flow .ar{transform:rotate(90deg);height:26px}.uses{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.ex article{grid-template-columns:minmax(0,1fr)}.uses{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="ch light" id="next"><div class="wrap">
 <div class="head"><span class="n">6</span><h2>대학에서는 이렇게 이어진다</h2></div>
-<p class="sub">이번 탐구는 변수가 하나뿐인 아주 작은 문제였다. 실제 AI는 같은 원리를 엄청나게 큰 규모로 쓴다. 지금 배운 개념이 대학에서 무엇으로 커지고, 세상 어디에 쓰이는지 정리했다.</p>
-<div class="flow">
-<div class="hdr"><span>고등학교에서 배운 것</span><span></span><span>대학에서 배우는 것</span><span></span><span>실제로 쓰이는 곳</span></div>
-<div class="row"><div class="cell hs"><small>미적분Ⅰ</small><b>미분계수</b><span>변수 하나의 기울기</span></div><div class="ar">→</div><div class="cell uni"><small>미적분학 · 선형대수</small><b>편미분과 그래디언트</b><span>변수 수백만 개의 기울기를 한꺼번에 묶어 계산</span></div><div class="ar">→</div><div class="cell world"><small>모든 AI 학습</small><b>어느 쪽으로 고칠지 결정</b><span>AI 안의 수많은 값을 각각 얼마나 고칠지 정한다</span></div></div>
-<div class="row"><div class="cell hs"><small>미적분Ⅰ</small><b>극솟값 찾기</b><span>도함수의 부호로 가장 낮은 곳 찾기</span></div><div class="ar">→</div><div class="cell uni"><small>머신러닝 · 딥러닝</small><b>손실 함수 최소화</b><span>경사하강법과 그 개량판(Adam 등)</span></div><div class="ar">→</div><div class="cell world"><small>AI가 배우는 과정 그 자체</small><b>틀린 정도를 줄이며 학습</b><span>예측이 틀린 만큼 조금씩 고쳐 정확해진다</span></div></div>
-<div class="row"><div class="cell hs"><small>미적분Ⅱ</small><b>합성함수의 미분</b><span>함수 안의 함수를 미분하는 법</span></div><div class="ar">→</div><div class="cell uni"><small>딥러닝</small><b>오차역전파</b><span>여러 층의 기울기를 뒤에서부터 차례로 계산</span></div><div class="ar">→</div><div class="cell world"><small>깊은 신경망</small><b>수십~수백 층의 AI 학습</b><span>층이 많아도 빠르게 기울기를 구할 수 있다</span></div></div>
-<div class="row"><div class="cell hs"><small>미적분Ⅰ</small><b>미분가능성</b><span>기울기가 존재하는가</span></div><div class="ar">→</div><div class="cell uni"><small>딥러닝</small><b>활성화 함수 설계</b><span>시그모이드, ReLU처럼 기울기가 살아 있는 함수 고르기</span></div><div class="ar">→</div><div class="cell world"><small>신경망 구조</small><b>학습이 멈추지 않게</b><span>기울기가 0이 되어 배우지 못하는 문제를 막는다</span></div></div>
-<div class="row"><div class="cell hs"><small>이번 실험</small><b>학습률 0.1 · 1.0 · 1.1</b><span>보폭에 따라 도착, 왕복, 발산</span></div><div class="ar">→</div><div class="cell uni"><small>머신러닝 실습</small><b>하이퍼파라미터 조정</b><span>학습률 같은 설정값을 실험으로 찾기</span></div><div class="ar">→</div><div class="cell world"><small>AI 개발 현장</small><b>학습이 잘 되게 맞추기</b><span>개발자가 매번 하는 기본 작업이다</span></div></div>
+<p class="sub">이번 탐구는 손잡이가 하나뿐인 아주 작은 문제였다. 실제 AI는 같은 원리를 훨씬 크게 쓴다. 대학에서 배우는 어려운 이름들도, 무슨 뜻인지 먼저 쉽게 풀면 이렇다.</p>
+<div class="ex">
+<article><div class="t"><em>1</em><b>손잡이마다 기울기 재기</b></div><dl>
+<dt>쉽게 말하면</dt><dd>실제 AI는 돌릴 수 있는 손잡이가 수백만 개인 기계와 같다. 손잡이 하나씩 살짝 돌려 보며 오차가 얼마나 변하는지 재고, 그 결과를 한 묶음으로 모은다.</dd>
+<dt>지금 배운 것</dt><dd>손잡이가 1개일 때 기울기를 재는 것이 미적분Ⅰ의 미분계수다.</dd>
+<dt>대학 용어</dt><dd class="term">편미분, 그래디언트 (미적분학 · 선형대수)</dd></dl></article>
+<article><div class="t"><em>2</em><b>틀린 점수를 가장 낮게</b></div><dl>
+<dt>쉽게 말하면</dt><dd>AI가 얼마나 틀렸는지 점수를 매기는 채점표를 만들고, 그 점수가 가장 낮아지는 쪽으로 계속 고친다. 이 페이지에서 공이 산을 내려간 것과 같다.</dd>
+<dt>지금 배운 것</dt><dd>도함수의 부호로 극솟값을 찾는 방법이다.</dd>
+<dt>대학 용어</dt><dd class="term">손실 함수 최소화, 경사하강법 (머신러닝 · 딥러닝)</dd></dl></article>
+<article><div class="t"><em>3</em><b>틀린 책임을 거꾸로 나누기</b></div><dl>
+<dt>쉽게 말하면</dt><dd>AI는 여러 단계를 거쳐 답을 낸다. 답이 틀리면 마지막 단계부터 거꾸로 거슬러 올라가며 "이 단계는 얼마만큼 책임이 있는지"를 차례로 계산한다.</dd>
+<dt>지금 배운 것</dt><dd>함수 안에 함수가 들어 있을 때 미분하는 법, 미적분Ⅱ의 합성함수 미분이다.</dd>
+<dt>대학 용어</dt><dd class="term">오차역전파 (딥러닝)</dd></dl></article>
+<article><div class="t"><em>4</em><b>부드러운 스위치 고르기</b></div><dl>
+<dt>쉽게 말하면</dt><dd>AI 안에는 신호를 얼마나 통과시킬지 정하는 스위치가 있다. 딱딱 끊기는 스위치는 기울기가 0이라 배우지 못하니, 기울기가 살아 있는 부드러운 스위치를 고른다.</dd>
+<dt>지금 배운 것</dt><dd>이 페이지 4번 장면에서 본 미분가능성이다.</dd>
+<dt>대학 용어</dt><dd class="term">활성화 함수 설계 (딥러닝)</dd></dl></article>
+<article><div class="t"><em>5</em><b>보폭은 사람이 정한다</b></div><dl>
+<dt>쉽게 말하면</dt><dd>AI가 스스로 정하지 못하고 사람이 미리 정해 줘야 하는 설정값이 있다. 대표적인 것이 한 걸음의 크기다. 여러 값을 실험해 보며 가장 잘 배우는 값을 찾는다.</dd>
+<dt>지금 배운 것</dt><dd>학습률 0.1, 1.0, 1.1을 비교한 이번 실험이다.</dd>
+<dt>대학 용어</dt><dd class="term">하이퍼파라미터 조정 (머신러닝 실습)</dd></dl></article>
 </div>
 <div class="uses">
 <div><em>예시 1</em><b>대화형 AI</b><span>다음에 올 단어를 맞히는 연습을 반복한다. 틀린 만큼 수많은 값을 경사하강법으로 조금씩 고친다.</span></div>
