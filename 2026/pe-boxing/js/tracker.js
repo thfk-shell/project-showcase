@@ -26,7 +26,11 @@ export const PE = {
     if (!this.lm) return null;
     const ts = Math.max(tsMs, this.lastTs + 1); this.lastTs = ts;
     const a = performance.now();
-    try { const r = this.lm.detectForVideo(v, ts); this.ms = this.ms * 0.8 + (performance.now() - a) * 0.2; return r && r.landmarks; } catch (e) { return null; }
+    try {
+      const r = this.lm.detectForVideo(v, ts); this.ms = this.ms * 0.8 + (performance.now() - a) * 0.2;
+      if (r && r.landmarks) r.landmarks.world = r.worldLandmarks || null; // 3D(미터) 좌표를 함께 넘긴다
+      return r && r.landmarks;
+    } catch (e) { return null; }
   }
 };
 // 모델은 한 번 받으면 브라우저 캐시에 저장 → 다음부터 오프라인에서도 빠르게
@@ -73,10 +77,10 @@ class OneEuro {
 
 /* ---------- 몸 추적 ---------- */
 const IDX = { L: { sh: 11, el: 13, wr: 15, pk: 17, ix: 19 }, R: { sh: 12, el: 14, wr: 16, pk: 18, ix: 20 } };
-const mkHand = () => ({ fu: new OneEuro(), fv: new OneEuro(), fz: new OneEuro(1.2, 4), vis: false, p: null, pp: null, e: null, z: null, speed: 0, peak: 0, ang: -Math.PI / 2, trail: [], cool: 0, uv: { x: 0, y: 0.45 }, puv: { x: 0, y: 0.45 }, reach: 0, dz: 0, ps: { st: 'idle' } });
+const mkHand = () => ({ x3: { st: 'idle', hist: [] }, e3: null, lastEmit: -9, lost: 0, fu: new OneEuro(), fv: new OneEuro(), fz: new OneEuro(1.2, 4), vis: false, p: null, pp: null, e: null, z: null, speed: 0, peak: 0, ang: -Math.PI / 2, trail: [], cool: 0, uv: { x: 0, y: 0.45 }, puv: { x: 0, y: 0.45 }, reach: 0, dz: 0, ps: { st: 'idle' } });
 export const T = {
   has: false, lastSeen: -9, lt: 0, S: 100, C: { x: 0, y: 0 }, N: { x: 0, y: 0 }, Nf: { x: 0, y: 0 }, lm: null, Scal: 0,
-  h: { L: mkHand(), R: mkHand() }, onPunch: null, typeOf: null,
+  h: { L: mkHand(), R: mkHand() }, onPunch: null, onReject: null, typeOf: null, wl: null, diag: { ev2: 0, ev3: 0, evLost: 0 },
   reset() { this.has = false; this.lt = 0; this.h = { L: mkHand(), R: mkHand() }; },
   lost(t) { if (this.has && t - this.lastSeen > 0.45) { this.has = false; this.h.L.vis = this.h.R.vis = false; } },
   update(poses, t) {
@@ -88,7 +92,7 @@ export const T = {
       const A = lmS(a), B = lmS(b);
       const s = Math.hypot(A.x - B.x, A.y - B.y), C = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
       let sc = s; if (this.has) sc -= 0.6 * Math.hypot(C.x - this.C.x, C.y - this.C.y);
-      if (sc > bs) { bs = sc; best = { lm, s, C, N: lmS(n) }; }
+      if (sc > bs) { bs = sc; best = { lm, s, C, N: lmS(n), wl: poses.world ? poses.world[poses.indexOf(lm)] : null }; }
     }
     if (!best || best.s < 10) { this.lost(t); return false; }
     const dt = this.lt ? clamp(t - this.lt, 0.001, 0.25) : 0.033; this.lt = t;
@@ -99,17 +103,23 @@ export const T = {
       this.N.x += (best.N.x - this.N.x) * k; this.N.y += (best.N.y - this.N.y) * k;
       this.Nf.x += (best.N.x - this.Nf.x) * k2; this.Nf.y += (best.N.y - this.Nf.y) * k2;
     }
-    this.lm = best.lm; this.has = true; this.lastSeen = t;
+    this.lm = best.lm; this.wl = best.wl || null; this.has = true; this.lastSeen = t;
     for (const side of ['L', 'R']) this.hand(side, best.lm, dt, t);
     return true;
   },
   hand(side, lm, dt, t) {
     const h = this.h[side], ix = IDX[side], w = lm[ix.wr], e = lm[ix.el], p = lm[ix.pk], i = lm[ix.ix];
+    // 3D(미터) 팔 펴짐 판정은 손목이 흐릿해도 돌아간다 (AI가 몸 모양으로 손목 위치를 추정하기 때문)
+    this.arm3(side, h, dt, t, lm);
     if (!w || vis(w) < 0.3) {
       // 정면으로 뻗는 펀치는 손목이 주먹에 가려 잠깐 사라진다 → 사라지기 직전 빠르게 뻗고 있었다면 스트레이트로 인정
-      if (h.ps.st === 'out' && h.ps.peak >= SENS_TH[S.sens] * 0.8 && t - h.ps.t0 < 0.5) this.emit(side, h, t, 'straight', true);
-      h.vis = false; h.speed = 0; h.peak *= Math.exp(-dt / 0.16); return;
+      if (h.ps.st === 'out' && h.ps.peak >= SENS_TH[S.sens] * 0.8 && t - h.ps.t0 < 0.5) { this.diag.evLost++; this.emit(side, h, t, 'straight', true); }
+      // 손목이 안 보이면 팔꿈치 방향으로 주먹 위치를 짐작해 둔다 (표적 맞힘 판정용)
+      const sh = lm[ix.sh];
+      if (e && sh && vis(e) > 0.3 && vis(sh) > 0.4) { const E = lmS(e), SP = lmS(sh), Sx = Math.max(this.S, 1); h.uv = { x: (E.x + (E.x - SP.x) * 0.85 - this.N.x) / Sx, y: (E.y + (E.y - SP.y) * 0.85 - this.N.y) / Sx }; }
+      h.vis = false; h.speed = 0; h.peak *= Math.exp(-dt / 0.16); h.lost += dt; return;
     }
+    h.lost = 0;
     const r = VIEW.vh / VIEW.vw;
     let cu = w.x, cvv = w.y * r;
     if (p && i && vis(p) > 0.3 && vis(i) > 0.3) { cu = (w.x + p.x + i.x) / 3; cvv = (w.y + p.y + i.y) * r / 3; }
@@ -162,19 +172,63 @@ export const T = {
           let type = 'straight';
           if (up > 0.78 && up > lateral * 1.3) type = 'upper';
           else if (lateral > 0.55 && lateral > Math.max(0, up) * 0.9 && depth < 0.45) type = 'hook';
-          this.emit(side, h, t, type, false);
-        } else h.ps = { st: 'recover', tr: t };
+          this.diag.ev2++; this.emit(side, h, t, type, false);
+        } else { if (ps.peak >= th * 0.4) this.reject(side, h, t, ps.peak < th * 0.7 ? 'slow' : 'short'); h.ps = { st: 'recover', tr: t }; }
       }
     } else if (ps.st === 'recover') {
       if ((h.speed < th * 0.5 && t - ps.tr > 0.1) || t - ps.tr > 0.38) h.ps = { st: 'idle' };
     }
     h.prevR = h.reach; h.prevUV = { ...h.uv }; h.prevDz = h.dz;
   },
-  emit(side, h, t, type, occluded) {
+  emit(side, h, t, type, occluded, ov) {
     const ps = h.ps, th = SENS_TH[S.sens];
-    const ev = { side, type, power: ps.peak / th, weak: ps.peak < th, uv: ps.best ? { ...ps.best.uv } : { ...h.uv }, uv0: ps.uv0 ? { ...ps.uv0 } : null, t, occluded };
-    h.ps = { st: 'recover', tr: t };
+    // 2D·3D 두 판정이 같은 펀치를 두 번 세지 않도록
+    if (t - h.lastEmit < 0.3) { if (!ov) h.ps = { st: 'recover', tr: t }; return; }
+    h.lastEmit = t;
+    const pk = ov ? ov.peak : ps.peak;
+    const ev = { side, type, power: pk / th, weak: pk < th, uv: ov ? ov.uv : ps.best ? { ...ps.best.uv } : { ...h.uv }, uv0: ov ? ov.uv0 : ps.uv0 ? { ...ps.uv0 } : null, t, occluded, src: ov ? '3d' : '2d', ext: h.e3 ? h.e3.e : null };
+    if (!ov) h.ps = { st: 'recover', tr: t }; else h.x3 = { st: 'recover', tr: t, hist: h.x3.hist };
     this.onPunch && this.onPunch(ev);
+  },
+  // 펀치처럼 움직였지만 기준에 못 미친 동작 (수련 화면에서 이유를 알려 주는 데 씀)
+  reject(side, h, t, why) {
+    if (t - h.lastEmit < 0.35 || t - (h.lastRej || -9) < 0.5) return;
+    h.lastRej = t; this.onReject && this.onReject({ side, why, t });
+  },
+  // 3D 팔 펴짐: 어깨-손목 직선거리 ÷ (위팔+아래팔 길이). 가드 ≈ 0.5, 쭉 뻗으면 ≈ 0.9 이상
+  arm3(side, h, dt, t, lm) {
+    const W3 = this.wl; if (!W3) { h.e3 = null; return; }
+    const ix = IDX[side], s3 = W3[ix.sh], e3 = W3[ix.el], w3 = W3[ix.wr];
+    if (!s3 || !e3 || !w3 || vis(lm[ix.sh]) < 0.4 || vis(lm[ix.el]) < 0.2) { h.e3 = null; return; }
+    const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+    const up = d(s3, e3), fo = d(e3, w3), len = up + fo; if (len < 0.15) { h.e3 = null; return; }
+    const ext = d(s3, w3) / len, rel = { x: w3.x - s3.x, y: w3.y - s3.y, z: w3.z - s3.z };
+    const prev = h.e3; const ee = prev ? prev.e + (ext - prev.e) * (1 - Math.exp(-dt / 0.035)) : ext;
+    let v = 0; if (prev) v = Math.hypot(rel.x - prev.rel.x, rel.y - prev.rel.y, rel.z - prev.rel.z) / Math.max(dt, 1e-3) / len;
+    const de = prev ? (ee - prev.e) / Math.max(dt, 1e-3) : 0;
+    h.e3 = { e: ee, v: prev ? prev.v * 0.4 + v * 0.6 : 0, de, rel, len, wvis: vis(lm[ix.wr]) };
+    const X = h.x3, hist = X.hist; hist.push({ t, e: ee }); while (hist.length && t - hist[0].t > 0.4) hist.shift();
+    const th3 = SENS_TH[S.sens] * 0.5; // 팔길이/초 (어깨너비 기준 문턱을 대략 환산)
+    if (X.st === 'idle') {
+      const emin = Math.min(...hist.map(o => o.e));
+      if (ee - emin > 0.14 && de > 0.9) h.x3 = { st: 'out', t0: t, e0: emin, ep: ee, vp: h.e3.v, r0: { ...rel }, rp: { ...rel }, uv0: { ...h.uv }, uvp: { ...h.uv }, hist };
+    } else if (X.st === 'out') {
+      X.vp = Math.max(X.vp, h.e3.v);
+      if (ee >= X.ep) { X.ep = ee; X.rp = { ...rel }; X.uvp = { ...h.uv }; }
+      const el = t - X.t0;
+      if (ee < X.ep - 0.06 || el > 0.5) {
+        const dx = X.rp.x - X.r0.x, dy = X.rp.y - X.r0.y, dz = X.rp.z - X.r0.z;
+        const gain = X.ep - X.e0, lat = Math.abs(dx);
+        const valid = (gain >= 0.2 && X.ep >= 0.78) || (lat >= 0.22 && gain >= 0.1) || (-dy >= 0.25 && gain >= 0.1);
+        if (valid) {
+          let type = 'straight';
+          if (-dy > 0.22 && -dy > lat * 1.1 && -dy > -dz * 0.9) type = 'upper';
+          else if (lat > 0.2 && lat > -dz * 0.9 && lat > -dy) type = 'hook';
+          this.diag.ev3++;
+          this.emit(side, h, t, type, h.e3.wvis < 0.3, { peak: X.vp / th3 * SENS_TH[S.sens], uv: { ...X.uvp }, uv0: { ...X.uv0 } });
+        } else { if (gain > 0.1) this.reject(side, h, t, X.ep < 0.7 ? 'short' : 'slow'); h.x3 = { st: 'recover', tr: t, hist }; }
+      }
+    } else if (X.st === 'recover') { if (t - X.tr > 0.25 && h.e3.de < 0.5) h.x3 = { st: 'idle', hist }; }
   }
 };
 
