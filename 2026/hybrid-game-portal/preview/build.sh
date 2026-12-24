@@ -13,6 +13,7 @@ cp "$HERE"/preview/{fakefb.js,seed.js,bar.js,bar.css} "$OUT/preview/"
 cp "$FONT" "$OUT/fonts/PretendardVariable.woff2"
 cat > "$OUT/index.html" <<'HTML'
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>게임 포털 미리보기</title>
 <meta name="claude:search" content="동아리 게임 포털을 가짜 데이터로 돌려 보는 미리보기. 관리자·개발자·학생으로 빠르게 바꿔 보고, 홈·랭킹·전광판·운영 화면·관리 화면을 실제와 같은 코드로 확인한다. 가짜 게임 20개와 가짜 방문 기록이 들어 있다.">
 <meta name="claude:viewport-fit-sides" content="cover">

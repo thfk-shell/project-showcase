@@ -5,16 +5,15 @@
   const ROLE_KEY = "pv-role";
   const ROLES = {
     admin: { t: "관리자", d: "검토·설정·인쇄물까지 모든 관리 화면", go: "#/admin" },
-    dev: { t: "개발자", d: "부원 '픽셀토끼'로 스튜디오에 들어가요", go: "#/studio" },
-    student: { t: "학생", d: "발표회 날 방문자처럼 9번 자리에 앉아 있어요", go: "#/" },
-    staff: { t: "스태프", d: "운영 코드를 넣은 태블릿", go: "#/staff" }
+    dev: { t: "개발자", d: "예시 부원 '99901_김동아'로 스튜디오에 들어가요", go: "#/studio" },
+    student: { t: "학생(당일)", d: "발표회 날 입장 화면으로 들어온 학생", go: "#/" },
+    guest: { t: "외부 방문자", d: "공개 베타: 로그인 없이 들어온 아무나", go: "#/" }
   };
-  const PHASES = [["prep", "준비 중", { siteOpen: false, playMode: "dev" }], ["promo", "홍보 기간", { siteOpen: true, playMode: "dev" }], ["day", "발표회 당일", { siteOpen: true, playMode: "lab" }], ["open", "모두 공개", { siteOpen: true, playMode: "all" }]];
+  const PHASES = [["prep", "준비 중", { siteOpen: false, playMode: "dev", phase: "prep" }], ["beta", "공개 베타", { siteOpen: true, playMode: "all", phase: "beta" }], ["day", "발표회 당일", { siteOpen: true, playMode: "lab", phase: "day" }], ["open", "모두 공개", { siteOpen: true, playMode: "all", phase: "open" }]];
   const JUMPS = [
     ["홈", "#/", null], ["랭킹", "#/rank", null], ["전광판 (TV)", "#/rank/tv", null],
-    ["뒷문 · 좌석", "#/staff", "staff"], ["앞문 · 도장", "#/staff/door", "staff"], ["준비 점검", "#/staff/ready", "staff"],
     ["개발자 스튜디오", "#/studio", "dev"], ["관리자 홈", "#/admin", "admin"], ["게임 검토", "#/admin/review", "admin"],
-    ["홍보판", "#/admin/ads", "admin"], ["랭킹·좌석 설정", "#/admin/live", "admin"], ["인쇄물", "#/admin/print", "admin"]
+    ["홍보판", "#/admin/ads", "admin"], ["랭킹 설정", "#/admin/live", "admin"], ["인쇄물", "#/admin/print", "admin"]
   ];
   const ss = { get: (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) {} }, del: (k) => { try { sessionStorage.removeItem(k); } catch (e) {} } };
   const ls = { set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -29,21 +28,17 @@
     ["ks-entered", "ks-who", "ks-browse", "ks-seat-on", "ks-notice"].forEach(ss.del);
     let u;
     if (r === "admin") u = { uid: "pv-admin", isAnonymous: false, email: F.ADMIN_EMAIL, displayName: "관리자" };
-    else if (r === "dev") u = { uid: S().devUid(S().ME), isAnonymous: false, email: `s26_${S().ME}@ssh.hs.kr`, displayName: "픽셀토끼" };
+    else if (r === "dev") u = { uid: S().devUid(S().ME), isAnonymous: false, email: `s26_${S().ME}@ssh.hs.kr`, displayName: "김동아" };
     else {
       u = { uid: "anon-" + r + "-" + hex(), isAnonymous: true, email: null };
       // 로그인보다 먼저 창고에 바로 넣어 둔다 (포털이 확인할 때 이미 있게)
       if (r === "student") {
-        ls.set("ks-seat", "9");
-        F.put("portal_sessions/" + u.uid, { sn: "10001", name: "가짜학생", guest: false, code: "1234", at: new Date() });
-        ss.set("ks-entered", u.uid); ss.set("ks-who", hex()); ss.set("ks-seat-on", "9");
-      } else {
-        F.put("portal_staff/" + u.uid, { code: "246810", label: "미리보기 태블릿", at: new Date() });
+        F.put("portal_sessions/" + u.uid, { sn: "10203", name: "김동아", guest: false, code: "1234", at: new Date() });
+        ss.set("ks-entered", u.uid); ss.set("ks-who", hex()); ss.set("ks-me", "10203 김동아");
       }
     }
     role = r; ss.set(ROLE_KEY, r);
     auth._as(u);
-    if (r === "student") db.doc("portal_seats/9").update({ state: "busy", uid: u.uid, since: TS(), gid: "" }).catch(() => {});
     draw();
     if (go && ROLES[r]) { const want = ROLES[r].go; if (location.hash !== want) location.hash = want; else window.dispatchEvent(new HashChangeEvent("hashchange")); }
   }
@@ -69,7 +64,7 @@
   });
 
   /* ---------- 단계 ---------- */
-  function phaseNow() { const c = F.store.get("portal/config") || {}; return !c.siteOpen ? "prep" : c.playMode === "lab" ? "day" : c.playMode === "all" ? "open" : "promo"; }
+  function phaseNow() { const c = F.store.get("portal/config") || {}; return !c.siteOpen ? "prep" : c.playMode === "lab" ? "day" : c.phase === "open" ? "open" : "beta"; }
   async function setPhase(k) { const p = PHASES.find((x) => x[0] === k); await F.db.doc("portal/config").update({ ...p[2], updatedAt: TS() }); draw(); }
 
   /* ---------- 가짜 방문자 연출 ---------- */
@@ -124,7 +119,7 @@
       <div class="pv-head"><b>미리보기 조작판</b><button class="pv-x" data-t aria-label="조작판 닫기">✕</button></div>
       <p class="pv-note">가짜 데이터로 실제 포털 코드를 돌리는 화면이에요. 새로고침하면 처음 상태로 돌아가요.</p>
       <h3>누구로 볼까요?</h3>
-      <div class="pv-seg">${["admin", "dev", "student", "staff"].map((k) => `<button data-role="${k}" aria-pressed="${role === k}">${ROLES[k].t}</button>`).join("")}</div>
+      <div class="pv-seg">${["admin", "dev", "student", "guest"].map((k) => `<button data-role="${k}" aria-pressed="${role === k}">${ROLES[k].t}</button>`).join("")}</div>
       <h3>발표회 단계</h3>
       <div class="pv-seg">${PHASES.map(([k, t]) => `<button data-ph="${k}" aria-pressed="${ph === k}">${t}</button>`).join("")}</div>
       <h3>바로가기</h3>
@@ -141,7 +136,7 @@
     if (t.dataset.ph) { open = false; await setPhase(t.dataset.ph); return; }
     if (t.dataset.j) {
       const [, h, need] = JUMPS[Number(t.dataset.j)];
-      if (need && need !== role && !(role === "admin" && need === "staff")) await loginAs(need, { go: false });
+      if (need && need !== role) await loginAs(need, { go: false });
       if (location.hash === h) window.dispatchEvent(new HashChangeEvent("hashchange")); else location.hash = h;
       open = false; draw(); return;
     }
@@ -169,7 +164,7 @@
   /* 시작: 지난번 역할(같은 탭) 또는 학생 */
   F.ready.then(() => {
     document.body.appendChild(root);
-    const r = ss.get(ROLE_KEY) || "student";
+    const r = ss.get(ROLE_KEY) || "guest";
     loginAs(r, { go: false });
   });
 })();

@@ -15,14 +15,14 @@
   /* ---------- 가짜 제작자 (실제 부원 아님) ---------- */
   const ME = "99901";
   const DEVS = [
-    [ME, "픽셀토끼", "토끼처럼 빠른 게임을 만들어요", "p3"], ["99902", "별빛코더", "밤에 코딩이 제일 잘 돼요", "p4"], ["99903", "구름빵", "말랑한 퍼즐 좋아해요", "p0"],
-    ["99904", "민트초코", "반은 민트, 반은 초코", "p2"], ["99905", "새벽두시", "버그는 새벽에 잡혀요", "p10"], ["99906", "주황고양이", "고양이 손으로 만든 게임", "p5"],
-    ["99907", "도토리", "작지만 단단하게", "p9"], ["99908", "레몬에이드", "상큼한 게임 개발자", "p1"], ["99909", "바다거북", "느긋하게 오래 즐겨요", "p8"],
-    ["99910", "종이학", "접고 날리는 걸 좋아해요", "p7"], ["99911", "코코넛", "", "p6"], ["99912", "솜사탕", "달콤한 색깔이 좋아요", "p11"],
-    ["99913", "번개", "빠른 반응속도 게임 담당", "p4"], ["99914", "무지개떡", "", "p0"]
+    [ME, "김동아", "토끼처럼 빠른 게임을 만들어요", "p3"], ["99902", "이하늘", "밤에 코딩이 제일 잘 돼요", "p4"], ["99903", "박바다", "말랑한 퍼즐 좋아해요", "p0"],
+    ["99904", "최구름", "반은 민트, 반은 초코", "p2"], ["99905", "정별빛", "버그는 새벽에 잡혀요", "p10"], ["99906", "한솔잎", "고양이 손으로 만든 게임", "p5"],
+    ["99907", "윤새봄", "작지만 단단하게", "p9"], ["99908", "강노을", "상큼한 게임 개발자", "p1"], ["99909", "조은비", "느긋하게 오래 즐겨요", "p8"],
+    ["99910", "임다온", "접고 날리는 걸 좋아해요", "p7"], ["99911", "오가람", "", "p6"], ["99912", "서나래", "달콤한 색깔이 좋아요", "p11"],
+    ["99913", "신하랑", "빠른 반응속도 게임 담당", "p4"], ["99914", "권이슬", "", "p0"]
   ];
   const devUid = (sn) => "dev-" + sn;
-  const devName = (sn) => DEVS.find((d) => d[0] === sn)[1];
+  const devName = (sn) => sn + "_" + DEVS.find((d) => d[0] === sn)[1]; // 12차: 개발자는 학번_이름 (예시 이름)
 
   /* ---------- 게임 20개 ---------- */
   // [id, 제목, 한 줄 소개, 제작자, 그림 종류, 배경 색1, 색2, 강조색, 점수 규칙(better, unit, max), 한 판 시간]
@@ -166,7 +166,7 @@ document.getElementById("go").onclick=function(){panel.style.display="none";hits
   /* 제작자 · 프로필 · 명단 */
   DEVS.forEach(([sn, dn, bio, av]) => {
     put("portal_devs/" + sn, { displayName: dn });
-    put("portal_profiles/" + devUid(sn), { nick: dn, bio, avatar: av, updatedAt: ago(60 * 24 * 2) });
+    put("portal_profiles/" + devUid(sn), { nick: sn + "_" + dn, bio, avatar: av, updatedAt: ago(60 * 24 * 2) });
   });
   ["99950", "99951", "99952", "99953", "99954", "99955"].forEach((sn) => put("idmap/" + sn, { at: ago(60 * 24 * 20) }));
   put("portal_inbox/" + devUid(ME), { read: {}, updatedAt: ago(60 * 24) });
@@ -194,7 +194,8 @@ document.getElementById("go").onclick=function(){panel.style.display="none";hits
       if (k < nRev) {
         const stars = rnd() < 0.62 ? 5 : rnd() < 0.7 ? 4 : ri(2, 3), text = pick(TEXTS);
         const tg = stars >= 3 ? ["fun", "art", "idea", "polish", "easy", "time", "again", "chal"] : ["hard", "short", "how", "ctrl", "bug"], tags = [pick(tg)]; if (rnd() < 0.55) { const t2 = pick(tg); if (!tags.includes(t2)) tags.push(t2); }
-        put("portal_reviews/" + pid, { gid: g.id, uid, stars, text, nick, tags, hidden: false, at, ...(text && rnd() < 0.3 ? { reply: { text: "재밌게 해 줘서 고마워요!", at: ago(ri(1, 2)) } } : {}) });
+        const dv = k === 1 && gi % 3 === 0 ? DEVS[(gi + 3) % DEVS.length] : null; // 다른 개발자가 남긴 한줄평 (개발자 표시 확인용)
+        put("portal_reviews/" + pid, { gid: g.id, uid, stars, text, nick: dv ? dv[0] + "_" + dv[1] : nick, tags, hidden: false, at, ...(dv ? { dev: true } : {}), ...(text && rnd() < 0.3 ? { reply: { text: "재밌게 해 줘서 고마워요!", at: ago(ri(1, 2)) } } : {}) });
         st.sum += stars; st.count++; st["s" + stars] = (st["s" + stars] || 0) + 1;
       }
       const better = st.best == null || (lo ? score < st.best : score > st.best);
@@ -203,7 +204,7 @@ document.getElementById("go").onclick=function(){panel.style.display="none";hits
     }
     if (st.count) stats[g.id] = st; else if (st.best != null) stats[g.id] = st;
     put("portal_counts/" + g.id, { plays: runs.length + ri(3, 20) });
-    runs.forEach((r) => put(`portal_ranks/${g.id}/runs/${r.pid}`, { score: r.score, nick: r.nick, who: r.who, seat: r.seat, uid: r.uid, at: r.at }));
+    runs.forEach((r, k) => { const dv = k === 2 && gi % 2 === 0 ? DEVS[(gi + 5) % DEVS.length] : null; put(`portal_ranks/${g.id}/runs/${r.pid}`, { score: r.score, nick: dv ? dv[0] + "_" + dv[1] : r.nick, who: r.who, seat: r.seat, uid: r.uid, at: r.at, ...(dv ? { dev: true } : {}) }); });
     // 상위 3명 선물 (일부는 이미 받음)
     runs.slice().sort((a, b) => (lo ? a.score - b.score : b.score - a.score)).slice(0, 3).forEach((r, k) => {
       put("portal_rewards/" + r.pid, { gid: g.id, rank: k + 1, score: r.score, nick: r.nick, who: r.who, seat: r.seat, uid: r.uid, at: r.at, given: gi % 3 !== 0, givenAt: gi % 3 !== 0 ? r.at : null });
@@ -213,11 +214,11 @@ document.getElementById("go").onclick=function(){panel.style.display="none";hits
 
   /* 설정 */
   put("portal/config", {
-    siteOpen: true, playMode: "lab", lockMessage: "발표회 날(12월 30일) 컴퓨터실에 와서 플레이해 주세요!", rulesText: "", welcome: "", welcomeSub: "",
+    siteOpen: true, playMode: "all", phase: "beta", lockMessage: "발표회 날(12월 30일) 컴퓨터실에 와서 플레이해 주세요!", rulesText: "", welcome: "", welcomeSub: "",
     devLockAt: T.fromDate(new Date("2026-12-28T05:00:00+09:00")), updatedAt: ago(30)
   });
   put("portal/private", { labCode: "1234", guestCode: "01010", staffCode: "246810" });
-  put("portal/features", { rankOn: true, seatOn: true, rewardTop: 3, rewardCap: 2, updatedAt: ago(60) });
+  put("portal/features", { rankOn: true, seatOn: false, rewardTop: 3, rewardCap: 2, updatedAt: ago(60) });
   put("portal/live", { keycapTotal: 30, keycapLeft: 21, ticker: "오늘 오후 4시까지 운영해요 · 한 판마다 도장 한 칸 · 11칸을 채우면 키캡!", cut: null, updatedAt: ago(5) });
   put("portal/ads", { hide: [] });
 

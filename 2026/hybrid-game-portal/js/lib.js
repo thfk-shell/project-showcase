@@ -47,9 +47,15 @@ export function nickErr(v, max = 8) {
   if (/\s/.test(s)) return "닉네임에는 띄어쓰기를 쓸 수 없어요.";
   if (!NICK_RE.test(s)) return "닉네임은 한글·영어·숫자와 _ - · 만 쓸 수 있어요.";
   if (s.length > max) return `닉네임은 ${max}자까지예요.`;
+  if (/^\d{5}/.test(s)) return "닉네임은 학번(숫자 5자리)으로 시작할 수 없어요.";
   if (hasBad(s)) return BAD_MSG;
   return "";
 }
+/* 12차: 개발자는 닉네임 대신 늘 '학번_이름'으로 보인다 (선생님 결정, 학생 동의).
+   이름은 기획자가 등록한 이름 → 주제 선정 게시판 명단 이름 → 학교 구글 계정 이름 순서로 찾는다 */
+export function cleanName(v) { const m = String(v || "").match(/[가-힣]{2,6}/); return m ? m[0] : ""; }
+export function devTag(sn, name) { sn = String(sn || ""); const n = cleanName(name); return (n ? sn + "_" + n : sn).slice(0, LIMITS.devName); }
+export const isDevTag = (v) => /^[1-3]\d{4}(_[가-힣]{2,6})?$/.test(String(v || ""));
 /* 옆 칸 '양방향 고정': 화면보다 짧으면 위에 고정, 길면 페이지와 함께 내려가다가 끝이 보이면 고정.
    위로 올리면 다시 위쪽부터 보인다. 화면에서 빠지면 저절로 정리된다 */
 export function stickySide(el, gap = 16) {
@@ -73,7 +79,7 @@ export function stickySide(el, gap = 16) {
 }
 export const BAD_MSG = "비속어와 욕설은 사용하면 안 돼요. 다른 말로 바꿔 주세요.";
 export const PLAY_TIME = Object.fromEntries(PLAY_TIMES);
-export const DEFAULT_RULES = "게임을 하나 골라 한 판 플레이해요\n다 하면 별점과 한 줄 평을 남겨 주세요\n나갈 때 앞문에서 도장판을 보여 주세요\n도장 1·3번째는 간식, 5번째는 키캡이에요";
+export const DEFAULT_RULES = "이어폰·헤드셋을 쓰고 게임을 하나 골라 한 판 플레이해요\n다 하면 별점과 짧은 평가를 꼭 남겨 주세요\n나갈 때 앞문에서 도장판을 보여 주세요\n도장 1·3번째는 간식, 5번째는 키캡이에요";
 
 /* ---------- 화면 도우미 ---------- */
 export const $ = (s, r = document) => r.querySelector(s);
@@ -410,8 +416,8 @@ export const TS = () => firebase.firestore.FieldValue.serverTimestamp();
 export const DEL = () => firebase.firestore.FieldValue.delete();
 const d = (p) => db.doc(p);
 export const ms = (t) => (t && t.toMillis ? t.toMillis() : 0);
-/* 입장 코드: 4자리 무작위 (crypto). 2분마다 바뀌고, 바로 전 코드는 1분 더 받아 준다 */
-export const LAB_ROT = { every: 120000, grace: 60000 };
+/* 입장 코드: 4자리 무작위 (crypto). 5분마다 바뀌고, 바로 전 코드는 1분 더 받아 준다 */
+export const LAB_ROT = { every: 300000, grace: 60000 }; // 12차: 5분마다 바뀌고, 바로 전 코드는 1분 더 받아 준다
 export function labCode4() { const a = new Uint32Array(1); crypto.getRandomValues(a); return String(1000 + (a[0] % 9000)); }
 /* 입장 코드 크게 보여 주기 (관리자 화면 전용): 코드 + 남은 시간 고리. 자동 바꾸기가 켜져 있으면 이 화면이 바꾼다
    el 안을 그리고, 끄는 함수를 돌려준다 */
@@ -457,6 +463,11 @@ export const api = {
     const qs = await db.collection("portal_reviews").where("gid", "==", gid).where("hidden", "==", false).limit(120).get();
     return qs.docs.map((x) => ({ id: x.id, ...x.data() })).sort((a, b) => ms(b.at) - ms(a.at));
   },
+  /* 12차: 이 학번이 개발자인지 (발표회 날 입장 화면으로 들어온 개발자도 학번_이름 + 개발자 표시) */
+  async isDevSn(sn) {
+    for (const p of ["portal_devs/", "idmap/"]) { try { if ((await d(p + sn).get()).exists) return true; } catch (e) {} }
+    return false;
+  },
   async ensureAnon() { if (!auth.currentUser) await auth.signInAnonymously(); return auth.currentUser.uid; },
   async enter({ sn, name, code, guest }) {
     if (auth.currentUser) await auth.signOut();
@@ -486,11 +497,11 @@ export const api = {
   },
   endPlay(pid, score, score2) { return d("portal_plays/" + pid).update({ score: score == null ? null : score, ...(score2 !== undefined ? { score2 } : {}), ended: true, endedAt: TS() }); },
   /* 별점 + 통계: 트랜잭션으로 동시에 올려도 합계가 어긋나지 않게 */
-  async review({ pid, gid, stars, text, nick, score, rule, tags }) {
-    try { return await api._review({ pid, gid, stars, text, nick, score, rule, tags }); }
+  async review({ pid, gid, stars, text, nick, score, rule, tags, dev }) {
+    try { return await api._review({ pid, gid, stars, text, nick, score, rule, tags, dev }); }
     catch (e) { if (e && e.code === "permission-denied" && tags) return api._review({ pid, gid, stars, text, nick, score, rule }); throw e; } // 5차 규칙 게시 전
   },
-  async _review({ pid, gid, stars, text, nick, score, rule, tags }) {
+  async _review({ pid, gid, stars, text, nick, score, rule, tags, dev }) {
     const u = auth.currentUser.uid, sRef = d("portal/stats"), rRef = d("portal_reviews/" + pid);
     let isRecord = false;
     await db.runTransaction(async (tx) => {
@@ -501,7 +512,7 @@ export const api = {
       isRecord = better;
       const sk = "s" + stars;
       const n = { ...o, sum: o.sum + stars, count: o.count + 1, best: better ? score : o.best, bestNick: better ? nick : o.bestNick, [sk]: (o[sk] || 0) + 1 };
-      tx.set(rRef, { gid, uid: u, stars, text, nick, hidden: false, at: TS(), ...(tags ? { tags } : {}) });
+      tx.set(rRef, { gid, uid: u, stars, text, nick, hidden: false, at: TS(), ...(tags ? { tags } : {}), ...(dev ? { dev: true } : {}) });
       tx.update(sRef, { [gid]: n, last: pid });
     });
     return { isRecord };
@@ -641,8 +652,10 @@ export function tiedTop(top, rule) {
   return k(top[0]) === k(top[1]) && k(top[1]) === k(top[2]);
 }
 export const RANK_TIE_MSG = "1·2·3등 기록이 모두 똑같아서 이 게임은 랭킹이 저절로 꺼졌어요.";
+/* 12차: 개발자 강조 표시 (게임 카드·상세·답글·한줄평·랭킹 어디서나 같은 모양) */
+export const devBadge = (small) => `<span class="dev-badge${small ? " sm" : ""}" title="이 포털에 게임을 올린 동아리 개발자"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.3 6.2 6.2 2.3-6.2 2.3L12 19.5l-2.3-6.2L3.5 11l6.2-2.3z"/></svg>개발자</span>`;
 export function rankRows(top, rule, { mine = "" } = {}) {
-  return top.map((x) => `<li class="rk-row r${x.rank <= 3 ? x.rank : ""}${x.id === mine ? " me" : ""}"><span class="rk-n num" aria-label="${x.rank}등">${x.rank <= 3 ? icon("medal") : ""}<b>${x.rank}</b></span><span class="rk-nick">${esc(x.nick || "익명")}</span><span class="rk-score num">${esc(runText(x, rule))}</span><span class="rk-when">${esc(relTime(x.at))}</span></li>`).join("");
+  return top.map((x) => `<li class="rk-row r${x.rank <= 3 ? x.rank : ""}${x.id === mine ? " me" : ""}${x.dev ? " is-dev" : ""}"><span class="rk-n num" aria-label="${x.rank}등">${x.rank <= 3 ? icon("medal") : ""}<b>${x.rank}</b></span><span class="rk-nick">${esc(x.nick || "익명")}${x.dev ? devBadge(true) : ""}</span><span class="rk-score num">${esc(runText(x, rule))}</span><span class="rk-when">${esc(relTime(x.at))}</span></li>`).join("");
 }
 export function elapsedMin(ts) { const t = ms(ts); return t ? Math.max(0, Math.floor((Date.now() - t) / 60000)) : 0; }
 export const ops = {
@@ -718,8 +731,8 @@ export const ops = {
   watchRuns(gid, rule, n, cb, onErr) {
     return ops.runsQuery(gid, rule, n).onSnapshot((qs) => cb(qs.docs.map((x) => ({ id: x.id, ...x.data() })), qs), onErr || (() => {}));
   },
-  addRun(gid, pid, { score, score2, rule, who, seat }) {
-    const d = { score, nick: "", who: who || "", seat: seat || 0, uid: auth.currentUser.uid, at: TS() };
+  addRun(gid, pid, { score, score2, rule, who, seat, nick, dev }) {
+    const d = { score, nick: nick || "", who: who || "", seat: seat || 0, uid: auth.currentUser.uid, at: TS(), ...(dev ? { dev: true } : {}) };
     if (rule && rule.two) { d.score2 = score2 == null ? null : score2; d.rk = rankKey(score, score2, rule); }
     return ops.runsRef(gid).doc(pid).set(d);
   },
@@ -762,7 +775,7 @@ export const ops = {
   dropStaff(id) { return d("portal_staff/" + id).delete(); },
   renameStaff(id, label) { return d("portal_staff/" + id).update({ label: String(label || "").slice(0, 20) }); },
 
-  /* ----- 5차: 입장 코드 2분마다 바꾸기 -----
+  /* ----- 5차: 입장 코드 5분마다 바꾸기 -----
      관리자 계정으로 띄운 화면(전광판·입장 코드 크게 띄우기)이 시간이 되면 코드를 바꾼다.
      여러 화면이 함께 켜져 있어도 transaction으로 한 번만 바뀐다. 바로 전 코드도 잠깐(LAB_ROT.grace) 받아 준다 */
   watchPriv(cb, onErr) { return d("portal/private").onSnapshot((s) => cb(s.exists ? s.data() : {}), onErr || (() => {})); },

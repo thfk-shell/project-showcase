@@ -158,7 +158,7 @@ function renderTv(app, ctx, list, state, unsubs, hid) {
   const tick = () => { if (document.contains(clk)) clk.textContent = fmt.format(new Date()); };
   tick();
   // 관리자 계정으로 띄운 경우 입장 코드도 같이 보여 준다
-  // 2분마다 바뀌는 설정이면 남은 시간 고리도 함께 보이고, 이 화면이 코드를 바꾼다
+  // 5분마다 바뀌는 설정이면 남은 시간 고리도 함께 보이고, 이 화면이 코드를 바꾼다
   if (isAdmin()) { $("[data-code]", root).hidden = false; state.cleanup.push(mountLabCode($("[data-lc]", root))); }
 
   /* 4등부터 흐르기: 기둥마다 넘치는 만큼만 일정한 속도로 내려갔다가 4등으로 돌아온다 */

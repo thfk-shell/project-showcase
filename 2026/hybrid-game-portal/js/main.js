@@ -4,8 +4,9 @@ import {
   avg, nf, nf1x, scoreText, runText, ruleSteps, ruleShort, scoreItem, rankOffFor, tiedTop, RANK_TIE_MSG, shuffle, reduced, coarse, toast, openDialog, confirmBox, busy, copyText,
   initFirebase, api, auth, mountGame, when, relTime, starRow, avatarHtml, swap, revealOnScroll, countUp, ms,
   ops, FEAT_DEFAULT, whoKey, mySeat, rankList, rankRows, STAMP, CONTROL, REVIEW_TAGS, TAG, hasBad, BAD_MSG, nickErr, stickySide,
-  EMU, emuDevLogin, checkSeatLink
+  EMU, emuDevLogin, devTag, cleanName, isDevTag, devBadge
 } from "./lib.js";
+import { rankerCut, RANK_LEN } from "./cine.js";
 import { SFX } from "./sfx.js";
 import { mountBackground, mountPointer, openGameFx, portalIntro as portalFx } from "./fx.js";
 
@@ -80,7 +81,6 @@ ops.watchFeatures((f, ok) => {
   S.feat = { ...FEAT_DEFAULT, ...f }; S.featOk = ok;
   if (!Array.isArray(S.feat.rankOff)) S.feat.rankOff = [];
   if (JSON.stringify(S.feat) === before) return;
-  setTimeout(pingSeat, 2000);
   if (S.onFeat) S.onFeat(S.feat);
   const a = parse().a;
   if (S.cfg !== undefined && S.authReady && !S.play && ["", "g", "dev"].includes(a)) { lastRoute = ""; route(); }
@@ -114,7 +114,7 @@ async function route(fromHash) {
   if (S.play && r.a !== "play") { finishPlay(true); return; }
   closePanel();
   if (S.unmount && S.unmountFor !== r.a + "/" + r.b) { const u = S.unmount; S.unmount = null; S.onFeat = null; try { u(); } catch (e) {} }
-  if (r.a === "staff" || r.a === "seat") return mod("staff", r);
+  if (r.a === "staff" || r.a === "seat") { location.replace("#/"); return; } // 12차: 좌석·운영 화면은 쓰지 않아요
   if (r.a === "studio") return mod("studio", r);
   if (r.a === "admin") return mod("admin", r);
   if (S.cfg === null) return showPrep();
@@ -156,19 +156,11 @@ async function mod(name, r) {
 /* ---------- 머리·바닥 ---------- */
 function header() {
   const g = S.user && !S.user.isAnonymous;
-  const staffDev = (() => { try { return localStorage.getItem("ks-staffdev") === "1"; } catch (e) { return false; } })();
-  const opsOn = S.feat.seatOn; // 10차: 좌석을 쓰지 않으면 운영 화면도 숨김 (관리자는 관리자 화면에서)
-  // 운영 주소(#/staff)에서는 운영에 필요한 메뉴만: 운영 · 랭킹 (홈·스튜디오 없음)
-  const onStaff = parse().a === "staff" && !isAdmin();
-  const nav = onStaff ? [
-    `<a href="#/staff" data-nav="staff" aria-label="운영 화면">${icon("seat")}<span>운영</span></a>`,
-    rankShow() ? `<a href="#/rank" data-nav="rank" aria-label="랭킹">${icon("podium")}<span>랭킹</span></a>` : ""
-  ].join("") : [
+  const nav = [
     `<a href="#/" data-nav="home" aria-label="홈">${icon("home")}<span>홈</span></a>`,
     `<a href="#/" data-nav="games" data-scroll="games" aria-label="게임 둘러보기">${icon("grid")}<span>게임 둘러보기</span></a>`,
     rankShow() ? `<a href="#/rank" data-nav="rank" aria-label="랭킹">${icon("podium")}<span>랭킹</span></a>` : "",
     (isDev() || isAdmin()) ? `<a href="#/studio" data-nav="studio" aria-label="개발자 스튜디오">${icon("code")}<span>개발자 스튜디오</span></a>` : "",
-    staffDev && opsOn && !isAdmin() ? `<a href="#/staff" data-nav="staff" aria-label="운영 화면">${icon("seat")}<span>운영</span></a>` : "",
     isAdmin() ? `<a href="#/admin" data-nav="admin" aria-label="관리자">${icon("shield")}<span>관리자</span></a>` : ""
   ].join("");
   const snd = S.feat.sfx !== false ? `<button class="btn icon sm ghost snd-btn" data-act="sfx" aria-pressed="${SFX.pref()}" aria-label="효과음 ${SFX.pref() ? "끄기" : "켜기"}" title="효과음">${icon(SFX.pref() ? "volume" : "mute")}</button>` : "";
@@ -176,7 +168,7 @@ function header() {
   if (g) {
     const unread = unreadCount();
     const bell = signedDev() ? `<button class="btn icon sm ghost bell" data-act="bell" aria-haspopup="dialog" aria-expanded="false" aria-label="알림${unread ? ` (안 읽은 알림 ${unread}개)` : ""}">${icon("bell")}<span class="bell-dot num" ${unread ? "" : "hidden"}>${unread > 9 ? "9+" : unread}</span></button>` : "";
-    right = `${bell}<span class="who"><span class="dot" aria-hidden="true"></span><span class="label">${esc(isAdmin() ? "관리자" : isDev() ? (myNick() || S.role.name || S.role.sn) + " 개발자" : S.user.email)}</span></span><button class="btn icon sm ghost" data-act="logout" aria-label="로그아웃">${icon("logout")}</button>`;
+    right = `${bell}<span class="who"><span class="dot" aria-hidden="true"></span><span class="label">${esc(isAdmin() ? "관리자" : isDev() ? myTag() : S.user.email)}</span>${isDev() ? devBadge(true) : ""}</span><button class="btn icon sm ghost" data-act="logout" aria-label="로그아웃">${icon("logout")}</button>`;
   }
   else if (entered()) {
     // 입장한 사람: 내가 누구로 들어왔는지 (이 컴퓨터 화면에만, 나가면 지워짐)
@@ -189,19 +181,21 @@ function header() {
     <nav class="nav" aria-label="주요 메뉴">${nav}</nav><span class="grow"></span>${snd}${right}</div></header>`;
 }
 function myNick() { const p = S.user && S.profiles[S.user.uid]; return p ? p.nick : ""; }
+/* 12차: 개발자 표시 이름 = 학번_이름 (기획자 등록 이름 → 학교 구글 계정 이름) */
+function myName() { return cleanName(S.role.name) || cleanName(S.user && S.user.displayName) || (isDevTag(myNick()) ? (myNick().split("_")[1] || "") : ""); }
+function myTag() { return devTag(S.role.sn, myName()); }
+function gateTag() { return sessionStorage.getItem("ks-dev") || ""; } // 입장 화면으로 들어온 개발자
 function footer() {
   // 학생에게는 이용 규칙만. 메뉴판·스튜디오는 개발자에게, 운영 화면은 운영 기기·관리자에게만 보인다
-  const staffDev = (() => { try { return localStorage.getItem("ks-staffdev") === "1"; } catch (e) { return false; } })();
   const links = [
     mode() === "lab" ? `<button class="linkbtn" data-act="rules">컴퓨터실 이용 규칙</button>` : "",
     mode() === "lab" && browseOnly() && !S.user ? `<button class="linkbtn" data-act="gate">입장 화면</button>` : "",
-    signedDev() ? `<a href="${MENU_URL}" target="_blank" rel="noopener noreferrer">게임 형식 메뉴판</a><a href="#/studio">개발자 스튜디오</a>` : "",
-    (isAdmin() || staffDev) && S.feat.seatOn ? `<a href="#/staff">운영 화면</a>` : ""
+    signedDev() ? `<a href="${MENU_URL}" target="_blank" rel="noopener noreferrer">게임 형식 메뉴판</a><a href="#/studio">개발자 스튜디오</a>` : ""
   ].join("");
   return `<footer class="foot"><div class="wrap"><span>숭신여자고등학교 2026 하이브리드 동아리 · 게임 포털</span>${links ? `<span class="row-acts">${links}</span>` : ""}</div></footer>`;
 }
 function syncNav() {
-  const r = parse(), cur = ["studio", "admin", "rank", "staff"].includes(r.a) ? r.a : "home";
+  const r = parse(), cur = ["studio", "admin", "rank"].includes(r.a) ? r.a : "home";
   $$(".nav a").forEach((a) => { if (a.dataset.nav === cur) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   setTitle(r);
 }
@@ -214,7 +208,6 @@ function setTitle(r) {
   else if (r.a === "studio") t = "개발자 스튜디오";
   else if (r.a === "admin") t = "관리자";
   else if (r.a === "rank") t = "랭킹";
-  else if (r.a === "staff") t = "운영 화면";
   document.title = t ? t + " · " + base : base;
 }
 // 발표회까지 남은 날 (한국 시간 기준)
@@ -305,11 +298,8 @@ function showMaint() {
 const G = { sn: "", name: "", err: "", bad: "" }; // 입장 화면에 쓰던 값 (틀려도 다시 쓰지 않게)
 function gateView() {
   stopBoard(); disarmIdle(); lastRoute = "gate";
-  setTimeout(pingSeat, 1200);
-  if (S.feat.seatOn && mySeat()) checkSeatLink().then((v) => { if (v === "cleared") seatCleared(); });
   app.innerHTML = `<main class="gate" id="main"><form class="gate-card card" novalidate>
     <div class="logo">${LOGO_MARK}<span>하이브리드 게임 포털</span></div>
-    ${S.feat.seatOn && mySeat() ? `<span class="seat-chip">${icon("seat")}이 컴퓨터는 <b class="num">${mySeat()}</b>번 자리</span>` : ""}
     <h1>게임 포털에 입장해요</h1>
     <p>학번과 이름, 컴퓨터실 화면에 있는 입장 코드를 넣어 주세요.</p>
     <div class="gate-form">
@@ -317,8 +307,8 @@ function gateView() {
         <label class="field"><span>학번</span><input class="input big num" name="sn" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="10203" spellcheck="false" required value="${esc(G.sn)}"></label>
         <label class="field"><span>이름</span><input class="input big" name="name" autocomplete="off" maxlength="20" placeholder="김동아" spellcheck="false" value="${esc(G.name)}"></label>
       </div>
-      <label class="field"><span>입장 코드 <small>TV 화면에 크게 보여요 · 2분마다 바뀌어요</small></span><input class="input big num" name="code" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="0000" spellcheck="false" required></label>
-      <p class="note">${icon("shield")}<span>입력한 학번과 이름은 어디에도 공개되지 않아요. 랭킹 선물 확인처럼 특별한 경우에만 기획자와 선생님이 확인해요.</span></p>
+      <label class="field"><span>입장 코드 <small>TV 화면에 크게 보여요 · 5분마다 바뀌어요</small></span><input class="input big num" name="code" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="0000" spellcheck="false" required></label>
+      <p class="note">${icon("shield")}<span>학번과 이름은 화면에 공개되지 않고, 랭킹·한줄평에는 닉네임만 보여요. <b>동아리 개발자</b>는 학번_이름과 개발자 표시가 함께 보여요.</span></p>
       <p class="err" role="alert" ${G.err ? "" : "hidden"}>${esc(G.err)}</p>
       <button class="btn primary big" type="submit">${icon("play")}<span>입장하기</span></button>
     </div>
@@ -346,9 +336,9 @@ function gateView() {
       sessionStorage.setItem("ks-entered", auth.currentUser.uid);
       sessionStorage.setItem("ks-who", await whoKey(guest ? "guest" : sn, name));
       sessionStorage.setItem("ks-me", guest ? "선생님" + (name ? " " + name : "") : sn + " " + name);
+      // 개발자가 입장 화면으로 들어오면 랭킹·한줄평에 학번_이름 + 개발자 표시
+      if (!guest && cleanName(name) && await api.isDevSn(sn)) sessionStorage.setItem("ks-dev", devTag(sn, name)); else sessionStorage.removeItem("ks-dev");
       S.order = shuffle(S.order); // 입장할 때마다 게임 순서를 새로 섞는다 (앞사람과 같은 순서가 되지 않게)
-      const seat = S.feat.seatOn ? mySeat() : 0;
-      if (seat) ops.takeSeat(seat).then(() => sessionStorage.setItem("ks-seat-on", String(seat))).catch(() => {});
       sessionStorage.removeItem("ks-browse");
       sessionStorage.removeItem("ks-notice");
       G.sn = G.name = G.err = G.bad = "";
@@ -371,13 +361,8 @@ function gateView() {
 const portalIntro = () => portalFx();
 async function endSession() {
   disarmIdle();
-  const seat = Number(sessionStorage.getItem("ks-seat-on")) || 0;
-  const done = S.lastDone;
-  // 앞문 도장 확인용 기록 (게임을 한 판이라도 했을 때만)
-  if (done && done.gid && mode() === "lab" && entered()) { try { await ops.addDone({ seat: seat || mySeat(), gid: done.gid, rank: done.rank, who: sessionStorage.getItem("ks-who") || "" }); } catch (e) {} }
-  if (seat) { try { await ops.releaseSeat(seat, done); } catch (e) {} }
   S.lastDone = null; S.last = null; // 별점 화면이 남지 않게 (다음 사람이 이어서 평가하지 못하게)
-  ["ks-entered", "ks-notice", "ks-who", "ks-seat-on", "ks-me", "ks-snh"].forEach((k) => sessionStorage.removeItem(k));
+  ["ks-entered", "ks-notice", "ks-who", "ks-seat-on", "ks-me", "ks-snh", "ks-dev"].forEach((k) => sessionStorage.removeItem(k));
   try { await api.signOut(); } catch (e) {}
   S.user = null; S.role = { kind: "visitor" };
   lastRoute = ""; location.hash = "#/"; route();
@@ -420,7 +405,8 @@ function makers() {
   });
   return Array.from(by.values());
 }
-function devLabel(m) { const p = m.uid && S.profiles[m.uid]; return (p && p.nick) || m.name; }
+/* 12차: 개발자는 늘 학번_이름 (관리자 '이름 맞추기' 뒤 카드 이름 = 학번_이름). 프로필이 먼저 바뀌었으면 그쪽을 쓴다 */
+function devLabel(m) { const p = m.uid && S.profiles[m.uid]; return (p && isDevTag(p.nick) ? p.nick : "") || m.name || "개발자"; }
 function devAvatar(uid, name) { const p = uid && S.profiles[uid]; return (p && p.avatar) || (uid || name || "x"); }
 async function loadProfiles(uids) {
   const need = Array.from(new Set(uids.filter((u) => u && !(u in S.profiles))));
@@ -440,7 +426,7 @@ function cardHtml(g, i = 0) {
       <img class="gc-icon" src="${safeImg(g.icon)}" alt="" width="56" height="56" loading="lazy" decoding="async">
       <span class="gc-text"><span class="gc-title">${esc(g.title)}</span><span class="gc-tag">${esc(g.tagline || "")}</span></span>
     </span>
-    <span class="gc-foot"><span class="gc-dev">${avatarHtml(devAvatar(g.devUid, g.devName), { size: 22 })}<span>${esc(devLabel({ uid: g.devUid, name: g.devName }))}</span></span>
+    <span class="gc-foot"><span class="gc-dev">${avatarHtml(devAvatar(g.devUid, g.devName), { size: 22 })}<span class="dev-name">${esc(devLabel({ uid: g.devUid, name: g.devName }))}</span></span>
       ${a ? `<span class="stars">${icon("star", "fill")}<span class="num">${a}</span><span class="cnt num">(${nf.format(st.count)})</span></span>` : `<span class="gc-new">새 게임</span>`}</span>
   </a>`;
 }
@@ -503,6 +489,7 @@ function homeView() {
   app.innerHTML = header() + `<main id="main" class="home">
     <section class="hero" aria-label="소개"><div class="wrap hero-grid">
       <div class="hero-copy">
+        ${S.cfg && S.cfg.playMode === "all" && S.cfg.phase !== "open" ? `<p class="beta-pill">${icon("sparkle")}<span><b>공개 베타</b> · 로그인 없이 누구나 플레이하고 평가할 수 있어요 · 🎧 소리를 켜 주세요</span></p>` : ""}
         <h1 class="hero-h">${splitWords(welcome)}</h1>
         <p class="hero-sub">${esc(sub)}</p>
         <dl class="hero-stats">
@@ -539,7 +526,7 @@ function homeView() {
   revealOnScroll(app);
   loadProfiles(ms_.map((m) => m.uid)).then(() => {
     const row = $("[data-makers]", app); if (row) row.innerHTML = makerItems(makers());
-    $$(".gcard", app).forEach((c) => { const g = gameById(c.dataset.gid); const dv = $(".gc-dev", c); if (g && dv) dv.innerHTML = avatarHtml(devAvatar(g.devUid, g.devName), { size: 22 }) + `<span>${esc(devLabel({ uid: g.devUid, name: g.devName }))}</span>`; });
+    $$(".gcard", app).forEach((c) => { const g = gameById(c.dataset.gid); const dv = $(".gc-dev", c); if (g && dv) dv.innerHTML = avatarHtml(devAvatar(g.devUid, g.devName), { size: 22 }) + `<span class="dev-name">${esc(devLabel({ uid: g.devUid, name: g.devName }))}</span>`; });
   });
 }
 function afterHome() {
@@ -803,6 +790,7 @@ function detailView(gid, rid) {
           <ul class="d-meta">
             <li><b class="num">${a || "–"}</b><span>${a ? `${starRow(rs.sum / rs.count)}<span class="num">${nf.format(rs.count)}명</span>` : rvX ? "별점은 나중에 공개돼요" : "아직 별점 없음"}</span></li>
             ${t ? `<li><b>${icon("clock")}</b><span>${esc(t)}</span></li>` : ""}
+            <li><b>${icon("volume")}</b><span>소리 있음 · 이어폰 추천</span></li>
             ${(rule.two && (!S.feat.rankOn || rOff)) || (S.feat.rankOn && !rankShow()) ? "" : `<li><b>${icon("trophy")}</b><span>${st.best != null && !rule.two ? `<span class="num">${esc(scoreText(st.best, rule))}</span> · ${esc(st.bestNick || "익명")}` : "아직 기록 없음"}</span></li>`}
           </ul>
           <div class="play-row">${playButton()}<button class="btn" data-share>${icon("copy")}<span>${navigator.share && coarse() ? "공유" : "링크 복사"}</span></button></div>
@@ -828,7 +816,7 @@ function detailView(gid, rid) {
       </div>
       <aside class="d-side">
         <div class="card side-card"><h2>만든 사람</h2>
-          <div class="maker-card">${avatarHtml(devAvatar(g.devUid, g.devName), { size: 56 })}<div><b data-devnick>${esc(devName)}</b><p data-devbio>${esc((g.devUid && S.profiles[g.devUid] && S.profiles[g.devUid].bio) || "")}</p></div></div>
+          <div class="maker-card">${avatarHtml(devAvatar(g.devUid, g.devName), { size: 56 })}<div><b data-devnick class="dev-name">${esc(devName)}</b>${devBadge(true)}<p data-devbio>${esc((g.devUid && S.profiles[g.devUid] && S.profiles[g.devUid].bio) || "")}</p></div></div>
           ${more.length ? `<p class="side-k">이 개발자의 다른 게임${more.length > 3 ? ` <small class="num">${more.length}개</small>` : ""}</p><ul class="mini">${more.slice(0, 3).map((x) => `<li><a href="#/g/${encodeURIComponent(x.id)}"><img src="${safeImg(x.icon)}" alt="" width="40" height="40"><span>${esc(x.title)}</span></a></li>`).join("")}</ul>` : ""}
           ${g.devUid ? `<a class="btn sm soft" href="#/dev/${encodeURIComponent(g.devUid)}">${icon("user")}프로필 보기</a>` : ""}
         </div>
@@ -856,8 +844,8 @@ function detailView(gid, rid) {
   stickySide($(".d-side", main));
   if (g.devUid) loadProfiles([g.devUid]).then(() => {
     const p = S.profiles[g.devUid]; if (!p || !document.contains(main)) return;
-    $$(".dev-link", main).forEach((el) => { el.outerHTML = devLink(g, p.nick || g.devName, 28); });
-    const mc = $(".maker-card", main); if (mc) mc.innerHTML = `${avatarHtml(p.avatar, { size: 56 })}<div><b>${esc(p.nick || g.devName)}</b><p>${esc(p.bio || "")}</p></div>`;
+    $$(".dev-link", main).forEach((el) => { el.outerHTML = devLink(g, devLabel({ uid: g.devUid, name: g.devName }), 28); });
+    const mc = $(".maker-card", main); if (mc) mc.innerHTML = `${avatarHtml(p.avatar, { size: 56 })}<div><b class="dev-name">${esc(devLabel({ uid: g.devUid, name: g.devName }))}</b>${devBadge(true)}<p>${esc(p.bio || "")}</p></div>`;
   });
   // 그림: 대표 화면 + 플레이 화면
   api.media(gid).then((m) => {
@@ -920,7 +908,7 @@ function controlsHtml(g) {
   return esc(ks.map((k) => CONTROL[k].l).join(", "));
 }
 function devLink(g, name, size) {
-  const inner = `${avatarHtml(devAvatar(g.devUid, g.devName), { size })}<span>${esc(name)}</span><span class="dl-k">개발자</span>`;
+  const inner = `${avatarHtml(devAvatar(g.devUid, g.devName), { size })}<span class="dev-name">${esc(name)}</span>${devBadge(true)}`;
   return g.devUid ? `<a class="dev-link" href="#/dev/${encodeURIComponent(g.devUid)}">${inner}${icon("right")}</a>` : `<span class="dev-link">${inner}</span>`;
 }
 function ratingSummary(st) {
@@ -978,10 +966,10 @@ function tagSummary(list, main) {
 function reviewHtml(r, g, mine) {
   const rp = r.reply && r.reply.text, seeTime = mine || isAdmin();
   return `<li class="review" data-rid="${esc(r.id)}" id="rv-${esc(r.id)}">
-    <div class="rv-top"><span class="rv-nick">${esc(r.nick || "익명")}</span>${starRow(r.stars)}${seeTime ? `<span class="rv-time">${esc(relTime(r.at))}</span>` : ""}</div>
+    <div class="rv-top"><span class="rv-nick${r.dev ? " is-dev" : ""}">${esc(r.nick || "익명")}${r.dev ? devBadge(true) : ""}</span>${starRow(r.stars)}${seeTime ? `<span class="rv-time">${esc(relTime(r.at))}</span>` : ""}</div>
     ${tagsHtml(r.tags)}
     ${r.text ? `<p class="rv-text">${esc(r.text)}</p>` : (r.tags || []).length ? "" : `<p class="rv-text muted">별점만 남겼어요</p>`}
-    ${rp ? `<div class="rv-reply">${avatarHtml(devAvatar(g.devUid, g.devName), { size: 26 })}<div><span class="rv-dev">${esc(devLabel({ uid: g.devUid, name: g.devName }))}<span class="dl-k">개발자</span>${seeTime ? `<span class="rv-time">${esc(relTime(r.reply.at))}</span>` : ""}</span><p>${esc(r.reply.text)}</p></div></div>` : ""}
+    ${rp ? `<div class="rv-reply">${avatarHtml(devAvatar(g.devUid, g.devName), { size: 26 })}<div><span class="rv-dev"><span class="dev-name">${esc(devLabel({ uid: g.devUid, name: g.devName }))}</span>${devBadge(true)}${seeTime ? `<span class="rv-time">${esc(relTime(r.reply.at))}</span>` : ""}</span><p>${esc(r.reply.text)}</p></div></div>` : ""}
     ${mine ? `<div class="rv-acts"><button class="linkbtn" data-reply>${icon("reply")}${rp ? "답글 고치기" : "답글 달기"}</button></div>` : ""}
   </li>`;
 }
@@ -1064,7 +1052,7 @@ function profileView(uid) {
   dropNotice();
   const mine = games().filter((g) => g.devUid === uid);
   const p = S.profiles[uid];
-  const name = (p && p.nick) || (mine[0] && mine[0].devName) || "개발자";
+  const name = devLabel({ uid, name: mine[0] && mine[0].devName });
   if (!p && !mine.length) { app.innerHTML = header() + `<main id="main" class="wrap">${emptyBox("user", "찾는 개발자가 없어요", "주소를 다시 확인해 주세요.")}<p style="text-align:center"><a class="btn" href="#/">${icon("back")}홈으로</a></p></main>` + footer(); return; }
   const rated = mine.map((g) => rstat(g.id)).filter((s) => s && s.count);
   const cnt = rated.reduce((n, s) => n + s.count, 0), sum = rated.reduce((n, s) => n + s.sum, 0);
@@ -1184,8 +1172,6 @@ async function startPlayView(gid) {
     const html = await api.file(gid);
     if (!S.play || S.play.stage !== stage) return;
     S.play.pid = pid;
-    const seat = Number(sessionStorage.getItem("ks-seat-on")) || 0;
-    if (seat) ops.seatGame(seat, gid).catch(() => {});
     const host = stage.lastElementChild; host.innerHTML = "";
     const P = S.play;
     P.runner = mountGame(host, html, {
@@ -1227,24 +1213,30 @@ async function finishPlay(fromNav) {
   route();
 }
 /* 랭킹 기록: 점수가 남은 판은 모두 기록하고, 지금 몇 등인지 확인한다. 추가 간식 대상이면 안내 부원 화면에 올린다 */
+/* 12차 규칙을 게시하기 전에는 닉네임이 8자까지라서 학번_이름 대신 이름만 */
+const oldNick = (tag) => cleanName(String(tag).split("_")[1] || "").slice(0, LIMITS.nick);
 async function recordRun(gid, pid, score, score2) {
-  // 발표회 날(컴퓨터실 모드): 입장한 사람 + '개발자 계정으로 플레이 허용'일 때의 개발자 계정만 랭킹에 넣는다 (관리자 계정은 넣지 않음)
-  const devRun = mode() === "lab" && !entered() && isDev() && !!S.feat.devPlay && S.user && !S.user.isAnonymous;
-  if (mode() === "lab" && !entered() && !devRun) return null;
-  if (rankIsOff(gid)) return null; // 관리자가 껐거나 1·2·3등 동점으로 저절로 꺼졌다 (도장은 그대로)
+  // 발표회 날(컴퓨터실 모드): 입장한 사람 + '개발자 계정으로 플레이 허용'일 때의 개발자 계정만 랭킹에 넣는다
+  // 공개 베타·모두에게 공개: 누구나 (같은 브라우저는 한 사람으로 본다). 관리자 계정 기록은 넣지 않는다
+  if (isAdmin()) return null;
+  const lab = mode() === "lab";
+  const devRun = lab && !entered() && isDev() && !!S.feat.devPlay && S.user && !S.user.isAnonymous;
+  if (lab && !entered() && !devRun) return null;
+  if (rankIsOff(gid)) return null; // 관리자가 껐거나 1·2·3등 동점으로 저절로 꺼졌다
   try {
     const g = S.catalog[gid] || {}, rule = g.scoreRule || { better: "high" };
-    const who = devRun ? await whoKey("dev" + (S.role.sn || S.user.uid), "") : sessionStorage.getItem("ks-who") || "", seat = devRun ? 0 : Number(sessionStorage.getItem("ks-seat-on")) || 0;
-    await ops.addRun(gid, pid, { score, score2, rule, who, seat });
+    const signed = S.user && !S.user.isAnonymous && isDev();
+    const who = signed ? await whoKey("dev" + (S.role.sn || S.user.uid), "") : entered() ? sessionStorage.getItem("ks-who") || "" : await whoKey("anon" + ((S.user && S.user.uid) || ""), "");
+    const devNick = signed ? myTag() : entered() ? gateTag() : "";
+    await ops.addRun(gid, pid, { score, score2, rule, who, seat: 0, nick: devNick, dev: !!devNick }).catch((e) => {
+      if (devNick && e && e.code === "permission-denied") return ops.addRun(gid, pid, { score, score2, rule, who, seat: 0, nick: oldNick(devNick) }); // 12차 규칙 게시 전: 이름만
+      throw e;
+    });
     const top = rankList(await ops.runs(gid, rule, 60), rule, 10, S.feat.rankDup), me = top.find((x) => x.id === pid);
-    if (tiedTop(top.slice(0, 3), rule)) { S.autoOff[gid] = true; return null; } // 이번 기록으로 1·2·3등이 모두 같아졌다 → 랭킹 꺼짐, 랭킹 간식 없음
+    if (tiedTop(top.slice(0, 3), rule)) { S.autoOff[gid] = true; return null; } // 이번 기록으로 1·2·3등이 모두 같아졌다 → 랭킹 꺼짐
     const rank = me ? me.rank : 0;
     if (S.lastDone && S.lastDone.gid === gid) S.lastDone.rank = rank;
-    let reward = false;
-    if (rank && S.feat.rankOn && entered() && S.feat.rewardTop && rank <= S.feat.rewardTop) {
-      try { await ops.addReward(pid, { gid, rank, score, score2: rule.two ? (score2 == null ? null : score2) : undefined, who, seat }); reward = true; } catch (e) {}
-    }
-    return { rank, reward, seat };
+    return { rank, reward: false, seat: 0, nick: devNick, dev: !!devNick, score: runText({ score, score2 }, rule) };
   } catch (e) { return null; }
 }
 /* ---------- 기록 완료 창 (7차) ----------
@@ -1350,9 +1342,10 @@ async function afterView(pid) {
     b.addEventListener("click", () => { busy(b, true, "잠시만요…"); afterDone(false); });
     return;
   }
+  const devNick = S.user && !S.user.isAnonymous && isDev() ? myTag() : entered() ? gateTag() : "";
   const record = !S.feat.rankOn && !rule.two && L.score != null && (st.best == null || (scoreItem(rule).better === "low" ? L.score < st.best : L.score > st.best));
   app.innerHTML = header() + `<main class="after" id="main"><form class="after-card card" novalidate>
-    <div class="after-head"><img src="${safeImg(g.icon)}" alt="" width="64" height="64"><div><h1>${esc(g.title || "게임")}, 어땠나요?</h1><p>별점과 짧은 평가는 꼭, 한줄평과 닉네임은 원하면 남겨요</p></div></div>
+    <div class="after-head"><img src="${safeImg(g.icon)}" alt="" width="64" height="64"><div><h1>${esc(g.title || "게임")}, 어땠나요?</h1><p>별점과 짧은 평가는 꼭, ${devNick ? "한줄평은" : "한줄평과 닉네임은"} 원하면 남겨요</p></div></div>
     ${L.score != null ? `<div class="result"><span>이번 기록</span><b class="num" data-score>${esc(scoreText(L.score, rule, L.score2))}</b></div>` : ""}
     ${record ? `<div class="record" role="status"><span class="confetti" aria-hidden="true">${Array.from({ length: 14 }, (_, k) => `<i style="--k:${k}"></i>`).join("")}</span><strong>새 기록! 지금 1등이에요</strong><span>별점을 남기면 랭킹에 올라가요. 안내하는 부원에게 화면을 보여 주세요.</span></div>` : ""}
     ${S.feat.rankOn && L.rankP ? `<div data-rankbox aria-live="polite"></div>` : ""}
@@ -1361,8 +1354,9 @@ async function afterView(pid) {
     <fieldset class="tag-pick" data-tags disabled><legend><span data-tlabel>어떤 점이 좋았나요?</span> <small class="req">필수 · 1~3개</small></legend>
       <div class="tag-row" data-trow>${tagButtons("good")}</div><p class="tag-hint" data-thint>별을 먼저 눌러 주세요</p></fieldset>
     <label class="field"><span>한줄평 <small>선택</small></span><textarea class="textarea" name="text" maxlength="${LIMITS.review}" rows="2" placeholder="예: 은행잎 피하는 게 생각보다 짜릿해요!"></textarea><span class="counter num" data-cnt>0 / ${LIMITS.review}</span></label>
-    <label class="field"><span>닉네임 <small>선택 · 8자까지 · 한글·영어·숫자와 _ - · (띄어쓰기 안 돼요)</small></span><input class="input" name="nick" maxlength="${LIMITS.nick}" autocomplete="off" spellcheck="false" placeholder="예: 은행잎장인"></label>
-    <p class="note">${icon("shield")}<span>학번과 이름은 표시되지 않으니 안심하세요. 닉네임을 비우면 익명으로 올라가요. 개발자가 답글을 달 수도 있어요.</span></p>
+    ${devNick ? `<div class="field dev-as"><span>이렇게 보여요</span><p class="dev-as-row"><b class="dev-name">${esc(devNick)}</b>${devBadge(true)}</p><small>동아리 개발자는 닉네임 대신 학번_이름과 개발자 표시가 보여요.</small></div>`
+      : `<label class="field"><span>닉네임 <small>선택 · 8자까지 · 한글·영어·숫자와 _ - · (띄어쓰기 안 돼요)</small></span><input class="input" name="nick" maxlength="${LIMITS.nick}" autocomplete="off" spellcheck="false" placeholder="예: 은행잎장인"></label>
+    <p class="note">${icon("shield")}<span>${entered() ? "학번과 이름은 표시되지 않으니 안심하세요. " : ""}닉네임을 비우면 익명으로 올라가요. 개발자가 답글을 달 수도 있어요.</span></p>`}
     <p class="err" role="alert" hidden></p>
     <div class="acts"><button class="btn primary big" type="submit">${icon("check")}<span>올리기</span></button></div>
   </form></main>`;
@@ -1388,18 +1382,20 @@ async function afterView(pid) {
     if (!reduced()) { b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }
   });
   const swear = (el) => { el.classList.toggle("bad", hasBad(el.value)); };
-  f.text.addEventListener("input", () => swear(f.text)); f.nick.addEventListener("input", () => swear(f.nick));
+  f.text.addEventListener("input", () => swear(f.text)); if (f.nick) f.nick.addEventListener("input", () => swear(f.nick));
   $(".rate", f).addEventListener("mouseover", (e) => { const l = e.target.closest("label"); if (l) paint(Number(l.dataset.n)); });
   $(".rate", f).addEventListener("mouseleave", () => paint(stars));
   f.text.addEventListener("input", () => { $("[data-cnt]", f).textContent = f.text.value.length + " / " + LIMITS.review; });
-  f.nick.addEventListener("input", () => f.nick.classList.toggle("bad", !!nickErr(f.nick.value.trim())));
+  if (f.nick) f.nick.addEventListener("input", () => f.nick.classList.toggle("bad", !!nickErr(f.nick.value.trim())));
   if (S.feat.rankOn && L.rankP) L.rankP.then((res) => {
     const box = $("[data-rankbox]", f); if (!box || !res || !res.rank) return;
     const n = res.rank;
-    if (n <= 3) SFX.play("record");
     box.outerHTML = `<div class="record${n > 1 ? " minor" : ""}" role="status">${n <= 3 && !reduced() ? `<span class="confetti" aria-hidden="true">${Array.from({ length: n === 1 ? 14 : 8 }, (_, k) => `<i style="--k:${k}"></i>`).join("")}</span>` : ""}
       <strong>${n === 1 ? "새 기록! 이 게임 1등이에요" : `랭킹 ${n}등에 올랐어요!`}</strong>
-      <span>${res.reward ? `나갈 때 안내하는 부원에게 이 화면을 보여 주세요. <b>추가 간식</b>을 받아요${res.seat ? ` (${res.seat}번 자리)` : ""}.` : "닉네임을 남기면 랭킹에 닉네임이 보여요."}</span></div>`;
+      <span>${res.dev ? "개발자 표시와 함께 랭킹에 올라가요." : "닉네임을 남기면 랭킹에 닉네임이 보여요."}</span></div>`;
+    // 12차: 1~3등이면 전광판과 같은 '새로운 랭커 등장' 연출을 이 화면에서 바로 (누르면 건너뜀)
+    if (n <= 3 && rankShow() && parse().a === "after") rankCelebrate(g, res);
+    else if (n <= 3) SFX.play("record");
   });
   f.addEventListener("submit", async (e) => {
     e.preventDefault(); err.hidden = true;
@@ -1407,13 +1403,14 @@ async function afterView(pid) {
     if (!stars) return stop("별점을 골라 주세요.", $(".rate input", f));
     if (!tags.length) { tbox.classList.add("bad"); return stop("짧은 평가를 1개 이상 골라 주세요.", $("[data-tag]", tbox)); }
     if (hasBad(f.text.value)) return stop(BAD_MSG, f.text);
-    const nErr = nickErr(f.nick.value.trim());
+    const nErr = f.nick ? nickErr(f.nick.value.trim()) : "";
     if (nErr) return stop(nErr, f.nick);
-    let nick = f.nick.value.trim().slice(0, LIMITS.nick);
+    let nick = devNick || (f.nick ? f.nick.value.trim().slice(0, LIMITS.nick) : "");
     const btn = $("button[type=submit]", f); busy(btn, true, "올리는 중…");
     try {
-      const res = await api.review({ pid: L.pid, gid: L.gid, stars, text: f.text.value.trim().slice(0, LIMITS.review), nick, score: L.score, rule, tags });
-      if (nick && L.rankP) {
+      const base = { pid: L.pid, gid: L.gid, stars, text: f.text.value.trim().slice(0, LIMITS.review), nick, score: L.score, rule, tags };
+      const res = await api.review({ ...base, dev: !!devNick }).catch((e1) => { if (devNick && e1 && e1.code === "permission-denied") return api.review({ ...base, nick: oldNick(devNick) }); throw e1; }); // 12차 규칙 게시 전: 이름만
+      if (nick && !devNick && L.rankP) {
         const rr = await L.rankP;
         if (rr) { await ops.runNick(L.gid, L.pid, nick).catch(() => {}); if (rr.reward) await ops.rewardNick(L.pid, nick).catch(() => {}); }
       }
@@ -1423,12 +1420,32 @@ async function afterView(pid) {
     } catch (ex) { busy(btn, false); err.textContent = "올리지 못했어요. 잠시 뒤 다시 눌러 주세요."; err.hidden = false; }
   });
 }
+/* 플레이 직후 랭킹 1~3등: 전광판(rank.js)과 같은 연출을 화면 전체에. 누르거나 Esc를 누르면 바로 닫힌다 */
+function rankCelebrate(g, res) {
+  if (reduced()) { SFX.play("record"); return; }
+  const host = document.createElement("div");
+  host.className = "after-cut"; host.setAttribute("role", "status"); host.setAttribute("aria-label", `축하해요! 랭킹 ${res.rank}등`);
+  host.innerHTML = `<button type="button" class="after-cut-skip btn sm ghost">${icon("close")}<span>닫기</span></button>`;
+  document.body.appendChild(host);
+  const sound = S.feat.sfx !== false && SFX.pref();
+  let stop = null, done = false;
+  const close = () => { if (done) return; done = true; try { stop && stop(); } catch (e) {} host.classList.add("leave"); setTimeout(() => host.remove(), 320); document.removeEventListener("keydown", onKey, true); };
+  const onKey = (e) => { if (e.key === "Escape" || e.key === "Enter" || e.key === " ") { e.preventDefault(); close(); } };
+  try { stop = rankerCut(host, { icon: safeImg(g.icon), title: esc(g.title || ""), rank: res.rank, nick: esc(res.nick || "나") + (res.dev ? " · 개발자" : ""), score: esc(res.score || ""), seat: 0 }, sound); }
+  catch (e) { host.remove(); SFX.play("record"); return; }
+  if (!sound) SFX.play("record");
+  requestAnimationFrame(() => host.classList.add("in"));
+  host.addEventListener("click", close);
+  document.addEventListener("keydown", onKey, true);
+  setTimeout(close, (RANK_LEN[Math.min(3, res.rank)] || 6000) + 400);
+  window.addEventListener("hashchange", close, { once: true });
+}
 function tagButtons(group) { return REVIEW_TAGS[group].map(([k, l]) => `<button type="button" class="tag-btn" data-tag="${k}" aria-pressed="false">${esc(l)}</button>`).join(""); }
 async function afterDone(sent) {
   const gid = S.last && S.last.gid, pid = S.last && S.last.pid;
   S.last = null;
   if (sent) { try { S.stats = await api.stats(); } catch (e) {} }
-  if (mode() === "lab" && entered()) { const done = S.lastDone && { ...S.lastDone }, seat = Number(sessionStorage.getItem("ks-seat-on")) || mySeat(); await endSession(); byeScreen(done, seat); return; }
+  if (mode() === "lab" && entered()) { const done = S.lastDone && { ...S.lastDone }; await endSession(); byeScreen(done, 0); return; }
   // 그 외에는 방금 한 게임의 상세 화면으로 (내가 쓴 한줄평이 보이게)
   lastRoute = ""; location.replace(gid ? "#/g/" + encodeURIComponent(gid) + (sent ? "/" + encodeURIComponent(pid) : "") : "#/"); route();
 }
@@ -1459,25 +1476,6 @@ function byeScreen(done, seat) {
   paintN();
   const tick = setInterval(() => { n -= 1; if (n < 0) { close(); return; } paintN(); }, 1000);
 }
-
-/* 기기 점검: 좌석 PC가 켜져 있고 자리 번호가 남아 있는지 1분마다 알린다 (운영 화면 '준비 점검'에서 봄) */
-let lastPing = 0;
-function pingSeat() {
-  const n = mySeat();
-  if (!n || !S.feat.seatOn || !S.cfg || !S.cfg.siteOpen || document.hidden || Date.now() - lastPing < 35000) return;
-  lastPing = Date.now();
-  checkSeatLink().then((v) => {
-    if (v === "cleared") { seatCleared(); return; }
-    ops.ping(String(n)).catch(() => {});
-  });
-}
-/* 관리자가 이 컴퓨터의 자리 연결을 풀었다: 자리 번호가 지워졌다고 알린다 (입장한 사람은 그대로 계속) */
-function seatCleared() {
-  toast("이 컴퓨터의 자리 연결이 풀렸어요. 운영 부원이 자리 번호를 다시 정해 주세요.", true);
-  $$(".seat-chip").forEach((x) => x.remove());
-}
-setInterval(pingSeat, 60000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(pingSeat, 1500); });
 
 /* ---------- 인터넷 연결 끊김 알림 ---------- */
 function netState() {

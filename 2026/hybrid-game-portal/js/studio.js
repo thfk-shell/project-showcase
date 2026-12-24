@@ -3,7 +3,7 @@ import {
   $, $$, esc, safeImg, icon, LIMITS, MENU_URL, PLAY_TIMES, nf, when, relTime, starRow, avatarHtml, avg, ms, countUp,
   toast, openDialog, confirmBox, copyText, busy, db, auth, TS, media, readGameFile, scanHtml, mountGame, scoreText,
   scoreItem, ruleSteps, SCORE_UNITS, sigHash, catalogEntry, cardMedia, devHash, autoPubOn, AUTO_PUB_END,
-  AV_PARTS, AV_RE, avKey, avParts, randomAvatar, hasBad, BAD_MSG, nickErr, stickySide, CONTROL
+  AV_PARTS, AV_RE, avKey, avParts, randomAvatar, hasBad, BAD_MSG, nickErr, stickySide, CONTROL, devTag, cleanName, devBadge
 } from "./lib.js";
 
 const ADMIN_SN = "00000";
@@ -28,7 +28,9 @@ export function render(app, ctx) {
   const lockAt = S.cfg && S.cfg.devLockAt && S.cfg.devLockAt.toDate ? S.cfg.devLockAt.toDate() : null;
   const locked = !isAdmin && (!lockAt || Date.now() >= lockAt.getTime());
   const closed = !isAdmin && !(S.cfg && S.cfg.siteOpen);
-  const c = { S, isAdmin, mySn, uid, locked: locked || closed, lockAt, closed, shell, ctx };
+  // 12차: 개발자는 늘 학번_이름 (기획자 등록 이름 → 학교 구글 계정 이름)
+  const myTag = isAdmin ? "관리자" : devTag(mySn, cleanName(S.role.name) || cleanName(S.user.displayName));
+  const c = { S, isAdmin, mySn, uid, locked: locked || closed, lockAt, closed, shell, ctx, myTag, named: isAdmin || /_/.test(myTag) };
   if (!r.b) return listView(c);
   if (r.b === "comments") return commentsView(c);
   if (r.b === "profile") return profileEdit(c);
@@ -60,7 +62,10 @@ function statusBadge(g) {
 }
 async function myProfile(c) {
   if (!(c.uid in c.S.profiles)) { try { c.S.profiles[c.uid] = await c.ctx.api.profile(c.uid); } catch (e) { c.S.profiles[c.uid] = null; } }
-  return c.S.profiles[c.uid];
+  const p = c.S.profiles[c.uid];
+  // 12차: 예전 닉네임으로 저장된 프로필은 학번_이름으로 저절로 바꾼다 (캐릭터·소개는 그대로)
+  if (p && !c.isAdmin && c.named && p.nick !== c.myTag) { try { await c.ctx.api.saveProfile(c.uid, { ...p, nick: c.myTag }); p.nick = c.myTag; } catch (e) {} }
+  return p;
 }
 
 /* ---------- 내 게임 (현황판) ---------- */
@@ -69,14 +74,14 @@ async function listView(c) {
   c.shell(`<div class="console-head"><div><h1>개발자 스튜디오</h1><p>${c.isAdmin ? "관리자 테스트 게임과 대신 올리는 게임을 관리해요." : (autoPub(c) ? "내 게임을 올리고, 받은 별점과 한줄평을 확인해요. 12월 27일(일)까지는 '공개하기'로 바로 올라가요." : "내 게임을 올리고, 받은 별점과 한줄평을 확인해요. 공개는 기획자가 확인한 뒤에 돼요.")}</p></div><span class="grow"></span>
     ${c.locked ? "" : `<a class="btn primary" href="#/studio/new">${icon("plus")}새 게임 만들기</a>`}</div>
     ${tabs("list", c)}
-    <a class="me-card card" href="#/studio/profile">${avatarHtml(p ? p.avatar : c.uid, { size: 64 })}<div><span class="me-k">내 프로필</span><b>${esc((p && p.nick) || "아직 프로필이 없어요")}</b><span>${esc((p && p.bio) || "프로필 그림과 닉네임을 정하면 게임 카드와 '만든 사람들'에 보여요.")}</span></div><span class="btn sm soft">${icon("edit")}${p ? "꾸미기" : "만들기"}</span></a>
+    <a class="me-card card" href="#/studio/profile">${avatarHtml(p ? p.avatar : c.uid, { size: 64 })}<div><span class="me-k">내 프로필</span><b class="dev-name">${esc(c.myTag)}</b><span>${esc((p && p.bio) || "프로필 그림과 닉네임을 정하면 게임 카드와 '만든 사람들'에 보여요.")}</span></div><span class="btn sm soft">${icon("edit")}${p ? "꾸미기" : "만들기"}</span></a>
     <p class="note ${c.locked ? "warn" : ""}">${icon(c.locked ? "alert" : "clock")}<span>${esc(lockText(c))}</span></p>
     <p class="note">${icon("info")}<span><b>발표회 날(12월 30일)에는 개발자도 컴퓨터실 입장 화면에서 학번·이름·입장 코드를 넣고 들어가요.</b> 개발자 계정으로는 구경만 할 수 있고, 플레이 기록은 랭킹에 들어가지 않아요.</span></p>
     <h2 class="st-h">${icon("pad")}내 게임</h2>
     <ul class="dash" data-list><li class="dash-card card skel" style="height:180px"></li></ul>
     <div class="cols" style="margin-top:26px">
       <div class="card panel"><h2>${icon("book")}처음이라면</h2><ol style="margin:0;padding-left:20px;display:grid;gap:6px;color:var(--ink-2)"><li><a href="${MENU_URL}" target="_blank" rel="noopener noreferrer">게임 형식 메뉴판</a>에서 프롬프트를 만들어 AI로 게임을 만들어요.</li><li>"새 게임 만들기"에서 아이콘, 대표 이미지, 게임 파일을 올려요.</li><li>"미리 해 보기"로 점수가 잘 기록되는지 확인해요.</li><li>${autoPub(c) ? '"공개하기"를 누르면 바로 올라가요 (12월 27일 일요일까지).' : '"검토 요청"을 누르면 기획자가 확인하고 공개해요.'}</li></ol></div>
-      <div class="card panel"><h2>${icon("shield")}지켜 주세요</h2><ul style="margin:0;padding-left:20px;display:grid;gap:6px;color:var(--ink-2)"><li>게임에 소리를 넣어도 되지만, 발표회 날 컴퓨터실 PC는 소리가 꺼져 있어서 들리지 않아요. 소리 없이도 재밌게 만들어요.</li><li>한 판은 1~3분, 길어도 5분. 편집기에서 '한 판 시간'을 꼭 골라요.</li><li>게임이 끝나면 sendScoreToClub(점수)를 한 번 불러요.</li><li>조작 방법(쓰는 키·마우스)을 편집기에 자세히 적어요.</li><li>이름·학번 같은 개인정보, 비속어는 게임·닉네임·답글에 넣지 않아요.</li></ul></div>
+      <div class="card panel"><h2>${icon("shield")}지켜 주세요</h2><ul style="margin:0;padding-left:20px;display:grid;gap:6px;color:var(--ink-2)"><li><b>게임에 소리(효과음·배경음)를 꼭 넣어요.</b> 발표회 날 컴퓨터실에는 이어폰·헤드셋이 있어요.</li><li>한 판은 1~3분, 길어도 5분. 편집기에서 '한 판 시간'을 꼭 골라요.</li><li>게임이 끝나면 sendScoreToClub(점수)를 한 번 불러요.</li><li>조작 방법(쓰는 키·마우스)을 편집기에 자세히 적어요.</li><li>이름·학번 같은 개인정보, 비속어는 게임·닉네임·답글에 넣지 않아요.</li></ul></div>
     </div>`);
   try {
     const qs = c.isAdmin ? await db.collection("portal_games").get() : await db.collection("portal_games").where("devSn", "==", c.mySn).get();
@@ -195,9 +200,9 @@ async function profileEdit(c) {
       </div>
       <div style="display:grid;gap:16px;align-content:start">
         <div class="card panel"><h2>${icon("edit")}소개</h2>
-          <label class="field"><span>닉네임 * <small>게임 카드의 '만든 사람'에 보여요 · 8자까지 · 한글·영어·숫자와 _ - · (띄어쓰기 안 돼요)</small></span><input class="input" name="nick" maxlength="${LIMITS.nick}" value="${esc(p.nick || "")}" placeholder="예: 동아" autocomplete="off" required></label>
+          <div class="field dev-as"><span>표시 이름 <small>개발자는 학번_이름으로 고정돼요 (선생님 결정)</small></span><p class="dev-as-row"><b class="dev-name">${esc(c.myTag)}</b>${devBadge(true)}</p>${c.named ? "" : `<small>이름이 아직 등록되지 않아 학번만 보여요. 기획자에게 이름 등록을 부탁해 주세요.</small>`}<input type="hidden" name="nick" value="${esc(c.myTag)}"></div>
           <label class="field"><span>한 줄 소개 <small>선택</small></span><input class="input" name="bio" maxlength="${LIMITS.bio}" value="${esc(p.bio || "")}" placeholder="예: 피하기 게임을 좋아하는 개발자" autocomplete="off"></label>
-          <p class="mini-hint">실명 대신 닉네임을 추천해요. 비속어는 쓸 수 없어요.</p>
+          <p class="mini-hint">게임 카드·답글·랭킹에 학번_이름과 반짝이는 개발자 표시가 함께 보여요. 프로필 캐릭터와 한 줄 소개는 자유롭게 꾸며요. 비속어는 쓸 수 없어요.</p>
           <button class="btn primary" type="submit">${icon("check")}저장</button>
         </div>
         <div class="card panel"><h2>${icon("eye")}미리 보기</h2><div class="prof-prev" data-prev></div></div>
@@ -215,9 +220,9 @@ async function profileEdit(c) {
   };
   const prev = () => {
     const nick = f.nick.value.trim() || "닉네임", bio = f.bio.value.trim();
-    $("[data-prev]").innerHTML = `<div class="maker-card">${avatarHtml(key(), { size: 64 })}<div><b>${esc(nick)}</b><p>${esc(bio || "한 줄 소개가 여기에 보여요")}</p></div></div>
-      <span class="gc-dev">${avatarHtml(key(), { size: 22 })}<span>${esc(nick)}</span></span>`;
-    f.nick.classList.toggle("bad", !!nickErr(f.nick.value.trim())); f.bio.classList.toggle("bad", hasBad(f.bio.value));
+    $("[data-prev]").innerHTML = `<div class="maker-card">${avatarHtml(key(), { size: 64 })}<div><b class="dev-name">${esc(nick)}</b>${devBadge(true)}<p>${esc(bio || "한 줄 소개가 여기에 보여요")}</p></div></div>
+      <span class="gc-dev">${avatarHtml(key(), { size: 22 })}<span class="dev-name">${esc(nick)}</span></span>`;
+    f.bio.classList.toggle("bad", hasBad(f.bio.value));
   };
   draw();
   f.addEventListener("input", prev);
@@ -230,8 +235,6 @@ async function profileEdit(c) {
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
     const nick = f.nick.value.trim(), bio = f.bio.value.trim().slice(0, LIMITS.bio);
-    if (!nick) { toast("닉네임을 넣어 주세요", true); f.nick.focus(); return; }
-    const nErr = nickErr(nick); if (nErr) { toast(nErr, true); f.nick.focus(); return; }
     if (hasBad(bio)) { toast(BAD_MSG, true); f.bio.focus(); return; }
     const btn = $("button[type=submit]", f); busy(btn, true, "저장하는 중…");
     const avatar = key();
@@ -268,7 +271,7 @@ async function editorView(c, gid) {
   }
   const prof = await myProfile(c);
   // 만든 사람 이름은 프로필 닉네임을 그대로 쓴다 (관리자가 대신 고칠 때는 원래 이름 유지)
-  E.devName = c.isAdmin ? ((E.g && E.g.devName) || "관리자") : ((prof && prof.nick) || "").slice(0, LIMITS.devName);
+  E.devName = c.isAdmin ? ((E.g && E.g.devName) || "관리자") : c.myTag;
   const g = E.g || { title: "", tagline: "", desc: "", howto: "", playTime: "", devName: E.devName, scoreRule: { better: "high", unit: "점", max: 0 }, consent: false, isTest: c.isAdmin };
   const ro = c.locked ? "disabled" : "";
   const req = '<em class="req-star" aria-hidden="true">*</em>';
@@ -278,7 +281,7 @@ async function editorView(c, gid) {
   <form class="editor" novalidate data-form>
     <div style="display:grid;gap:16px">
       <section class="card panel step-sec"><h2><span class="step-n num">1</span>기본 정보</h2>
-        <div class="by-line" data-req="devName">${avatarHtml((prof && prof.avatar) || c.uid, { size: 34 })}<span><small>만든 사람 (내 프로필 닉네임)</small><b>${esc(E.devName || "아직 닉네임이 없어요")}</b></span>${c.isAdmin ? "" : `<a class="btn sm ghost" href="#/studio/profile">${icon("edit")}프로필에서 바꾸기</a>`}</div>
+        <div class="by-line" data-req="devName">${avatarHtml((prof && prof.avatar) || c.uid, { size: 34 })}<span><small>만든 사람 (학번_이름으로 고정)</small><b class="dev-name">${esc(E.devName)}</b>${c.isAdmin ? "" : devBadge(true)}</span>${c.named ? "" : `<small class="mini-hint">이름이 아직 등록되지 않아 학번만 보여요. 기획자에게 이름 등록을 부탁해 주세요.</small>`}</div>
         <label class="field" data-req="title"><span>게임 제목 ${req}</span><input class="input" name="title" maxlength="${LIMITS.title}" value="${esc(g.title)}" placeholder="예: 은행잎 대피 작전" autocomplete="off" ${ro} required></label>
         <label class="field"><span>한 줄 소개 <small>카드에 보여요. 짧고 재밌게</small></span><input class="input" name="tagline" maxlength="${LIMITS.tagline}" value="${esc(g.tagline)}" placeholder="예: 떨어지는 은행잎을 피해 오래 버티기" autocomplete="off" ${ro}></label>
         <label class="field"><span>자세한 게임 소개 <small>상세 화면에 보여요 (최대 ${nf.format(LIMITS.desc)}자)</small></span><textarea class="textarea" name="desc" maxlength="${LIMITS.desc}" rows="5" placeholder="어떤 게임인지, 만들면서 신경 쓴 점, 숨은 재미를 자유롭게 소개해 주세요" ${ro}>${esc(g.desc)}</textarea><span class="counter num" data-desc-cnt>${(g.desc || "").length} / ${LIMITS.desc}</span></label>
@@ -308,8 +311,8 @@ async function editorView(c, gid) {
         <label class="drop">${icon("upload")}<span><b>게임 파일(.html) 올리기</b></span><input type="file" accept=".html,.htm,text/html" data-up="html" ${ro}></label>
         <div data-file-info></div>
       </section>
-      <section class="card panel step-sec"><h2><span class="step-n num">4</span>공개 범위</h2>
-        <label class="check"><input type="checkbox" name="consent" ${g.consent ? "checked" : ""} ${ro}><span>발표회가 끝난 뒤 학교 밖 사람들에게도 이 게임을 공개해도 괜찮아요<br><small style="color:var(--muted);font-weight:500">체크하지 않으면 나중에 전체 공개할 때 목록에서 빠져요.</small></span></label>
+      <section class="card panel step-sec" data-req="sound"><h2><span class="step-n num">4</span>소리 ${req}</h2><p>발표회 날 컴퓨터실에는 이어폰·헤드셋이 있어요. 효과음이나 배경음을 꼭 넣어요.</p>
+        <label class="check"><input type="checkbox" name="sound" ${E.g && E.g.status && E.g.status !== "draft" ? "checked" : ""} ${ro}><span>이 게임에는 소리(효과음·배경음)가 나요<br><small style="color:var(--muted);font-weight:500">미리 해 보기에서 소리가 나는지 확인하고 체크해요. 처음 누를 때부터 소리가 나도록 만들면 좋아요.</small></span></label>
       </section>
     </div>
     <aside class="editor-side">
@@ -393,14 +396,14 @@ function collect(f) {
   return {
     title: f.title.value.trim().slice(0, LIMITS.title), tagline: f.tagline.value.trim().slice(0, LIMITS.tagline), desc: f.desc.value.trim().slice(0, LIMITS.desc),
     devName: (E.devName || "").slice(0, LIMITS.devName), howto: f.howto.value.trim().slice(0, LIMITS.howto), playTime: pick("[data-time]", ""), keys: f.keys.value.trim().slice(0, LIMITS.keys),
-    scoreRule: readRule(f), consent: f.consent.checked
+    scoreRule: readRule(f), consent: true, _sound: !!(f.sound && f.sound.checked)
   };
 }
-const REQ = { devName: "프로필 닉네임", title: "게임 제목", playTime: "한 판 시간", keys: "조작 방법", howto: "플레이 방법", shots: "플레이 화면", icon: "아이콘", cover: "대표 이미지", html: "게임 파일" };
+const REQ = { sound: "소리 확인", devName: "프로필", title: "게임 제목", playTime: "한 판 시간", keys: "조작 방법", howto: "플레이 방법", shots: "플레이 화면", icon: "아이콘", cover: "대표 이미지", html: "게임 파일" };
 function missing(v) {
   const m = [];
   if (!v.devName) m.push("devName"); if (!v.title) m.push("title"); if (!v.playTime) m.push("playTime"); if (!v.keys) m.push("keys");
-  if (!v.howto) m.push("howto"); if (!E.shots.length) m.push("shots"); if (!E.iconUrl) m.push("icon"); if (!E.cover) m.push("cover"); if (!E.html) m.push("html");
+  if (!v.howto) m.push("howto"); if (!v._sound) m.push("sound"); if (!E.shots.length) m.push("shots"); if (!E.iconUrl) m.push("icon"); if (!E.cover) m.push("cover"); if (!E.html) m.push("html");
   return m;
 }
 /* 검토 요청을 한 번 누른 뒤에는 빠진 칸을 빨갛게 표시하고, 채우면 바로 지운다 */
@@ -434,7 +437,7 @@ async function save(c, f, kind, btn) {
     toast("빨간 칸을 채워 주세요: " + m.map((k) => REQ[k]).join(", "), true); return;
   }
   if (kind === "draft" && (!v.title || !v.devName)) {
-    toast(!v.title ? "임시 저장에도 게임 제목은 필요해요" : "먼저 '내 프로필'에서 닉네임을 정해 주세요", true);
+    toast(!v.title ? "임시 저장에도 게임 제목은 필요해요" : "개발자 이름을 확인하지 못했어요. 다시 로그인해 주세요", true);
     if (!v.title) f.title.focus(); return;
   }
   const badAt = [["title", v.title], ["tagline", v.tagline], ["desc", v.desc], ["keys", v.keys], ["howto", v.howto]].find(([, t]) => hasBad(t)) || (E.shots.some((x) => hasBad(x.caption)) ? ["cap"] : null);
@@ -449,7 +452,8 @@ async function save(c, f, kind, btn) {
     const ownerSn = E.g ? E.g.devSn : c.mySn;
     // 게임 주인 계정(uid): 개발자는 늘 자기 계정. 관리자가 대신 고칠 때는 원래 주인을 그대로 둔다
     const devUid = !c.isAdmin ? c.uid : (E.g ? (E.g.devUid || (ownerSn === c.mySn ? c.uid : "")) : c.uid);
-    const doc = { ...v, devSn: ownerSn, devUid, captions: E.shots.map((s) => s.caption.slice(0, LIMITS.caption)), status, reviewNote: E.g ? (E.g.reviewNote || "") : "",
+    const { _sound, ...v0 } = v;
+    const doc = { ...v0, devSn: ownerSn, devUid, captions: E.shots.map((s) => s.caption.slice(0, LIMITS.caption)), status, reviewNote: E.g ? (E.g.reviewNote || "") : "",
       icon: E.iconUrl, isTest, hosts: E.hosts.slice(0, 30), htmlSize: E.size || 0, updatedAt: TS() };
     if (E.sig) doc.sig = E.sig; // 점수 신호를 확인한 파일·규칙의 표시 (다시 열어도 확인을 또 하지 않게)
     if (E.isNew) doc.createdAt = TS(); else if (E.g && E.g.createdAt) doc.createdAt = E.g.createdAt;

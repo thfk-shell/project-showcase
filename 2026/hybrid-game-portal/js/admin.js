@@ -1,20 +1,15 @@
 /* 관리자: 홈(상태·단계·할 일·입장 코드) · 검토 · 게임 · 개발자 · 홍보판 · 한줄평 · 데이터 */
-import { $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, runText, catalogEntry, cardMedia, devHash, ruleShort, rankOffFor, scoreItem, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV, ops, FEAT_DEFAULT, rankList, relTime, SEAT, mountLabCode, LAB_ROT, TAG, CONTROL, AUTO_PUB_END, autoPubOn } from "./lib.js";
+import { $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, runText, catalogEntry, cardMedia, devHash, ruleShort, rankOffFor, scoreItem, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV, ops, FEAT_DEFAULT, rankList, relTime, SEAT, mountLabCode, LAB_ROT, TAG, CONTROL, AUTO_PUB_END, autoPubOn, cleanName, devTag } from "./lib.js";
 const SITE_URL = "https://thfk-shell.github.io/project-showcase/2026/hybrid-game-portal/";
 /* 관리자 홈 '화면 바로가기': 주소를 외우지 않고 각 화면으로 (관리자 계정은 운영 화면도 바로 열려요) */
 const JUMPS = [
   ["#/", "home", "홈", "방문자 첫 화면"], ["#/rank", "podium", "랭킹", "게임별 TOP 5"], ["#/rank/tv", "tv", "전광판", "컴퓨터실 큰 화면"],
-  ["#/staff", "seat", "뒷문 · 좌석", "대기 줄 · 자리 안내"], ["#/staff/door", "stamp", "앞문 · 도장", "도장 · 키캡 · 상품"], ["#/staff/ready", "check", "준비 점검", "PC 신호 · 체크리스트"],
-  ["#/studio", "code", "개발자 스튜디오", "부원이 게임을 올리는 곳"], ["#/admin/print", "print", "인쇄물", "도장판 · 자리 번호표"]
+  ["#/studio", "code", "개발자 스튜디오", "부원이 게임을 올리는 곳"], ["#/admin/print", "print", "인쇄물", "도장판 · 학번 체크판"]
 ];
 function jumpCard() {
-  const seats = Array.from({ length: SEAT.count }, (_, i) => i + 1).filter((n) => !SEAT.wall.includes(n));
   return `<section class="card panel jump-card"><h2>${icon("bolt")}화면 바로가기 <small>주소를 외우지 않아도 돼요</small></h2>
     <div class="jump-grid">${JUMPS.map(([h, ic, t, s]) => `<div class="jump"><a class="jump-go" href="${h}"><span class="todo-ic">${icon(ic)}</span><span class="todo-t"><b>${esc(t)}</b><small>${esc(s)}</small></span></a><button type="button" class="btn sm icon ghost" data-copy-jump="${h}" aria-label="${esc(t)} 주소 복사">${icon("copy")}</button></div>`).join("")}</div>
-    <div class="jump-seat"><p class="mini-hint">${icon("seat")}<span>가장 쉬운 방법: 모든 PC에서 같은 주소 <code class="num">${esc(SITE_URL)}#/seat</code> 를 열고 → 운영 코드 → 숫자판에서 그 자리 번호를 누르면 끝이에요. 저절로 학생용 입장 화면으로 가고, PC는 운영 기기로 남지 않아요.</span></p>
-      <label class="field"><span>번호가 붙은 링크 <small>그 자리 PC에서 열고 운영 코드만 넣어요</small></span><select class="select" data-seatn>${seats.map((n) => `<option value="${n}">${n}번 자리</option>`).join("")}</select></label>
-      <code class="jump-url" data-seat-url>${esc(SITE_URL)}#/seat/${seats[0]}</code>
-      <div class="row-acts"><button type="button" class="btn" data-copy-seat>${icon("copy")}링크 복사</button></div></div></section>`;
+</section>`;
 }
 function wireJumps(box) {
   const sel = $("[data-seatn]", box), out = $("[data-seat-url]", box);
@@ -27,7 +22,7 @@ function wireJumps(box) {
   });
 }
 
-const TABS = [["ops", "홈", "home"], ["review", "검토", "check"], ["games", "게임", "pad"], ["devs", "개발자", "users"], ["ads", "대표 이미지", "image"], ["reviews", "한줄평", "message"], ["live", "랭킹·좌석", "podium"], ["print", "인쇄물", "print"], ["data", "데이터", "download"]];
+const TABS = [["ops", "홈", "home"], ["review", "검토", "check"], ["games", "게임", "pad"], ["devs", "개발자", "users"], ["ads", "대표 이미지", "image"], ["reviews", "한줄평", "message"], ["live", "랭킹", "podium"], ["print", "인쇄물", "print"], ["data", "데이터", "download"]];
 const TAB_HINT = {
   ops: "지금 상태를 확인하고, 발표회 단계를 바꾸고, 입장 코드와 문구를 관리해요.",
   review: "개발자가 검토를 요청한 게임이에요. 직접 해 보고 공개하거나, 고칠 점을 적어 보완 요청을 보내요.",
@@ -75,19 +70,19 @@ function code4() { const a = new Uint32Array(1); crypto.getRandomValues(a); retu
    (그대로 두는 것: 게임별 랭킹 끄기 · 문구 · 마감 시각 · 코드 · 홍보판) */
 const FEAT_BASE = { rankDup: false, devPlay: false, sfx: true, rewardTop: 3, rewardCap: 2, rankHide: false };
 const PHASES = [
-  { k: "prep", n: 1, t: "준비 중", when: "공개 전", ic: "wrench", cfg: { siteOpen: false, playMode: "dev" }, feat: { ...FEAT_BASE, rankOn: false, seatOn: false, rvHide: false, autoPub: false }, see: ["모두에게 '서버 점검 중' 화면이 보여요", "관리자만 들어올 수 있어요"] },
-  { k: "promo", n: 2, t: "홍보 기간", when: "12월 22일 ~ 29일", ic: "megaphone", cfg: { siteOpen: true, playMode: "dev" }, feat: { ...FEAT_BASE, rankOn: false, seatOn: false, rvHide: false, autoPub: true }, see: ["누구나 게임을 구경해요", "플레이는 개발자만 (방문자는 안내 문구)"] },
-  { k: "day", n: 3, t: "발표회 당일", when: "12월 30일 (21일 마무리 테스트)", ic: "monitor", cfg: { siteOpen: true, playMode: "lab" }, feat: { ...FEAT_BASE, rankOn: true, seatOn: false, rvHide: true, autoPub: false }, see: ["아무 빈자리에서 학번·이름·입장 코드로 입장해요", "별점을 남기면 다음 사람 차례"] },
-  { k: "open", n: 4, t: "모두에게 공개", when: "발표회 뒤", ic: "users", cfg: { siteOpen: true, playMode: "all" }, feat: { ...FEAT_BASE, rankOn: true, seatOn: false, rvHide: false, autoPub: false }, see: ["입장 없이 누구나 플레이해요", "별점·한줄평도 누구나 남겨요"] }
+  { k: "prep", n: 1, t: "준비 중", when: "공개 전", ic: "wrench", cfg: { siteOpen: false, playMode: "dev", phase: "prep" }, feat: { ...FEAT_BASE, rankOn: false, seatOn: false, rvHide: false, autoPub: false }, see: ["모두에게 '서버 점검 중' 화면이 보여요", "관리자만 들어올 수 있어요"] },
+  { k: "beta", n: 2, t: "공개 베타", when: "지금 ~ 12월 29일", ic: "megaphone", cfg: { siteOpen: true, playMode: "all", phase: "beta" }, feat: { ...FEAT_BASE, rankOn: true, seatOn: false, rvHide: false, autoPub: true }, see: ["입장 화면 없이 누구나(다른 학교·외부인도) 플레이해요", "별점·짧은 평가·한줄평·랭킹 모두 열려 있어요"] },
+  { k: "day", n: 3, t: "발표회 당일", when: "12월 30일", ic: "monitor", cfg: { siteOpen: true, playMode: "lab", phase: "day" }, feat: { ...FEAT_BASE, rankOn: true, seatOn: false, rvHide: false, autoPub: false }, see: ["학번·이름·입장 코드(5분마다 바뀜)로 입장해요", "별점을 남기면 다음 사람 차례"] },
+  { k: "open", n: 4, t: "모두에게 공개", when: "발표회 뒤", ic: "users", cfg: { siteOpen: true, playMode: "all", phase: "open" }, feat: { ...FEAT_BASE, rankOn: true, seatOn: false, rvHide: false, autoPub: false }, see: ["입장 없이 누구나 플레이해요", "모든 게임이 공개돼요"] }
 ];
 /* 단계마다 맞춰지는 스위치를 짧게 */
 const presetLines = (f) => [
-  f.rankOn ? "랭킹 켬" : "랭킹 끔", f.seatOn ? "좌석 자동 표시 켬" : "좌석 표시 끔",
+  f.rankOn ? "랭킹 켬" : "랭킹 끔",
   f.rvHide ? "별점·한줄평 숨김(2교시쯤 공개)" : "별점·한줄평 보임", f.autoPub ? "바로 공개 (12/27 일요일까지)" : "검토 후 공개",
   "개발자 계정 플레이 끔", "효과음 켬"
 ];
-const phaseOf = (c) => (!c.siteOpen ? "prep" : c.playMode === "lab" ? "day" : c.playMode === "all" ? "open" : "promo");
-function recommendedPhase() { const d = toKstInput(new Date()).slice(0, 10); return d < "2026-12-30" ? "promo" : d === "2026-12-30" ? "day" : "open"; }
+const phaseOf = (c) => (!c.siteOpen ? "prep" : c.playMode === "lab" ? "day" : c.playMode === "all" ? (c.phase === "open" ? "open" : "beta") : "beta");
+function recommendedPhase() { const d = toKstInput(new Date()).slice(0, 10); return d < "2026-12-30" ? "beta" : d === "2026-12-30" ? "day" : "open"; }
 function dday(dt) {
   const ms = dt.getTime() - Date.now();
   if (ms <= 0) return "마감됨";
@@ -124,19 +119,16 @@ async function opsTab(box) {
     ${jumpCard()}
     <div class="ad-grid">
       <div class="card panel"><h2>${icon("check")}할 일</h2><ul class="todo-list" data-todo><li class="skel" style="height:56px"></li><li class="skel" style="height:56px"></li></ul></div>
-      <div class="ad-col"><div class="card panel code-card codes3"><h2>${icon("key")}코드 3개 <small>누가 · 어디에 넣는지</small></h2>
+      <div class="ad-col"><div class="card panel code-card codes3"><h2>${icon("key")}발표회 당일 코드 <small>누가 · 어디에 넣는지</small></h2>
         <div class="c3"><div class="c3-h"><b><span class="c3-n">1</span>입장 코드</b><span>학생 · 입장 화면의 <b>입장 코드</b> 칸 · 컴퓨터실 큰 화면에만 띄워요</span></div>
           <div class="code-big num" data-code></div>
-          <label class="switch-row"><input type="checkbox" data-rot ${priv.labRotate ? "checked" : ""}><span><b>2분마다 새 코드로 자동 바꾸기</b><small>무작위 4자리로 바뀌어요. 바로 전 코드도 1분 동안은 받아 줘서, 입력하는 중에 바뀌어도 괜찮아요. 관리자 계정으로 띄운 전광판이나 '크게 띄우기' 화면이 켜져 있을 때만 바뀌어요.</small></span></label>
+          <label class="switch-row"><input type="checkbox" data-rot ${priv.labRotate ? "checked" : ""}><span><b>5분마다 새 코드로 자동 바꾸기</b><small>무작위 4자리로 바뀌어요. 바로 전 코드도 1분 동안은 받아 줘서, 입력하는 중에 바뀌어도 괜찮아요. 관리자 계정으로 띄운 전광판이나 '크게 띄우기' 화면이 켜져 있을 때만 바뀌어요.</small></span></label>
           <div class="row-acts"><button type="button" class="btn primary" data-show-code>${icon("expand")}크게 띄우기</button><button type="button" class="btn" data-newcode>${icon("refresh")}지금 새 코드로 바꾸기</button></div>
           <form class="row-acts c3-row" data-setlab novalidate><input class="input num" name="lab" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="숫자 4자리" aria-label="입장 코드 직접 정하기" style="max-width:140px"><button class="btn sm" type="submit">${icon("check")}이 코드로 정하기</button></form>
-          <p class="mini-hint">직접 정한 코드도 바로 전 코드는 1분 동안 받아 줘요. 자동 바꾸기가 켜져 있으면 2분 뒤 다시 무작위로 바뀌어요.</p></div>
+          <p class="mini-hint">직접 정한 코드도 바로 전 코드는 1분 동안 받아 줘요. 자동 바꾸기가 켜져 있으면 5분 뒤 다시 무작위로 바뀌어요.</p></div>
         <div class="c3"><div class="c3-h"><b><span class="c3-n">2</span>선생님 번호</b><span>선생님 · 입장 화면의 <b>학번</b> 칸 (0으로 시작) + 입장 코드 · 이름은 선택</span></div>
           <form class="row-acts c3-row" data-guest novalidate><b class="code-mid num" data-guest-now>${esc(priv.guestCode || "01010")}</b><input class="input num" name="guestCode" value="${esc(priv.guestCode || "01010")}" maxlength="5" inputmode="numeric" autocomplete="off" aria-label="선생님 번호 바꾸기" style="max-width:120px"><button class="btn sm" type="submit">${icon("check")}바꾸기</button></form>
           <p class="mini-hint">선생님 별점은 평가 데이터에서 빠져요.</p></div>
-        <div class="c3"><div class="c3-h"><b><span class="c3-n">3</span>운영 코드</b><span>운영 부원 · <b>운영 주소</b>(#/staff)와 <b>자리 설정</b>(#/seat)에서만 · 학생에게 보이지 않게</span></div>
-          <div class="row-acts c3-row"><b class="code-mid num" data-scode3>${esc(priv.staffCode || "없음")}</b><button type="button" class="btn sm" data-newscode3>${icon("refresh")}${priv.staffCode ? "무작위로 바꾸기" : "만들기"}</button></div>
-          <form class="row-acts c3-row" data-setstaff novalidate><input class="input num" name="staff" maxlength="6" inputmode="numeric" autocomplete="off" placeholder="숫자 6자리" aria-label="운영 코드 직접 정하기" style="max-width:140px"><button class="btn sm" type="submit">${icon("check")}이 코드로 정하기</button></form></div>
       </div>
       <div class="card panel sw-card"><h2>${icon("bolt")}공개 · 숨기기 <small>누를 때마다 바뀌어요</small></h2><div data-sw></div></div>
       <div class="card panel qr-card"><h2>${icon("megaphone")}홍보용 QR 코드 <small>홍보지·포스터에 넣어요</small></h2>
@@ -162,13 +154,13 @@ async function opsTab(box) {
       <ol>
         <li><b>개발자 등록</b>은 따로 안 해도 돼요. 주제 선정 명단 학생은 자동이에요. 명단에 없는 학생만 '개발자' 탭에서 붙여 넣어요.</li>
         <li>개발자가 검토를 요청하면 '할 일'에 숫자가 떠요. <b>검토</b> 탭에서 직접 해 보고 '공개하기'를 눌러요.</li>
-        <li>사이트를 열 때는 위 <b>발표회 단계</b>에서 '홍보 기간'을 눌러요. 누구나 구경만 할 수 있어요.</li>
-        <li>발표회 날 아침 '발표회 당일'을 누르고, <b>입장 코드 → 크게 띄우기</b>로 컴퓨터실 화면에 띄워요.</li>
-        <li>끝나면 <b>데이터</b> 탭에서 평가 데이터를 내려받아 선생님께 드리고, 원하면 '모두에게 공개'로 바꿔요.</li>
+        <li>사이트를 열 때는 위 <b>발표회 단계</b>에서 '공개 베타'를 눌러요. 입장 화면 없이 누구나 플레이·평가해요.</li>
+        <li>발표회 전날 <b>데이터</b> 탭에서 '베타 기록 모두 초기화'를 하고, 당일 아침 '발표회 당일'을 누른 뒤 <b>입장 코드 → 크게 띄우기</b>로 컴퓨터실 화면에 띄워요.</li>
+        <li>끝나면 <b>데이터</b> 탭에서 평가 데이터를 내려받아 선생님께 드리고 '모두에게 공개'로 바꿔요.</li>
       </ol></details>`;
   const top = $("[data-top]", box), f = $("[data-f]", box);
   wireJumps(box);
-  let cur = { siteOpen: !!cfg.siteOpen, playMode: cfg.playMode || "dev" };
+  let cur = { siteOpen: !!cfg.siteOpen, playMode: cfg.playMode || "dev", phase: cfg.phase || "" };
   const drawTop = () => {
     const ph = phaseOf(cur), rec = recommendedPhase(), P = PHASES.find((p) => p.k === ph);
     top.innerHTML = `<section class="ad-now card t-${ph}"><span class="ad-now-ic">${icon(P.ic)}</span>
@@ -181,11 +173,11 @@ async function opsTab(box) {
         <span class="pz-set">${esc(presetLines(p.feat).slice(0, 4).join(" · "))}</span>${p.k === ph ? `<span class="pz-redo">${icon("refresh")}누르면 기본값으로 되돌려요</span>` : ""}</button>`).join("")}</div>`;
   };
   drawTop();
-  C.S.onCfg = (c) => { if (!c || !document.contains(top)) return; cur = { siteOpen: !!c.siteOpen, playMode: c.playMode || "dev" }; drawTop(); };
+  C.S.onCfg = (c) => { if (!c || !document.contains(top)) return; cur = { siteOpen: !!c.siteOpen, playMode: c.playMode || "dev", phase: c.phase || "" }; drawTop(); };
   top.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-phase]"); if (!b) return;
     const P = PHASES.find((p) => p.k === b.dataset.phase), same = P.k === phaseOf(cur);
-    const warn = P.k === "prep" ? "방문자는 아무도 들어올 수 없게 돼요." : P.k === "day" ? "방문자는 입장 코드가 있어야 플레이할 수 있어요. 입장 코드를 컴퓨터실 화면에 띄워 주세요." : P.k === "open" ? "누구나 입장 없이 플레이하고 별점을 남길 수 있어요." : "누구나 구경할 수 있고, 플레이는 개발자만 할 수 있어요.";
+    const warn = P.k === "prep" ? "방문자는 아무도 들어올 수 없게 돼요." : P.k === "day" ? "방문자는 입장 코드가 있어야 플레이할 수 있어요. 입장 코드를 컴퓨터실 화면에 띄워 주세요." : P.k === "open" ? "누구나 입장 없이 플레이하고 별점을 남길 수 있어요." : P.k === "beta" ? "입장 화면 없이 누구나(다른 학교·외부인도) 플레이하고 별점·한줄평·랭킹을 남길 수 있어요." : "누구나 구경할 수 있고, 플레이는 개발자만 할 수 있어요.";
     const list = `<ul class="preset-list">${presetLines(P.feat).map((l) => `<li>${esc(l)}</li>`).join("")}</ul><p class="mini-hint">그대로 두는 것: 게임별 랭킹 끄기 · 문구 · 마감 시각 · 코드 · 홍보판</p>`;
     if (!(await confirmBox(same ? `'${P.t}' 기본 설정으로 되돌릴까요?` : `'${P.t}' 단계로 바꿀까요?`, (same ? "이 단계에서 바꾼 스위치가 모두 아래 값으로 돌아가요." : esc(warn) + " 스위치도 이 단계의 기본값으로 한 번에 맞춰져요.") + list, { ok: same ? "되돌리기" : "바꾸기", danger: P.k === "prep" && !same }))) return;
     busy(b, true, "바꾸는 중…");
@@ -193,6 +185,8 @@ async function opsTab(box) {
       try { await ops.applyPhase(P.cfg, P.feat); }
       catch (err) {
         if (!(err && err.code === "permission-denied")) throw err;
+        // 12차 규칙 게시 전: 단계 이름(phase) 없이
+        try { const { phase, ...c0 } = P.cfg; await ops.applyPhase(c0, P.feat); cur = { ...P.cfg }; drawTop(); toast(`'${P.t}' 단계로 바꿨어요`); return; } catch (e2) { if (!(e2 && e2.code === "permission-denied")) throw e2; }
         // 8차 규칙 게시 전: 새 스위치(랭킹 숨기기) 없이 적용
         const { rankHide, ...old } = P.feat; await ops.applyPhase(P.cfg, old); toast("8차 보안 규칙을 게시하면 '랭킹 숨기기'까지 함께 맞춰져요", true);
       }
@@ -208,7 +202,7 @@ async function opsTab(box) {
     const list = gs.status === "fulfilled" ? gs.value : [];
     const rq = list.filter((g) => g.status === "review").length, live = Object.keys(C.S.catalog || {}).length;
     const nDev = (dv.status === "fulfilled" ? dv.value.size : 0), nRoster = (im.status === "fulfilled" ? im.value.size : 0);
-    const nRev = Object.values(C.S.stats || {}).reduce((n, x) => n + ((x && x.count) || 0), 0), nAds = (C.S.ads || []).length;
+    const nRev = Object.values(C.S.stats || {}).reduce((n, x) => n + ((x && x.count) || 0), 0), nAds = Object.keys(C.S.catalog || {}).filter((id) => C.S.catalog[id] && C.S.catalog[id].title && !((C.S.ads && C.S.ads.hide) || []).includes(id)).length;
     const item = (href, ic, b, small, hot) => `<li><a class="todo${hot ? " hot" : ""}" href="${href}"><span class="todo-ic">${icon(ic)}</span><span class="todo-t"><b>${b}</b><small>${small}</small></span><span class="todo-go" aria-hidden="true">${icon("right")}</span></a></li>`;
     $("[data-todo]", box).innerHTML = [
       item("#/admin/review", "check", rq ? `검토 대기 ${rq}개` : "검토할 게임 없음", rq ? "개발자가 공개를 기다리고 있어요" : "새 요청이 오면 여기에 숫자가 떠요", rq > 0),
@@ -228,14 +222,14 @@ async function opsTab(box) {
     try { await ops.rotateLab(true); busy(btn, false); toast("새 입장 코드로 바꿨어요"); }
     catch (err) { busy(btn, false); toast("바꾸지 못했어요", true); }
   });
-  // 입장 코드 (2분마다 바뀌면 남은 시간도 함께)
+  // 입장 코드 (5분마다 바뀌면 남은 시간도 함께)
   mountLabCode($("[data-code]", box), { onCode: (c) => { priv.labCode = c; } });
   $("[data-rot]", box).addEventListener("change", async (e) => {
     const on = e.currentTarget.checked;
-    if (on && !(await confirmBox("입장 코드를 2분마다 바꿀까요?", "컴퓨터실 TV(관리자 계정 전광판)나 '크게 띄우기' 화면에 코드가 크게 보여야 학생이 입장할 수 있어요. 칠판에 코드를 적어 두는 방식이면 켜지 마세요.", { ok: "켜기" }))) { e.currentTarget.checked = false; return; }
+    if (on && !(await confirmBox("입장 코드를 5분마다 바꿀까요?", "컴퓨터실 TV(관리자 계정 전광판)나 '크게 띄우기' 화면에 코드가 크게 보여야 학생이 입장할 수 있어요. 칠판에 코드를 적어 두는 방식이면 켜지 마세요.", { ok: "켜기" }))) { e.currentTarget.checked = false; return; }
     try {
       await db.doc("portal/private").set({ labRotate: on, ...(on ? { labNext: firebase.firestore.Timestamp.fromMillis(Date.now() + LAB_ROT.every) } : {}) }, { merge: true });
-      priv.labRotate = on; toast(on ? "이제 2분마다 새 코드로 바뀌어요" : "자동 바꾸기를 껐어요. 지금 코드가 그대로 유지돼요");
+      priv.labRotate = on; toast(on ? "이제 5분마다 새 코드로 바뀌어요" : "자동 바꾸기를 껐어요. 지금 코드가 그대로 유지돼요");
     } catch (err) { e.currentTarget.checked = !on; toast("저장하지 못했어요", true); }
   });
   $("[data-show-code]", box).addEventListener("click", () => {
@@ -298,22 +292,6 @@ async function opsTab(box) {
       priv.labCode = v; f2.lab.value = ""; toast("입장 코드를 " + v + "(으)로 정했어요");
     } catch (err) { toast("바꾸지 못했어요", true); }
     busy(btn, false);
-  });
-  $("[data-setstaff]", box).addEventListener("submit", async (e) => {
-    e.preventDefault(); const f2 = e.currentTarget, v = f2.staff.value.trim(), btn = $("button", f2);
-    if (!/^\d{6}$/.test(v)) return toast("운영 코드는 숫자 6자리예요 (학생이 짐작하기 어렵게)", true);
-    if (v === priv.labCode || v === priv.guestCode) return toast("다른 코드와 같으면 안 돼요", true);
-    if (priv.staffCode && !(await confirmBox("운영 코드를 " + v + "(으)로 바꿀까요?", "이미 등록된 운영 기기는 그대로 쓸 수 있어요. 새 기기만 새 코드를 넣어요.", { ok: "바꾸기" }))) return;
-    busy(btn, true, "바꾸는 중…");
-    try { await db.doc("portal/private").set({ staffCode: v }, { merge: true }); priv.staffCode = v; $("[data-scode3]", box).textContent = v; f2.staff.value = ""; toast("운영 코드를 " + v + "(으)로 정했어요"); }
-    catch (err) { toast("바꾸지 못했어요", true); }
-    busy(btn, false);
-  });
-  $("[data-newscode3]", box).addEventListener("click", async (e) => {
-    if (priv.staffCode && !(await confirmBox("운영 코드를 새로 만들까요?", "이미 등록된 운영 기기는 그대로 쓸 수 있어요. 새 기기만 새 코드를 넣어요.", { ok: "새로 만들기" }))) return;
-    const code = code6(), btn = e.currentTarget; busy(btn, true, "만드는 중…");
-    try { await db.doc("portal/private").set({ staffCode: code }, { merge: true }); priv.staffCode = code; $("[data-scode3]", box).textContent = code; busy(btn, false); toast("새 운영 코드: " + code); }
-    catch (err) { busy(btn, false); toast("만들지 못했어요", true); }
   });
   // 문구·마감: 고치면 아래에 저장 막대
   const snapshot = () => JSON.stringify(["welcome", "welcomeSub", "lockMessage", "rulesText", "devLockAt"].map((k) => f[k].value));
@@ -549,12 +527,45 @@ async function games(box) {
 }
 
 /* ---------- 개발자 ---------- */
+/* 12차: 게임 카드·프로필의 '만든 사람'을 학번_이름으로 한 번에 맞춘다 */
+async function devNames() {
+  const names = {};
+  try {
+    const [im, mm] = await Promise.all([db.collection("idmap").get(), db.collection("members").get()]);
+    const byMid = {}; mm.docs.forEach((d) => { byMid[d.id] = (d.data() || {}).name || ""; });
+    im.docs.forEach((d) => { const n = cleanName(byMid[String((d.data() || {}).mid || "")]); if (n) names[d.id] = n; });
+  } catch (e) { /* 주제 선정 게시판 명단을 못 읽으면 직접 등록한 이름만 */ }
+  try { (await db.collection("portal_devs").get()).docs.forEach((d) => { const n = cleanName((d.data() || {}).displayName); if (n && !names[d.id]) names[d.id] = n; }); } catch (e) {}
+  return names;
+}
+async function syncDevNames() {
+  const names = await devNames(), gs = await db.collection("portal_games").get(), cat = (await db.doc("portal/catalog").get()).data() || {};
+  const games = (cat.games || {}), noName = new Set(), uids = {};
+  let nG = 0, nP = 0, b = db.batch(), n = 0;
+  const flush = async () => { if (n) { await b.commit(); b = db.batch(); n = 0; } };
+  for (const d of gs.docs) {
+    const g = d.data(), sn = String(g.devSn || "");
+    if (!/^[1-3]\d{4}$/.test(sn)) continue; // 관리자가 올린 시험 게임은 그대로
+    const tag = devTag(sn, names[sn]); if (!names[sn]) noName.add(sn);
+    if (g.devUid) uids[g.devUid] = tag;
+    if (g.devName !== tag) { b.update(d.ref, { devName: tag }); n++; nG++; }
+    if (games[d.id] && games[d.id].devName !== tag) { b.update(db.doc("portal/catalog"), FP("games", d.id, "devName"), tag); n++; }
+    if (n > 400) await flush();
+  }
+  await flush();
+  for (const [uid, tag] of Object.entries(uids)) {
+    try { const p = await db.doc("portal_profiles/" + uid).get(); if (p.exists && p.data().nick !== tag) { await db.doc("portal_profiles/" + uid).update({ nick: tag }); nP++; } } catch (e) {}
+  }
+  return { games: nG, profiles: nP, noName: [...noName].sort() };
+}
 async function devs(box) {
-  box.innerHTML = `<div class="card panel"><h2>${icon("bolt")}자동 등록</h2><p>주제 선정 게시판 명단에 있는 학번은 따로 등록하지 않아도 <b>자동으로 개발자</b>예요. 그 학생이 학교 계정으로 로그인하면 바로 스튜디오를 쓸 수 있어요.</p><div class="status-line" data-auto><span class="chip">명단 확인 중…</span></div></div>
+  box.innerHTML = `<div class="card panel"><h2>${icon("sparkle")}개발자 이름을 학번_이름으로</h2><p>개발자는 닉네임 대신 <b>학번_이름</b>(예: 20000_김동아)으로 보여요. 이름은 <b>주제 선정 게시판 명단 → 아래 직접 등록한 이름</b> 순서로 찾아요. 아래 버튼을 누르면 이미 올라간 게임 카드·프로필의 이름도 한 번에 바뀌어요.</p>
+      <div class="row-acts"><button type="button" class="btn primary" data-sync>${icon("refresh")}모든 게임·프로필 이름 맞추기</button></div><div data-sync-out></div></div>
+    <div class="card panel"><h2>${icon("bolt")}자동 등록</h2><p>주제 선정 게시판 명단에 있는 학번은 따로 등록하지 않아도 <b>자동으로 개발자</b>예요. 그 학생이 학교 계정으로 로그인하면 바로 스튜디오를 쓸 수 있어요.</p><div class="status-line" data-auto><span class="chip">명단 확인 중…</span></div></div>
     <div class="card panel"><h2>${icon("users")}여러 명 한 번에 추가</h2><p>명단에 없는 학생(예: 나중에 들어온 부원)은 여기에 붙여 넣으면 한 번에 등록돼요. 한 줄에 한 명, <b>학번 표시이름</b> 순서예요. 표시 이름을 빼면 학번만 등록돼요.</p>
       <form data-bulk novalidate style="display:grid;gap:10px"><textarea class="textarea" name="lines" rows="5" placeholder="20000 동아&#10;20001 하이" aria-label="여러 명 붙여 넣기"></textarea><div data-bulk-check></div><div class="row-acts" style="justify-content:flex-end"><button class="btn primary" type="submit">${icon("plus")}한 번에 등록</button></div></form></div>
     <div class="card panel"><h2>${icon("code")}직접 등록한 개발자</h2><p>여기 등록한 학번의 학교 계정(s26_학번@ssh.hs.kr)도 개발자 스튜디오를 쓸 수 있어요.</p>
-    <form class="row-acts" data-add novalidate><input class="input num" name="sn" placeholder="학번 (예: 20000)" maxlength="5" inputmode="numeric" autocomplete="off" style="max-width:180px" aria-label="학번"><input class="input" name="dn" placeholder="표시 이름 (예: 동아)" maxlength="${LIMITS.devName}" autocomplete="off" style="max-width:220px" aria-label="표시 이름"><button class="btn primary" type="submit">${icon("plus")}추가</button></form>
+    <form class="row-acts" data-add novalidate><input class="input num" name="sn" placeholder="학번 (예: 20000)" maxlength="5" inputmode="numeric" autocomplete="off" style="max-width:180px" aria-label="학번"><input class="input" name="dn" placeholder="이름 (예: 김동아)" maxlength="${LIMITS.devName}" autocomplete="off" style="max-width:220px" aria-label="표시 이름"><button class="btn primary" type="submit">${icon("plus")}추가</button></form>
     <ul class="list" data-l><li class="item skel" style="height:60px"></li></ul></div>`;
   const draw = async () => {
     const ul = $("[data-l]", box);
@@ -597,6 +608,12 @@ async function devs(box) {
   db.collection("idmap").get().then((qs) => {
     $("[data-auto]", box).innerHTML = `<span class="chip">주제 선정 명단 ${nf.format(qs.size)}명 → 자동 개발자</span>`;
   }).catch(() => { $("[data-auto]", box).innerHTML = `<span class="chip">명단을 확인하지 못했어요 (주제 선정 게시판 규칙과 같은 프로젝트인지 확인)</span>`; });
+  $("[data-sync]", box).addEventListener("click", async (e) => {
+    const btn = e.currentTarget; busy(btn, true, "맞추는 중…");
+    try { const r = await syncDevNames(); busy(btn, false);
+      $("[data-sync-out]", box).innerHTML = `<p class="note${r.noName.length ? " warn" : ""}" style="margin-top:10px">${icon(r.noName.length ? "alert" : "check")}<span>게임 ${r.games}개 · 프로필 ${r.profiles}개를 맞췄어요.${r.noName.length ? ` 이름을 찾지 못한 학번(학번만 보여요): ${esc(r.noName.join(", "))} → 아래 '직접 등록'에 이름과 함께 넣고 다시 눌러 주세요.` : ""}</span></p>`;
+    } catch (err) { busy(btn, false); toast("맞추지 못했어요 (" + ((err && err.code) || "오류") + ")", true); }
+  });
   $("[data-l]", box).addEventListener("click", async (e) => {
     const b = e.target.closest("[data-del]"); if (!b) return;
     if (!(await confirmBox(`${b.dataset.del}을 개발자 명단에서 뺄까요?`, "이미 올린 게임은 그대로 남아요."))) return;
@@ -717,31 +734,9 @@ async function live(box) {
         <label class="switch-row"><input type="checkbox" name="rankDup" ${F.rankDup ? "checked" : ""}><span><b>한 사람 여러 기록 보이기</b><small>끄면(기본) 같은 학생은 가장 좋은 기록 하나만 랭킹에 올라가요. 켜면 같은 사람의 기록도 여러 줄 보여요.</small></span></label>
         <label class="switch-row"><input type="checkbox" name="devPlay" ${F.devPlay ? "checked" : ""}><span><b>개발자 계정으로 플레이 허용</b><small>컴퓨터실 모드에서도 '개발자 로그인'을 한 개발자가 바로 게임을 해 볼 수 있어요. 이때 기록도 랭킹에 들어가요 (한 사람 최고 기록 하나). 추가 간식·도장은 입장한 학생만이에요.</small></span></label>
         <label class="switch-row"><input type="checkbox" name="sfx" ${F.sfx !== false ? "checked" : ""}><span><b>포털 효과음</b><small>버튼·별점·입장 효과음이에요. 발표회 당일에도 켜져 있어요 (학교 PC는 원래 소리가 꺼져 있어서 PC마다 조절해요). 끄면 모든 화면에서 소리가 안 나요.</small></span></label>
-        <label class="switch-row"><input type="checkbox" name="seatOn" ${F.seatOn ? "checked" : ""}><span><b>좌석 자동 표시</b><small>자리 번호를 정해 둔 컴퓨터실 PC에서 학생이 입장하면 '사용 중', 별점까지 끝내면 '빈자리'로 바뀌어요.</small></span></label>
-        <fieldset class="set-sec"><legend>랭킹 추가 간식 <small>컴퓨터실에서 입장한 학생만</small></legend>
-          <div class="two">
-            <label class="field"><span>몇 등까지 줄까요</span><select class="input" name="rewardTop">${[0, 1, 2, 3, 4, 5, 10].map((n) => opt(n, F.rewardTop, "안 줌")).join("")}</select></label>
-            <label class="field"><span>한 사람당 최대</span><select class="input" name="rewardCap">${[0, 1, 2, 3, 5, 10].map((n) => opt(n, F.rewardCap, "제한 없음")).join("")}</select></label>
-          </div>
-          <p class="mini-hint">새로 그 등수 안에 든 기록이 운영 화면 '추가 간식'에 올라와요. 한 사람당 최대 개수는 운영 화면에 경고로 보여 주고, 실제로 줄지는 안내 부원이 정해요.</p></fieldset>
         <div class="row-acts"><button class="btn primary" type="submit" ${featOk ? "" : "disabled"}>${icon("check")}저장</button></div>
       </form>
-      <div class="ad-col">
-        <div class="card panel code-card"><h2>${icon("shield")}운영 코드 <small>안내 부원 기기용</small></h2>
-          <p>안내 부원 태블릿과 좌석 PC를 설정할 때 넣는 코드예요. 입장 코드와 달리 <b>부원에게만</b> 알려 주세요.</p>
-          <div class="code-big num" data-scode>${esc(priv.staffCode || "없음")}</div>
-          <div class="row-acts"><button type="button" class="btn primary" data-newscode>${icon("refresh")}${priv.staffCode ? "새 운영 코드로 바꾸기" : "운영 코드 만들기"}</button><a class="btn" href="#/staff">${icon("seat")}운영 화면 열기</a><a class="btn" href="#/staff/ready">${icon("list")}준비 점검 · 키캡</a><a class="btn ghost" href="#/rank/tv">${icon("tv")}랭킹 전광판</a></div></div>
-        <div class="card panel"><h2>${icon("users")}운영 기기 <small data-scount></small></h2>
-          <ul class="staff-list" data-slist><li class="skel" style="height:40px"></li></ul>
-          <p class="mini-hint">운영 코드를 바꿔도 이미 등록된 기기는 그대로예요. 기기를 잃어버렸거나 발표회가 끝나면 내보내 주세요.</p>
-          <button type="button" class="btn danger sm" data-dropall hidden>${icon("logout")}모두 내보내기</button></div>
-      </div>
     </div>
-    <section class="card panel" id="seatlink"><h2>${icon("seat")}자리 ↔ 컴퓨터 연결 <small data-lcount></small></h2>
-      <p>자리 번호를 정한 컴퓨터는 그 자리에 묶여요 (한 자리에 컴퓨터 하나, 컴퓨터 하나에 자리 하나). 컴퓨터를 바꿨거나 번호를 잘못 눌렀다는 보고가 오면, 여기서 그 자리의 연결을 풀고 그 컴퓨터에서 다시 정하게 해 주세요. 연결을 풀면 그 컴퓨터의 자리 번호는 1분 안에 저절로 지워져요.</p>
-      <div class="link-grid" data-links><span class="skel" style="height:60px"></span></div>
-      <div class="row-acts" style="margin-top:12px"><button type="button" class="btn danger sm" data-unall hidden>${icon("trash")}연결 모두 풀기</button></div>
-      <p class="mini-hint">학교 컴퓨터는 껐다 켜면 브라우저 기록이 지워질 수 있어요. 그러면 그 컴퓨터는 자리를 잃고, 자리는 '이미 연결됨'으로 남아요 → 그 자리만 풀어 주면 돼요. 12월 21일 테스트 뒤에는 '연결 모두 풀기'를 한 번 눌러 두세요.</p></section>
     <section class="card panel"><h2>${icon("podium")}게임별 랭킹 끄기 <small>누르면 바로 바뀌어요</small></h2>
       <p><b>1·2·3등 기록이 모두 똑같아지면 그 게임 랭킹은 저절로 꺼져요</b> (여기서 끄지 않아도 돼요). 랭킹이 꺼진 게임은 플레이 버튼을 누르면 "랭킹 간식은 없어요, 도장판 간식과는 별개예요. 그래도 할까요?"를 물어요. 아래 스위치는 그 밖의 이유로 직접 끌 때만 써요.</p>
       ${gl.length ? `<ul class="roff-list">${gl.map((g) => `<li><label class="switch-row"><input type="checkbox" data-roff="${esc(g.id)}" ${rankOffFor(F, g.id) ? "checked" : ""}><span><b>${esc(g.title)} 랭킹 끄기</b><small>${esc(ruleShort(g.scoreRule || { better: "high" }))}</small></span></label></li>`).join("")}</ul>` : `<p class="empty-line">공개된 게임이 없어요</p>`}</section>
@@ -749,13 +744,13 @@ async function live(box) {
       <p>장난으로 남긴 기록은 지울 수 있어요. 지운 기록은 되돌릴 수 없어요. (닉네임 · 점수 · 자리 · 시간만 보여요)</p>
       ${gl.length ? `<div class="row-acts"><select class="input" data-rgame aria-label="게임 고르기" style="max-width:320px">${gl.map((g) => `<option value="${esc(g.id)}">${esc(g.title)}${g.isTest ? " (테스트)" : ""}</option>`).join("")}</select><button type="button" class="btn ghost" data-rclear>${icon("trash")}이 게임 랭킹 비우기</button></div>
       <ol class="rk-admin" data-rlist></ol>` : `<p class="empty-line">공개된 게임이 없어요</p>`}
-      <div class="row-acts" style="margin-top:14px"><button type="button" class="btn" data-rcsv>${icon("download")}게임별 랭킹 + 학번·이름 (CSV)</button><button type="button" class="btn danger" data-rwipe>${icon("trash")}랭킹·간식·도장 기록 모두 지우기</button></div>
+      <div class="row-acts" style="margin-top:14px"><button type="button" class="btn" data-rcsv>${icon("download")}게임별 랭킹 + 학번·이름 (CSV)</button><button type="button" class="btn danger" data-rwipe>${icon("trash")}랭킹 기록 모두 지우기</button></div>
       <p class="mini-hint">CSV는 발표회가 끝난 뒤 랭킹 선물을 줄 학생을 찾을 때 써요. 게임마다 한 사람당 최고 기록 하나로 10등까지 들어 있어요.</p></section>
     <details class="card panel guide"><summary>${icon("book")}발표회 날 쓰는 순서</summary>
       <ol>
-        <li><b>전날까지:</b> 관리자 홈에서 발표회 단계를 '발표회 당일'로 바꿀 준비를 해요(랭킹 켬 · 좌석 표시는 쓰지 않아요). '인쇄물' 탭에서 도장판 앞·뒷면, 학번 체크판 3장, 큰 안내판 4장을 뽑아요.</li>
-        <li><b>리허설 뒤:</b> '랭킹·간식·도장 기록 모두 지우기'로 연습 기록을 지워요.</li>
-        <li><b>4교시 준비:</b> 컴퓨터 24대에 포털 입장 화면을 띄우고 F11. TV는 관리자 계정 컴퓨터에서 '랭킹 전광판' → 전체 화면(입장 코드가 2분마다 바뀌어요).</li>
+        <li><b>전날까지:</b> 데이터 탭에서 '베타 기록 모두 초기화'를 하고, 관리자 홈에서 발표회 단계를 '발표회 당일'로 바꿔요(입장 화면이 다시 켜져요). '인쇄물' 탭에서 도장판 앞·뒷면, 학번 체크판 3장, 큰 안내판 4장을 뽑아요.</li>
+        <li><b>리허설 뒤:</b> '랭킹 기록 모두 지우기'로 연습 기록을 지워요.</li>
+        <li><b>1교시 준비:</b> 컴퓨터 24대에 포털 입장 화면을 띄우고 F11, 이어폰·헤드셋을 꽂아요. TV는 관리자 계정 컴퓨터에서 '랭킹 전광판' → 전체 화면(입장 코드가 5분마다 바뀌어요).</li>
         <li><b>뒷문:</b> 학번 체크판에 표시하고 도장판에 도장 → 빈자리로 보내요. 자리 번호는 정하지 않아요.</li>
         <li><b>앞문:</b> 나가는 학생의 도장판을 보고 1·3칸 간식, 5칸 키캡(다 떨어지면 더 좋은 간식).</li>
         <li><b>사진관:</b> 뒤쪽 25·26번에서 사진관 주소를 열고, 인쇄 노트북은 '인쇄 화면'을 켜 둬요.</li>
@@ -765,33 +760,8 @@ async function live(box) {
   const ff = $("[data-feat]", box);
   ff.addEventListener("submit", async (e) => {
     e.preventDefault(); const btn = $("button[type=submit]", ff); busy(btn, true, "저장하는 중…");
-    try { await ops.saveFeatures({ rankOn: ff.rankOn.checked, seatOn: ff.seatOn.checked, rewardTop: Number(ff.rewardTop.value), rewardCap: Number(ff.rewardCap.value), rankDup: ff.rankDup.checked, devPlay: ff.devPlay.checked, sfx: ff.sfx.checked }).then((v) => { busy(btn, false); toast(v === "v4" ? "저장했어요. 단, 새 스위치 3개(여러 기록·개발자 플레이·효과음)는 5차 보안 규칙을 게시해야 저장돼요." : "저장했어요. 방문자 화면에 바로 반영돼요.", v === "v4"); }); }
+    try { await ops.saveFeatures({ rankOn: ff.rankOn.checked, seatOn: false, rankDup: ff.rankDup.checked, devPlay: ff.devPlay.checked, sfx: ff.sfx.checked }).then((v) => { busy(btn, false); toast(v === "v4" ? "저장했어요. 단, 새 스위치 3개(여러 기록·개발자 플레이·효과음)는 5차 보안 규칙을 게시해야 저장돼요." : "저장했어요. 방문자 화면에 바로 반영돼요.", v === "v4"); }); }
     catch (err) { busy(btn, false); toast("저장하지 못했어요 (" + ((err && err.code) || "오류") + ")", true); }
-  });
-  // 자리 ↔ 컴퓨터 연결 (8차 규칙)
-  const lg = $("[data-links]", box), unall = $("[data-unall]", box);
-  let links = {};
-  const drawLinks = () => {
-    const ns = Array.from({ length: SEAT.count }, (_, i) => i + 1).concat(Object.keys(links).map(Number).filter((n) => n > SEAT.count)).sort((a, b) => a - b);
-    const nOn = Object.keys(links).length;
-    $("[data-lcount]", box).textContent = `${nOn}자리 연결됨`;
-    unall.hidden = !nOn;
-    lg.innerHTML = ns.map((n) => { const x = links[n]; return `<div class="lk${x ? " on" : ""}"><b class="num">${n}</b>${x ? `<small>기기 ${esc(String(x.dev || "").slice(0, 4))} · ${esc(relTime(x.at))}</small><button type="button" class="btn sm ghost" data-unlink="${n}" aria-label="${n}번 자리 연결 풀기">풀기</button>` : `<small>연결 없음</small>`}</div>`; }).join("");
-  };
-  C.subs.push(ops.watchSeatLinks((m) => { links = m; if (document.contains(lg)) drawLinks(); }, (err) => {
-    if (document.contains(lg)) lg.innerHTML = `<p class="note warn">${icon("alert")}<span>${err && err.code === "permission-denied" ? "8차 보안 규칙을 게시해야 자리 연결을 볼 수 있어요." : "불러오지 못했어요."}</span></p>`;
-  }));
-  lg.addEventListener("click", async (e) => {
-    const b = e.target.closest("[data-unlink]"); if (!b) return;
-    const n = Number(b.dataset.unlink);
-    if (!(await confirmBox(`${n}번 자리 연결을 풀까요?`, "그 컴퓨터의 자리 번호가 지워지고, 아무 컴퓨터에서나 다시 이 자리로 정할 수 있게 돼요.", { ok: "연결 풀기" }))) return;
-    busy(b, true, "");
-    try { await ops.unlinkSeat(n); toast(`${n}번 자리 연결을 풀었어요`); } catch (err) { busy(b, false); toast("풀지 못했어요 (" + ((err && err.code) || "오류") + ")", true); }
-  });
-  unall.addEventListener("click", async () => {
-    if (!(await confirmBox("자리 연결을 모두 풀까요?", "모든 컴퓨터의 자리 번호가 지워져요. 발표회 날 아침에 자리를 처음부터 다시 정할 때만 눌러 주세요.", { ok: "모두 풀기", danger: true }))) return;
-    busy(unall, true, "푸는 중…");
-    try { const n = await ops.unlinkAllSeats(); busy(unall, false); toast(`${n}자리 연결을 풀었어요`); } catch (err) { busy(unall, false); toast("풀지 못했어요", true); }
   });
   // 게임별 랭킹 끄기 (7차 규칙)
   $$("[data-roff]", box).forEach((el) => el.addEventListener("change", async () => {
@@ -802,55 +772,6 @@ async function live(box) {
     try { await ops.setFeat({ rankOff: next.slice(0, 80) }); toast(on ? "랭킹을 껐어요" : "랭킹을 다시 켰어요"); }
     catch (err) { el.checked = !on; toast(err && err.code === "permission-denied" ? "7차 보안 규칙을 게시해야 쓸 수 있어요" : "바꾸지 못했어요", true); }
   }));
-  // 운영 코드
-  $("[data-newscode]", box).addEventListener("click", async (e) => {
-    if (priv.staffCode && !(await confirmBox("운영 코드를 새로 만들까요?", "이미 등록된 운영 기기는 그대로 쓸 수 있어요. 새 기기만 새 코드를 넣어요.", { ok: "새로 만들기" }))) return;
-    const code = code6(), btn = e.currentTarget; busy(btn, true, "만드는 중…");
-    try { await db.doc("portal/private").set({ staffCode: code }, { merge: true }); priv.staffCode = code; $("[data-scode]", box).textContent = code; busy(btn, false); toast("새 운영 코드: " + code); }
-    catch (err) { busy(btn, false); toast("만들지 못했어요", true); }
-  });
-  // 운영 기기 목록
-  const drawStaff = async () => {
-    const ul = $("[data-slist]", box);
-    try {
-      const list = (await ops.staffList()).sort((a, b) => ((b.at && b.at.toMillis()) || 0) - ((a.at && a.at.toMillis()) || 0));
-      $("[data-scount]", box).textContent = list.length + "대";
-      const KIND = { pc: ["monitor", "컴퓨터"], tablet: ["tablet", "태블릿"], phone: ["phone", "휴대폰"] };
-      // 좌석 PC 빠른 설정은 등록 뒤 바로 나가므로 여기엔 운영에 쓰는 컴퓨터·태블릿만 남는다
-      ul.innerHTML = list.length ? list.map((x) => { const k = KIND[x.kind] || ["monitor", "기기"]; return `<li class="dev-row"><span class="dev-k k-${esc(x.kind || "x")}">${icon(k[0])}<small>${k[1]}</small></span>
-          <span class="dev-main"><b>${esc(x.label || "이름 없는 기기")}</b><small>${esc(relTime(x.at))} 등록${x.at && x.at.toDate ? ` · ${esc(when(x.at))}` : ""}</small></span>
-          <span class="row-acts"><button type="button" class="btn sm" data-ren="${esc(x.id)}" data-name="${esc(x.label || "")}">${icon("edit")}이름 바꾸기</button><button type="button" class="btn sm ghost" data-drop="${esc(x.id)}" data-name="${esc(x.label || "이름 없는 기기")}" data-kind="${k[1]}">내보내기</button></span></li>`; }).join("") : `<li class="empty-line">아직 등록된 기기가 없어요</li>`;
-      $("[data-dropall]", box).hidden = !list.length;
-    } catch (err) { ul.innerHTML = `<li class="empty-line">불러오지 못했어요</li>`; }
-  };
-  drawStaff();
-  box.addEventListener("click", async (e) => {
-    const dr = e.target.closest("[data-drop]"), da = e.target.closest("[data-dropall]"), rn = e.target.closest("[data-ren]");
-    if (dr) {
-      const what = dr.dataset.kind === "기기" ? "기기" : dr.dataset.kind;
-      if (!(await confirmBox(`정말 이 ${what}을 내보내시겠어요?`, `'${esc(dr.dataset.name)}'에서 운영 화면이 바로 닫혀요. 다시 쓰려면 운영 코드를 다시 넣어야 해요.`, { ok: "내보내기", danger: true }))) return;
-      try { await ops.dropStaff(dr.dataset.drop); toast("내보냈어요"); drawStaff(); } catch (err) { toast("내보내지 못했어요", true); }
-    }
-    if (rn) {
-      const d = openDialog(`<form class="confirm" novalidate><h3>${icon("edit")}기기 이름 바꾸기</h3><p>안내 부원이 알아보기 쉬운 이름으로 바꿔요. 예: 뒷문 태블릿, 앞문 태블릿, 전광판 컴퓨터</p>
-        <label class="field"><span>새 이름 <small>20자까지</small></span><input class="input" name="label" maxlength="20" value="${esc(rn.dataset.name)}" autocomplete="off" required></label>
-        <div class="acts"><button type="button" class="btn ghost" data-close>닫기</button><button class="btn primary" type="submit">${icon("check")}저장</button></div></form>`, { cls: "sm", label: "기기 이름 바꾸기" });
-      const fm = $("form", d.el); fm.label.focus(); fm.label.select();
-      fm.addEventListener("submit", async (ev) => {
-        ev.preventDefault(); const v = fm.label.value.trim();
-        if (!v) { toast("이름을 넣어 주세요", true); return; }
-        const b = $("button[type=submit]", fm); busy(b, true, "저장 중…");
-        try { await ops.renameStaff(rn.dataset.ren, v); d.close("ok"); toast("이름을 바꿨어요"); drawStaff(); }
-        catch (err) { busy(b, false); toast(err && err.code === "permission-denied" ? "새 보안 규칙(5차)을 게시해야 이름을 바꿀 수 있어요" : "바꾸지 못했어요", true); }
-      });
-    }
-    if (da) {
-      if (!(await confirmBox("운영 기기를 모두 내보낼까요?", "다시 쓰려면 운영 코드를 새로 넣어야 해요.", { ok: "모두 내보내기", danger: true }))) return;
-      busy(da, true, "내보내는 중…");
-      try { for (const x of await ops.staffList()) await ops.dropStaff(x.id); toast("모두 내보냈어요"); } catch (err) { toast("일부를 내보내지 못했어요", true); }
-      busy(da, false); drawStaff();
-    }
-  });
   // 랭킹 기록
   const sel = $("[data-rgame]", box), rl = $("[data-rlist]", box);
   const drawRuns = async () => {
@@ -925,7 +846,7 @@ async function data(box) {
       <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:4px"><li>평가용 별점: 컴퓨터실 입장 기록이 있는 학생만, 한 사람당 게임 하나에 마지막 한 표, 자기 게임에 준 별점과 게스트(선생님) 별점은 뺀 값</li><li>테스트 게임은 '테스트' 열로 표시돼요</li></ul>
       <div class="row-acts"><button class="btn primary" data-x="eval">${icon("download")}게임별 평가 데이터 (CSV)</button><button class="btn" data-x="rev">${icon("download")}한줄평 목록 (CSV)</button><button class="btn ghost" data-x="who">${icon("shield")}한줄평 + 작성자 학번·이름</button></div></div>
     <div class="card panel"><h2>${icon("trash")}초기화</h2><p>테스트가 끝나면 기록을 지우고 본격적으로 시작해요. 되돌릴 수 없어요.</p>
-      <div class="row-acts"><button class="btn danger" data-x="reset">${icon("refresh")}플레이·별점·한줄평·학번 모두 초기화</button><button class="btn danger" data-x="ids">${icon("shield")}학번·이름만 삭제</button></div></div>`;
+      <div class="row-acts"><button class="btn danger" data-x="reset">${icon("refresh")}베타 기록 모두 초기화 (플레이·별점·한줄평·랭킹·학번)</button><button class="btn danger" data-x="ids">${icon("shield")}학번·이름만 삭제</button></div></div>`;
   const counts = async () => {
     try {
       const [p, r, s] = await Promise.all([db.collection("portal_plays").get(), db.collection("portal_reviews").get(), db.collection("portal_sessions").get()]);
@@ -965,7 +886,7 @@ async function data(box) {
         busy(b, false); toast("내려받았어요");
       }
       if (x === "reset") {
-        if (!(await confirmBox("모든 기록을 초기화할까요?", "플레이 기록, 플레이 수, 별점, 한줄평과 답글, 최고 기록, 랭킹·추가 간식 기록, 학번·이름이 모두 지워져요. 게임과 개발자 프로필은 그대로 남아요.", { ok: "초기화", danger: true }))) return;
+        if (!(await confirmBox("모든 기록을 초기화할까요?", "플레이 기록, 플레이 수, 별점, 짧은 평가, 한줄평과 답글, 최고 기록, 랭킹 기록, 학번·이름이 모두 지워져요. 게임과 개발자 프로필은 그대로 남아요. 공개 베타를 시작하기 전, 발표회 전날에 한 번씩 눌러요.", { ok: "초기화", danger: true }))) return;
         if (!(await confirmBox("정말 초기화할까요?", "되돌릴 수 없어요. 평가 데이터를 먼저 내려받았는지 확인해 주세요.", { ok: "네, 모두 지울게요", danger: true }))) return;
         busy(b, true, "지우는 중…");
         await wipe("portal_reviews"); await wipe("portal_plays"); await wipe("portal_sessions"); await wipe("portal_counts");
