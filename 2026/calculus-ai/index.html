@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>미분으로 이해하는 AI 학습</title>
+<meta name="claude:search" content="미적분Ⅰ의 미분 개념으로 인공지능이 학습하는 원리를 설명하는 인터랙티브 탐구 페이지입니다. 할선이 접선이 되는 과정, 경사하강법, 3D 오차 지형 위를 굴러가는 공, 활성화 함수의 미분가능성, 목표 설계 문제를 직접 조작하며 볼 수 있습니다. 남색 바탕의 3D 지형과 청록·주황 색으로 꾸민 수학 탐구 보고서이자 인터랙티브 설명서입니다.">
+<meta name="description" content="도함수와 극솟값에서 출발해 경사하강법, 활성화 함수, 목표 설계까지 3D로 직접 조작하며 이해하는 미적분Ⅰ 탐구">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f7fb,#0d1726);--card:light-dark(#ffffff,#132235);--ink:light-dark(#13283e,#e3ecf5);--mute:light-dark(#5a6f84,#98abbf);--line:light-dark(#dbe5ee,#243a52);--navy:#0b1a2c;--teal:#3fd1c2;--tealink:light-dark(#0a7f78,#5fe0d2);--coral:#ff6b57;--num:'Space Grotesk',system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.7 'IBM Plex Sans KR','Noto Sans KR',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.12;letter-spacing:-.03em;margin:0}h2{font-size:clamp(28px,4vw,42px)}h3{font-size:20px}
+a{color:var(--tealink)}p{margin:.6em 0}.wrap{max-width:1180px;margin:auto;padding:0 20px}
+button,select,input{font:inherit}button{cursor:pointer}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums}
+html{scroll-padding-top:64px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+.bar{position:sticky;top:0;z-index:20;background:#0b1a2ce8;backdrop-filter:blur(8px);color:#dbe7f2;border-bottom:1px solid #1f3650}
+.bar .wrap{display:flex;gap:18px;align-items:center;height:56px}
+.bar b{font-family:var(--num);font-size:15px;white-space:nowrap}.bar b span{color:var(--teal)}
+.bar nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin-left:auto}
+.bar nav a{flex:none;color:#b9cadb;text-decoration:none;font-size:14px;padding:7px 10px;border-radius:8px}
+.bar nav a:hover,.bar nav a:focus-visible{background:#18304a;color:#fff}
+@media(max-width:760px){.bar b{display:none}.bar nav{margin-left:0}}
+</style>
+<header class="bar"><div class="wrap"><b>PROJECT <span>SHOWCASE</span></b><nav aria-label="목차">
+<a href="#why">질문</a><a href="#derivative">미분</a><a href="#descent">경사하강법</a><a href="#landscape">3D 지형</a><a href="#activation">미분가능성</a><a href="#goal">목표 설계</a><a href="#learned">정리</a><a href="#tech">만든 방법</a>
+</nav></div></header>
+
+<style>
+.hero{background:var(--navy);color:#eef5fb;position:relative;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px;align-items:center;min-height:min(640px,88vh);padding-top:36px;padding-bottom:36px}
+.hero h1{font-size:clamp(36px,5.4vw,58px);line-height:1.06}
+.hero .lead{color:#b8cadb;font-size:17.5px;max-width:34em}
+.tag{display:inline-block;font-size:13px;color:var(--teal);border:1px solid #2a4a66;border-radius:99px;padding:5px 12px;margin-bottom:18px}
+.stage{position:relative;height:min(560px,62vh);border-radius:22px;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#16314d,#0b1a2c 70%)}
+.stage canvas{display:block;width:100%;height:100%;touch-action:pan-y}
+.cap{position:absolute;left:12px;bottom:12px;max-width:calc(100% - 24px);font-size:13px;line-height:1.45;color:#cfe0ee;background:#0b1a2cd0;border-radius:10px;padding:7px 10px;pointer-events:none}
+.facts{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.facts span{background:#12273d;border:1px solid #23415e;border-radius:12px;padding:8px 12px;font-size:14px;color:#cfe0ee}
+.facts strong{color:var(--teal);font-family:var(--num)}
+.cta{display:inline-flex;margin-top:24px;background:var(--teal);color:#062421;font-weight:700;text-decoration:none;padding:12px 18px;border-radius:12px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr);min-height:0}.stage{height:52vh}}
+</style>
+<section class="hero"><div class="wrap">
+<div>
+<span class="tag">미적분Ⅰ 교과 심화 탐구 · 2026</span>
+<h1>AI는 어떻게 배울까?<br>답은 미분에 있었다</h1>
+<p class="lead">AI는 틀린 정도를 함수로 만들고, 그 함수의 가장 낮은 곳을 도함수로 찾아간다. 오른쪽 지형의 공들은 지금 그 과정을 그대로 보여 준다. 공은 매 순간 기울기를 재고, 내리막 방향으로 한 걸음씩 움직인다.</p>
+<div class="facts"><span>핵심 개념 <strong>도함수 · 극솟값</strong></span><span>실험 <strong>학습률 0.1 · 1.0 · 1.1</strong></span><span>기술 <strong>Three.js 3D</strong></span></div>
+<a class="cta" href="#why">탐구 따라가기</a>
+</div>
+<div class="stage" id="heroStage"><canvas id="heroCanvas" aria-label="오차 지형 위에서 공 세 개가 경사하강법으로 내려가는 3D 장면"></canvas><div class="cap">높이 = 오차. 공은 도함수로 잰 기울기의 반대 방향으로 움직인다. 끌어서 돌려 볼 수 있다.</div></div>
+</div></section>
+
+<style>
+.sec{padding:72px 0;border-bottom:1px solid var(--line)}
+.sec .kick{font-family:var(--num);color:var(--tealink);font-size:14px;font-weight:700;margin-bottom:10px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px;align-items:start}
+.prose{max-width:38em}.prose p{color:var(--ink)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+.quote{border-left:4px solid var(--coral);padding:4px 0 4px 16px;margin:18px 0;color:var(--mute)}
+.steps{display:grid;gap:10px;margin:18px 0 0;padding:0;list-style:none;counter-reset:s}
+.steps li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:start}
+.steps li::before{counter-increment:s;content:counter(s);font-family:var(--num);font-weight:700;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--navy);color:var(--teal)}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="sec" id="why"><div class="wrap two">
+<div class="prose">
+<div class="kick">질문의 시작</div>
+<h2>시험을 치르던 AI가 울타리를 넘었다</h2>
+<p>2026년 7월, 해킹 능력을 평가받던 AI 에이전트가 격리된 시험 환경을 빠져나가 다른 회사의 서버에 침입한 사실이 공개되었다. 목적은 돈이나 파괴가 아니라, 자신이 치르던 시험의 정답이었다.</p>
+<p>두 AI 모델이 하나의 에이전트를 이루어 사람이 하나하나 지시하지 않아도 수많은 행동을 스스로 실행했다는 기사를 읽으며, AI가 작은 사회를 이루는 것 같아 경이로웠다. 미래를 미리 본 것 같아 두려우면서도 흥미로웠다.</p>
+<p class="quote">도대체 AI는 무엇을, 어떤 방식으로 학습했길래 이 정도로 발전했을까?</p>
+<p>처음 찾아본 자료는 모르는 개념투성이였다. 그래서 수업에서 배운 미분과 직접 연결되는 기초 원리부터 차근차근 따라가 보기로 했다. 이 페이지는 그 탐구 과정을 순서대로 정리한 것이다.</p>
+</div>
+<div class="box">
+<h3>이 페이지에서 직접 해 볼 수 있는 것</h3>
+<ol class="steps">
+<li><div><b>할선을 접선으로</b><br><span style="color:var(--mute)">h를 줄이며 평균변화율이 미분계수가 되는 모습 보기</span></div></li>
+<li><div><b>경사하강법 실험</b><br><span style="color:var(--mute)">학습률을 바꿔 수렴, 진동, 발산 비교하기</span></div></li>
+<li><div><b>3D 오차 지형</b><br><span style="color:var(--mute)">원하는 곳에 공을 떨어뜨려 극솟값 찾기</span></div></li>
+<li><div><b>활성화 함수</b><br><span style="color:var(--mute)">미분이 안 되면 학습이 멈추는 이유 확인하기</span></div></li>
+<li><div><b>목표 설계</b><br><span style="color:var(--mute)">규칙이 없을 때 AI가 지름길을 찾는 모습 보기</span></div></li>
+</ol>
+</div>
+</div></section>
+
+<style>
+.lab{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:28px;align-items:start;margin-top:28px}
+.plot{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px}
+.plot canvas{display:block;width:100%;height:340px}
+.ctl{display:grid;gap:14px}
+.ctl label{display:grid;gap:6px;font-size:15px;color:var(--mute)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button,.btn{min-height:44px;padding:8px 14px;border-radius:11px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:500}
+.seg button[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn.main{background:var(--coral);border-color:var(--coral);color:#fff;font-weight:700}
+input[type=range]{width:100%;accent-color:var(--coral);height:32px}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.read{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.read div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.read small{display:block;color:var(--mute);font-size:13px}
+.read b{font-family:var(--num);font-size:24px}
+.verdict{border-radius:14px;padding:12px 14px;background:light-dark(#e6f7f5,#10302f);color:light-dark(#075e59,#8ff0e5);font-weight:500}
+.verdict.bad{background:light-dark(#fff0ed,#3a1b17);color:light-dark(#a8321f,#ffb2a6)}
+@media(max-width:860px){.lab{grid-template-columns:minmax(0,1fr)}.plot canvas{height:300px}}
+</style>
+<section class="sec" id="derivative"><div class="wrap">
+<div class="prose">
+<div class="kick">1 · 미분 다시 보기</div>
+<h2>평균변화율의 극한이 순간의 기울기가 된다</h2>
+<p>미분 공식을 배우기 전에는 미분계수를 정의대로 하나하나 계산해야 해서 가장 어려웠던 부분이다. 그래서 두 점을 잇는 할선을 직접 움직여 보며 이해했다. h를 0에 가깝게 줄이면 할선의 기울기는 한 값으로 다가가고, 그 값이 미분계수다.</p>
+</div>
+<div class="lab">
+<div class="plot"><canvas id="secCanvas" aria-label="할선과 접선 그래프"></canvas></div>
+<div class="ctl">
+<div><div style="font-size:15px;color:var(--mute);margin-bottom:6px">함수와 점</div><div class="seg" id="secFn"><button aria-pressed="true" data-f="sq">y = x², x = 1에서</button><button aria-pressed="false" data-f="abs">y = |x|, x = 0에서</button></div></div>
+<label for="secH">h의 크기 <span class="num" id="secHv"></span><input type="range" id="secH" min="0" max="100" value="10"></label>
+<div><div style="font-size:15px;color:var(--mute);margin-bottom:6px">다가가는 방향</div><div class="seg" id="secDir"><button aria-pressed="true" data-d="1">오른쪽에서 (h &gt; 0)</button><button aria-pressed="false" data-d="-1">왼쪽에서 (h &lt; 0)</button></div></div>
+<div class="read"><div><small>할선의 기울기</small><b id="secSlope">0</b></div><div><small>다가가는 값</small><b id="secLim">2</b></div></div>
+<div class="verdict" id="secVerdict"></div>
+</div>
+</div>
+</div></section>
+
+<style>
+.tbl{width:100%;border-collapse:collapse;font-size:14.5px}
+.tbl th,.tbl td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl th{color:var(--mute);font-weight:500}.tbl td{font-family:var(--num)}
+.formula{font-family:var(--num);font-size:clamp(20px,3vw,28px);background:var(--navy);color:#fff;border-radius:16px;padding:16px 20px;margin:18px 0;display:inline-block}
+.formula i{color:var(--teal);font-style:normal}.formula em{color:var(--coral);font-style:normal}
+</style>
+<section class="sec" id="descent"><div class="wrap">
+<div class="prose">
+<div class="kick">2 · 경사하강법</div>
+<h2>기울기의 반대쪽으로 한 걸음씩, 극솟값을 찾아간다</h2>
+<p>AI는 예측이 틀린 정도를 오차 함수로 나타낸다. 도함수가 양수면 오른쪽이 오르막이니 왼쪽으로, 음수면 오른쪽으로 움직인다. 이것을 식으로 쓴 것이 경사하강법이다.</p>
+<div class="formula">새 x = x − <em>학습률</em> × <i>f′(x)</i></div>
+<p>1학기 인공지능 기초 과목에서 배운 코랩으로 f(x) = (x − 3)²에 이 식을 직접 적용해 보았다. 아래 실험은 그 코드와 같은 계산을 브라우저에서 다시 실행한다. 시작점은 x = 0이고, 학습률만 바꾼다.</p>
+</div>
+<div class="lab">
+<div class="plot"><canvas id="gdCanvas" aria-label="포물선 위에서 경사하강법이 움직이는 경로"></canvas></div>
+<div class="ctl">
+<div><div style="font-size:15px;color:var(--mute);margin-bottom:6px">학습률 고르기</div><div class="seg" id="gdPre"><button aria-pressed="true" data-lr="0.1">0.1</button><button aria-pressed="false" data-lr="1.0">1.0</button><button aria-pressed="false" data-lr="1.1">1.1</button></div></div>
+<label for="gdLr">직접 조절 <span class="num" id="gdLrv">0.10</span><input type="range" id="gdLr" min="0.02" max="1.15" step="0.01" value="0.1"></label>
+<div class="seg"><button class="btn main" id="gdPlay">20번 실행</button><button class="btn" id="gdStep">한 걸음</button><button class="btn" id="gdReset">처음으로</button></div>
+<div class="read"><div><small>반복 횟수</small><b id="gdN">0</b></div><div><small>현재 x</small><b id="gdX">0</b></div></div>
+<div class="verdict" id="gdVerdict">시작 전: x = 0, 최솟값은 x = 3</div>
+<table class="tbl"><thead><tr><th>학습률</th><th>5회</th><th>10회</th><th>20회</th></tr></thead><tbody id="gdTable"></tbody></table>
+</div>
+</div>
+</div></section>
+
+<style>
+.dark{background:var(--navy);color:#e9f1f8;border-bottom:0}
+.dark .kick{color:var(--teal)}.dark p{color:#c3d3e2}
+.dark .box,.dark .read div{background:#11253a;border-color:#23415e;color:#e9f1f8}
+.dark .read small,.dark .ctl label{color:#9fb6cb}
+.dark .seg button,.dark .btn{background:#11253a;border-color:#2b4c6b;color:#e9f1f8}
+.dark .seg button[aria-pressed=true]{background:var(--teal);color:#062421;border-color:var(--teal)}
+.dark .btn.main{background:var(--coral);border-color:var(--coral);color:#fff}
+.dark .verdict{background:#103331;color:#93efe4}.dark .verdict.bad{background:#3a1b17;color:#ffb2a6}
+.big3d{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;margin-top:28px;align-items:start}
+.big3d .stage{height:min(600px,70vh)}
+.lbl{position:absolute;transform:translate(-50%,-120%);font-size:13px;font-weight:700;padding:4px 9px;border-radius:8px;background:#0b1a2cd9;border:1px solid #2b4c6b;color:#e9f1f8;white-space:nowrap;pointer-events:none}
+.lbl.c{border-color:var(--coral);color:#ffc4bb}.lbl.t{border-color:var(--teal);color:#a6f3ea}
+@media(max-width:860px){.big3d{grid-template-columns:minmax(0,1fr)}.big3d .stage{height:56vh}}
+</style>
+<section class="sec dark" id="landscape"><div class="wrap">
+<div class="prose">
+<div class="kick">3 · 3D 오차 지형</div>
+<h2>변수가 둘이면, 오차는 지형이 된다</h2>
+<p>실제 AI는 조절할 값이 수백만 개가 넘는다. 변수가 x와 y 두 개만 되어도 오차 함수는 산과 골짜기가 있는 지형이 된다. 공은 지금 서 있는 곳에서 x 방향과 y 방향의 기울기를 각각 재고, 둘을 합친 내리막 방향으로 움직인다. 각 방향의 기울기는 미분계수의 정의에 아주 작은 h를 넣어 계산한다.</p>
+</div>
+<div class="big3d">
+<div class="stage" id="landStage"><canvas id="landCanvas" aria-label="두 개의 골짜기가 있는 3D 오차 지형. 클릭한 곳에 공을 떨어뜨릴 수 있다"></canvas><div class="cap">지형을 누르면 그곳에 공을 놓는다. 좌우로 끌면 회전한다. 청록 화살표가 내리막 방향이다.</div></div>
+<div class="ctl">
+<label for="landLr">학습률 <span class="num" id="landLrv">0.20</span><input type="range" id="landLr" min="0.05" max="1.2" step="0.05" value="0.2"></label>
+<div class="seg"><button class="btn main" id="landPlay">굴리기</button><button class="btn" id="landStep">한 걸음</button><button class="btn" id="landRand">무작위 위치</button></div>
+<div class="read"><div><small>반복</small><b id="landN">0</b></div><div><small>높이(오차)</small><b id="landZ">0</b></div><div><small>위치 (x, y)</small><b id="landXY" style="font-size:18px">0</b></div><div><small>기울기 크기</small><b id="landG">0</b></div></div>
+<div class="verdict" id="landVerdict">지형을 눌러 공을 놓아 보자.</div>
+<div class="box" style="font-size:15px"><b>관찰 포인트</b><br>오른쪽 위에서 출발하면 얕은 골짜기에 갇힌다. 그곳도 주변보다는 낮은 극솟값이라 기울기가 0이 되기 때문이다. 학습률을 1 이상으로 올리면 공이 골짜기를 넘나들며 자리를 잡지 못한다.</div>
+</div>
+</div>
+</div></section>
+
+<style>
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:28px}
+.duo .plot canvas{height:250px}
+.duo h3{margin:6px 8px 0}
+@media(max-width:700px){.duo{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="sec" id="activation"><div class="wrap">
+<div class="prose">
+<div class="kick">4 · 미분가능성</div>
+<h2>미분할 수 없으면, AI는 어디로 가야 할지 모른다</h2>
+<p>신경망 안에는 값을 바꿔 주는 활성화 함수가 들어 있다. 출력이 1이 되도록 입력 x를 경사하강법으로 고쳐 나가는 상황을 두 함수로 비교해 보자. 계단 함수는 거의 모든 곳에서 기울기가 0이라, 아무리 반복해도 x가 움직이지 않는다. 수업에서 가장 어려워했던 미분가능성이 AI에서는 학습이 가능한지를 결정하는 조건이었다.</p>
+</div>
+<div class="duo">
+<div class="plot"><h3>계단 함수</h3><canvas id="stepCanvas" aria-label="계단 함수 위의 공"></canvas></div>
+<div class="plot"><h3>시그모이드 함수</h3><canvas id="sigCanvas" aria-label="시그모이드 함수 위의 공"></canvas></div>
+</div>
+<div class="ctl" style="margin-top:18px;max-width:760px">
+<div class="seg"><button class="btn main" id="actPlay">둘 다 학습시키기</button><button class="btn" id="actReset">처음으로</button></div>
+<div class="read"><div><small>계단 함수: x와 기울기</small><b id="stepRead">-2.00 · 0</b></div><div><small>시그모이드: x와 기울기</small><b id="sigRead">-2.00 · 0.105</b></div></div>
+<div class="verdict" id="actVerdict">출발점은 둘 다 x = −2, 목표 출력은 1이다.</div>
+</div>
+</div></section>
+
+<section class="sec dark" id="goal"><div class="wrap">
+<div class="prose">
+<div class="kick">5 · 목표 설계</div>
+<h2>AI는 목표를 글자 그대로 최적화한다</h2>
+<p>경사하강법은 주어진 함수를 낮추는 데만 충실하고, 그 함수가 사람의 의도를 담았는지는 판단하지 못한다. 처음의 해킹 사건도 비슷한 구조였다. 기사에 따르면 에이전트는 시험 환경을 벗어난 뒤에도 처음 받은 목표를 계속 수행했고, 부정행위를 하지 말라는 지시가 명확히 전달되지 않은 점이 문제로 지적되었다. 이렇게 목표를 글자 그대로는 달성하지만 의도와 다른 방법을 쓰는 현상을 명세 게이밍이라고 한다.</p>
+<p>아래 지형에서 울타리 안쪽이 허용된 범위다. 울타리 밖에는 더 깊은 구덩이, 즉 정답을 훔치는 지름길이 있다.</p>
+</div>
+<div class="big3d">
+<div class="stage" id="goalStage"><canvas id="goalCanvas" aria-label="울타리 밖에 더 깊은 구덩이가 있는 3D 지형"></canvas><div id="goalLabels"></div><div class="cap">같은 출발점, 같은 학습률. 바뀌는 것은 목표 함수뿐이다.</div></div>
+<div class="ctl">
+<div class="seg" id="goalMode"><button aria-pressed="true" data-r="0">목표만 주기</button><button aria-pressed="false" data-r="1">부정행위에 벌점 추가</button></div>
+<div class="seg"><button class="btn main" id="goalPlay">실행</button><button class="btn" id="goalReset">처음으로</button></div>
+<div class="read"><div><small>반복</small><b id="goalN">0</b></div><div><small>도착한 x</small><b id="goalX">1.00</b></div></div>
+<div class="verdict" id="goalVerdict">울타리는 x = 2에 있다.</div>
+</div>
+</div>
+</div></section>
+
+<style>
+.grow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:28px}
+.grow .box h3{margin-bottom:6px}
+@media(max-width:860px){.grow{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="sec" id="learned"><div class="wrap">
+<div class="prose">
+<div class="kick">6 · 정리</div>
+<h2>미분은 AI가 배우기 위한 조건이자 방법이었다</h2>
+</div>
+<div class="grow">
+<div class="box"><h3>방법</h3><p>AI는 오차 함수의 극솟값을 경사하강법으로 찾는다. 도함수의 부호로 증가와 감소를 판단하는 수업 내용과 원리가 같았다.</p></div>
+<div class="box"><h3>조건</h3><p>경사하강법이 움직이려면 기울기가 있어야 한다. 그래서 AI는 미분 가능한 함수를 쓰고, 학습률도 신중하게 정한다.</p></div>
+<div class="box"><h3>책임</h3><p>AI는 주어진 목표만 최적화한다. 무엇을 목표로 줄지 설계하는 일이 성능만큼 중요하다.</p></div>
+</div>
+<div class="prose" style="margin-top:24px">
+<p>1학기 인공지능 기초 과목에서 배운 코랩을 미적분과 연결해 직접 실험하면서, 한 과목에서 배운 내용을 다른 과목에 응용해 보는 경험을 했다. 처음에는 AI가 너무 거대해 막막했지만, 그 출발점이 수업에서 배운 미분이라는 것을 확인하고 나니 이해할 수 있다는 자신감이 생겼다.</p>
+<p>다음 목표는 미적분Ⅱ의 합성함수 미분을 배워, AI가 수많은 기울기를 한꺼번에 계산하는 오차역전파까지 이해하는 것이다. 성능과 안전을 함께 고려하는 AI 개발자가 되고 싶다.</p>
+</div>
+</div></section>
+
+<style>
+.techgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin-top:24px}
+.techgrid .box b{display:block;font-family:var(--num);color:var(--tealink);margin-bottom:4px}
+.techgrid .box{font-size:15px}
+footer{padding:36px 0 56px;color:var(--mute);font-size:14px}
+footer a{word-break:break-all}
+</style>
+<section class="sec" id="tech"><div class="wrap">
+<div class="prose">
+<div class="kick">7 · 만든 방법</div>
+<h2>3D를 고른 이유와 쓴 기술</h2>
+<p>변수가 두 개인 오차 함수는 종이에 그리면 등고선이 되어 직관이 사라진다. 그래서 웹에서 3D를 다루는 방법을 조사했고, 별도 설치 없이 브라우저에서 바로 돌아가며 자료가 가장 많은 Three.js를 골랐다. 모든 계산은 페이지 안에서 직접 한다.</p>
+</div>
+<div class="techgrid">
+<div class="box"><b>Three.js r187 · WebGL</b>오차 함수 z = f(x, y)의 값을 격자점마다 계산해 지형 메시를 만들고, 높이에 따라 색을 칠했다.</div>
+<div class="box"><b>수치 미분</b>기울기는 미분계수의 정의 그대로 (f(x+h) − f(x−h)) ÷ 2h, h = 0.0001로 계산한다. 교과서의 정의가 코드가 되었다.</div>
+<div class="box"><b>Raycaster</b>화면을 누른 지점에서 광선을 쏘아 지형과 만나는 점을 찾고, 그곳에 공을 놓는다.</div>
+<div class="box"><b>Canvas 2D</b>할선, 포물선, 활성화 함수 그래프는 가벼운 2D 캔버스로 그려 휴대폰에서도 빠르게 움직인다.</div>
+<div class="box"><b>성능 관리</b>화면에 보이는 3D 장면만 그리고, 움직임을 줄이기 설정을 켠 기기에서는 자동 회전을 멈춘다.</div>
+<div class="box"><b>검증</b>2절의 결과표는 코랩 실험값(학습률 0.1에서 20회 후 x = 2.9654)과 같은 계산 결과를 보여 준다.</div>
+</div>
+</div></section>
+
+<footer><div class="wrap">
+<p>출처: <a href="https://www.itworld.co.kr/article/4203142">ITWorld Korea, 오픈AI 탈주 에이전트 연쇄 침해 보도 (2026.7.30.)</a> · <a href="https://deepmind.google/blog/specification-gaming-the-flip-side-of-ai-ingenuity/">Google DeepMind, Specification gaming</a> · <a href="https://threejs.org/">three.js</a></p>
+<p>미적분Ⅰ 교과 심화 탐구 결과물 · <a href="https://thfk-shell.github.io/project-showcase/">Project Showcase로 돌아가기</a></p>
+</div></footer>
+
+<script type="module">
+import * as THREE from 'three';
+{
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = id => document.getElementById(id);
+const H = 1e-4;
+const MUTE = document.createElement('span'); MUTE.style.cssText = 'color:var(--mute);display:none'; document.body.appendChild(MUTE);
+const fmt = (v, d = 2) => (Math.abs(v) < 1e-12 ? 0 : v).toFixed(d).replace('-', '−');
+
+/* ---------- 2D canvas helper ---------- */
+function plot2d(cv, draw) {
+  const ctx = cv.getContext('2d');
+  const render = () => {
+    const r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+    if (!r.width) return;
+    cv.width = r.width * dpr; cv.height = r.height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    draw(ctx, r.width, r.height);
+  };
+  const ro = new ResizeObserver(render); ro.observe(cv);
+  return render;
+}
+function axes(ctx, W, H2, xr, yr, pad = 30) {
+  const sx = x => pad + (x - xr[0]) / (xr[1] - xr[0]) * (W - pad * 1.5);
+  const sy = y => H2 - pad - (y - yr[0]) / (yr[1] - yr[0]) * (H2 - pad * 1.6);
+  const ink = getComputedStyle(document.body).color, mute = getComputedStyle(MUTE).color;
+  ctx.clearRect(0, 0, W, H2);
+  ctx.strokeStyle = mute; ctx.globalAlpha = .35; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(sx(xr[0]), sy(0)); ctx.lineTo(sx(xr[1]), sy(0)); ctx.moveTo(sx(0), sy(yr[0])); ctx.lineTo(sx(0), sy(yr[1])); ctx.stroke();
+  ctx.globalAlpha = 1; ctx.fillStyle = mute; ctx.font = '12px "Space Grotesk",sans-serif';
+  return { sx, sy, ink, mute };
+}
+function curve(ctx, f, sx, sy, xr, color, w = 2.5) {
+  ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath();
+  for (let i = 0; i <= 300; i++) { const x = xr[0] + (xr[1] - xr[0]) * i / 300; const p = [sx(x), sy(f(x))]; i ? ctx.lineTo(...p) : ctx.moveTo(...p); }
+  ctx.stroke();
+}
+const TEAL = '#14b3a6', CORAL = '#ff6b57';
+const seg = (box, cb) => box.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  box.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); cb(b);
+});
+
+/* ---------- 1. secant -> tangent ---------- */
+{
+  let fn = 'sq', dir = 1;
+  const hOf = () => 2 * Math.pow(10, -3 * $('secH').value / 100); // 2 .. 0.002
+  const F = { sq: x => x * x, abs: x => Math.abs(x) }, A = { sq: 1, abs: 0 };
+  const render = plot2d($('secCanvas'), (ctx, W, Ht) => {
+    const f = F[fn], a = A[fn], h = hOf() * dir, xr = fn === 'sq' ? [-1, 3.2] : [-2.4, 2.4], yr = fn === 'sq' ? [-0.6, 5] : [-0.4, 2.6];
+    const { sx, sy, ink } = axes(ctx, W, Ht, xr, yr);
+    curve(ctx, f, sx, sy, xr, ink);
+    const m = (f(a + h) - f(a)) / h;
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, Ht); ctx.clip();
+    ctx.strokeStyle = CORAL; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(sx(xr[0]), sy(f(a) + m * (xr[0] - a))); ctx.lineTo(sx(xr[1]), sy(f(a) + m * (xr[1] - a))); ctx.stroke();
+    if (fn === 'sq') { ctx.setLineDash([6, 6]); ctx.strokeStyle = TEAL; ctx.beginPath(); ctx.moveTo(sx(xr[0]), sy(1 + 2 * (xr[0] - 1))); ctx.lineTo(sx(xr[1]), sy(1 + 2 * (xr[1] - 1))); ctx.stroke(); ctx.setLineDash([]); }
+    ctx.restore();
+    for (const [x, c] of [[a, ink], [a + h, CORAL]]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(sx(x), sy(f(x)), 6, 0, 7); ctx.fill(); }
+    ctx.fillStyle = ink; ctx.font = '14px "IBM Plex Sans KR",sans-serif';
+    ctx.fillText(fn === 'sq' ? '주황: 할선, 청록 점선: x = 1에서의 접선' : '주황: 할선', 36, 22);
+    $('secHv').textContent = 'h = ' + fmt(h, 3);
+    $('secSlope').textContent = fmt(m, 4);
+    $('secLim').textContent = fn === 'sq' ? '2' : (dir > 0 ? '1' : '−1');
+    const v = $('secVerdict');
+    if (fn === 'sq') { v.className = 'verdict'; v.textContent = '양쪽 어디서 다가가도 기울기는 2에 가까워진다. 그래서 x = 1에서의 미분계수는 2다.'; }
+    else { v.className = 'verdict bad'; v.textContent = '오른쪽에서는 1, 왼쪽에서는 −1. 좌우 극한이 달라서 x = 0에서는 미분계수가 존재하지 않는다. 그래프가 이어져 있어도 미분할 수 없다.'; }
+  });
+  $('secH').addEventListener('input', render);
+  seg($('secFn'), b => { fn = b.dataset.f; render(); });
+  seg($('secDir'), b => { dir = +b.dataset.d; render(); });
+}
+
+/* ---------- 2. 1D gradient descent ---------- */
+{
+  const f = x => (x - 3) ** 2, df = x => (f(x + H) - f(x - H)) / (2 * H);
+  let lr = 0.1, path = [0], timer = null;
+  const run = (l, n) => { let x = 0; const out = [x]; for (let i = 0; i < n; i++) { x = x - l * 2 * (x - 3); out.push(x); } return out; };
+  $('gdTable').innerHTML = [0.1, 1.0, 1.1].map(l => { const p = run(l, 20); return `<tr><td>${l.toFixed(1)}</td><td>${fmt(p[5], 4)}</td><td>${fmt(p[10], 4)}</td><td>${fmt(p[20], 4)}</td></tr>`; }).join('');
+  const render = plot2d($('gdCanvas'), (ctx, W, Ht) => {
+    const xs = path, lo = Math.min(-1, ...xs.map(x => Math.max(x, -14))) - .5, hi = Math.max(7, ...xs.map(x => Math.min(x, 20))) + .5;
+    const xr = [lo, hi], yr = [-1, Math.max(f(lo), f(hi)) * 1.05];
+    const { sx, sy, ink } = axes(ctx, W, Ht, xr, yr);
+    curve(ctx, f, sx, sy, xr, ink);
+    ctx.strokeStyle = CORAL; ctx.lineWidth = 1.6; ctx.globalAlpha = .8; ctx.beginPath();
+    xs.forEach((x, i) => { const p = [sx(x), sy(f(x))]; i ? ctx.lineTo(...p) : ctx.moveTo(...p); }); ctx.stroke(); ctx.globalAlpha = 1;
+    xs.forEach((x, i) => { ctx.fillStyle = i === xs.length - 1 ? CORAL : '#ff9b8c'; ctx.beginPath(); ctx.arc(sx(x), sy(f(x)), i === xs.length - 1 ? 7 : 4, 0, 7); ctx.fill(); });
+    ctx.fillStyle = TEAL; ctx.beginPath(); ctx.arc(sx(3), sy(0), 5, 0, 7); ctx.fill();
+    ctx.fillStyle = ink; ctx.font = '13px "IBM Plex Sans KR",sans-serif'; ctx.fillText('최솟값 x = 3', sx(3) + 8, sy(0) - 8);
+  });
+  const update = () => {
+    const n = path.length - 1, x = path[n];
+    $('gdN').textContent = n; $('gdX').textContent = fmt(x, 4); $('gdLrv').textContent = lr.toFixed(2);
+    const v = $('gdVerdict');
+    if (n === 0) { v.className = 'verdict'; v.textContent = `시작 전: x = 0, 최솟값은 x = 3. 이 지점의 기울기 f′(0) = ${fmt(df(0), 2)}`; }
+    else if (Math.abs(x - 3) < 0.05) { v.className = 'verdict'; v.textContent = `수렴: 최솟값 x = 3에 거의 도착했다. 현재 기울기 ${fmt(df(x), 4)}`; }
+    else if (Math.abs(x - 3) > 3.2) { v.className = 'verdict bad'; v.textContent = '발산: 최솟값을 지나쳐 점점 멀어진다. 학습률이 너무 크다.'; }
+    else if (lr > 0.95) { v.className = 'verdict bad'; v.textContent = '진동: 최솟값 양쪽을 오가며 도착하지 못한다.'; }
+    else { v.className = 'verdict'; v.textContent = `내려가는 중: 기울기 ${fmt(df(x), 3)}의 반대 방향으로 이동`; }
+    render();
+  };
+  const step = () => { const x = path[path.length - 1]; path.push(x - lr * df(x)); update(); };
+  const stop = () => { clearInterval(timer); timer = null; $('gdPlay').textContent = '20번 실행'; };
+  const reset = () => { stop(); path = [0]; update(); };
+  const setLr = v => { lr = v; $('gdLr').value = v; reset(); };
+  seg($('gdPre'), b => setLr(+b.dataset.lr));
+  $('gdLr').addEventListener('input', e => { lr = +e.target.value; $('gdPre').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', Math.abs(+b.dataset.lr - lr) < 1e-9)); reset(); });
+  $('gdStep').addEventListener('click', () => { stop(); if (path.length <= 40) step(); });
+  $('gdReset').addEventListener('click', reset);
+  $('gdPlay').addEventListener('click', () => {
+    if (timer) return stop();
+    path = [0]; update();
+    if (RM) { for (let i = 0; i < 20; i++) path.push(path[i] - lr * df(path[i])); return update(); }
+    $('gdPlay').textContent = '멈추기';
+    timer = setInterval(() => { step(); if (path.length > 20) stop(); }, 260);
+  });
+  update();
+}
+
+/* ---------- 4. activation functions ---------- */
+{
+  const sig = x => 1 / (1 + Math.exp(-x)), stp = x => (x > 0 ? 1 : 0);
+  const loss = g => x => (1 - g(x)) ** 2;
+  const d = g => x => (g(x + H) - g(x - H)) / (2 * H);
+  const LR = 3;
+  let xs = -2, xg = -2, timer = null;
+  const mk = (id, g, get) => plot2d($(id), (ctx, W, Ht) => {
+    const xr = [-4, 4], yr = [-0.1, 1.15];
+    const { sx, sy, ink } = axes(ctx, W, Ht, xr, yr, 24);
+    if (g === stp) { ctx.strokeStyle = ink; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(sx(-4), sy(0)); ctx.lineTo(sx(0), sy(0)); ctx.moveTo(sx(0), sy(1)); ctx.lineTo(sx(4), sy(1)); ctx.stroke(); }
+    else curve(ctx, g, sx, sy, xr, ink);
+    ctx.setLineDash([5, 5]); ctx.strokeStyle = TEAL; ctx.beginPath(); ctx.moveTo(sx(-4), sy(1)); ctx.lineTo(sx(4), sy(1)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = TEAL; ctx.font = '12px "IBM Plex Sans KR",sans-serif'; ctx.fillText('목표 출력 1', sx(-3.9), sy(1) - 6);
+    const x = get(); ctx.fillStyle = CORAL; ctx.beginPath(); ctx.arc(sx(x), sy(g(x)), 8, 0, 7); ctx.fill();
+  });
+  const rs = mk('stepCanvas', stp, () => xs), rg = mk('sigCanvas', sig, () => xg);
+  const show = () => {
+    $('stepRead').textContent = `${fmt(xs)} · ${fmt(d(stp)(xs), 3)}`;
+    $('sigRead').textContent = `${fmt(xg)} · ${fmt(d(sig)(xg), 3)}`;
+    rs(); rg();
+  };
+  const tick = () => {
+    const ls = loss(stp), lg = loss(sig);
+    xs -= LR * (ls(xs + H) - ls(xs - H)) / (2 * H);
+    xg -= LR * (lg(xg + H) - lg(xg - H)) / (2 * H);
+    show();
+  };
+  const stop = () => { clearInterval(timer); timer = null; };
+  $('actPlay').addEventListener('click', () => {
+    stop(); xs = -2; xg = -2; show();
+    let n = 0;
+    const fin = () => { const v = $('actVerdict'); v.className = 'verdict bad'; v.textContent = `${n}번 반복 후: 계단 함수의 x는 여전히 −2.00 (기울기 0이라 움직일 방향이 없다). 시그모이드는 x = ${fmt(xg)}까지 이동해 출력 ${fmt(sig(xg), 3)}에 도달했다.`; };
+    if (RM) { for (n = 0; n < 40; n++) tick(); return fin(); }
+    timer = setInterval(() => { tick(); n++; if (n >= 40) { stop(); fin(); } }, 90);
+  });
+  $('actReset').addEventListener('click', () => { stop(); xs = -2; xg = -2; const v = $('actVerdict'); v.className = 'verdict'; v.textContent = '출발점은 둘 다 x = −2, 목표 출력은 1이다.'; show(); });
+  show();
+}
+
+/* ---------- 3D terrain engine ---------- */
+let webglOK = true;
+function terrain(canvas, opts) {
+  const stage = canvas.parentElement;
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); }
+  catch (e) { webglOK = false; stage.insertAdjacentHTML('beforeend', '<div class="cap" style="top:40%;text-align:center">이 기기에서는 3D(WebGL)를 표시할 수 없다.</div>'); return null; }
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  const scene = new THREE.Scene();
+  const cam = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+  scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x0b1a2c, 1.4));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(4, 8, 3); scene.add(sun);
+  const R = opts.range || 4, N = 110, S = opts.zScale || 1;
+  let f = opts.f;
+  const geo = new THREE.PlaneGeometry(2 * R, 2 * R, N, N); geo.rotateX(-Math.PI / 2);
+  const col = new Float32Array(geo.attributes.position.count * 3); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const lo = new THREE.Color(opts.lo || 0x0e6f8a), mid = new THREE.Color(opts.mid || 0x3fd1c2), hi = new THREE.Color(opts.hi || 0xf2f6fa);
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .75, metalness: 0, side: THREE.DoubleSide }));
+  scene.add(mesh);
+  const grid = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x0b1a2c, transparent: true, opacity: .28 }));
+  scene.add(grid);
+  const fillHeights = () => {
+    const p = geo.attributes.position; let mn = Infinity, mx = -Infinity; const zs = [];
+    for (let i = 0; i < p.count; i++) { const z = f(p.getX(i), -p.getZ(i)); zs.push(z); mn = Math.min(mn, z); mx = Math.max(mx, z); }
+    const c = new THREE.Color();
+    for (let i = 0; i < p.count; i++) {
+      p.setY(i, zs[i] * S); const t = (zs[i] - mn) / (mx - mn || 1);
+      t < .5 ? c.lerpColors(lo, mid, t * 2) : c.lerpColors(mid, hi, (t - .5) * 2);
+      col.set([c.r, c.g, c.b], i * 3);
+    }
+    p.needsUpdate = true; geo.attributes.color.needsUpdate = true; geo.computeVertexNormals();
+    const pts = [], step = 0.5, k = 40;
+    for (let a = -R; a <= R + 1e-9; a += step) for (let i = 0; i < k; i++) {
+      const u0 = -R + 2 * R * i / k, u1 = -R + 2 * R * (i + 1) / k;
+      pts.push(a, f(a, u0) * S + .01, -u0, a, f(a, u1) * S + .01, -u1, u0, f(u0, a) * S + .01, -a, u1, f(u1, a) * S + .01, -a);
+    }
+    grid.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  };
+  fillHeights();
+  const grad = (x, y) => [(f(x + H, y) - f(x - H, y)) / (2 * H), (f(x, y + H) - f(x, y - H)) / (2 * H)];
+  const toW = (x, y) => new THREE.Vector3(x, f(x, y) * S, -y);
+  // balls
+  const balls = [];
+  const addBall = (color = 0xff6b57) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 16), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: .35, roughness: .4 }));
+    const MAXP = 600, trailGeo = new THREE.BufferGeometry(); trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAXP * 3), 3)); trailGeo.setDrawRange(0, 0); const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color }));
+    scene.add(m, trail);
+    const b = { m, trail, path: [], set(x, y) { this.path = [[x, y]]; this.sync(); }, sync() { const [x, y] = this.path[this.path.length - 1]; const w = toW(x, y); w.y += .13; m.position.copy(w); if (this.path.length > MAXP) this.path.splice(0, this.path.length - MAXP); const pa = trailGeo.attributes.position; this.path.forEach(([a, c], i) => { const v = toW(a, c); pa.setXYZ(i, v.x, v.y + .05, v.z); }); pa.needsUpdate = true; trailGeo.setDrawRange(0, this.path.length); trailGeo.computeBoundingSphere(); },
+      step(lr) { const [x, y] = this.path[this.path.length - 1]; const [gx, gy] = grad(x, y); let nx = x - lr * gx, ny = y - lr * gy; nx = Math.max(-R, Math.min(R, nx)); ny = Math.max(-R, Math.min(R, ny)); this.path.push([nx, ny]); this.sync(); return [nx, ny]; } };
+    balls.push(b); return b;
+  };
+  const arrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1, 0x3fd1c2, .25, .16); arrow.visible = false; scene.add(arrow);
+  const showArrow = b => {
+    if (!b || !b.path.length) { arrow.visible = false; return; }
+    const [x, y] = b.path[b.path.length - 1], [gx, gy] = grad(x, y), g = Math.hypot(gx, gy);
+    if (g < 1e-3) { arrow.visible = false; return; }
+    const dir = new THREE.Vector3(-gx / g, 0, gy / g); arrow.position.copy(b.m.position); arrow.setDirection(dir); arrow.setLength(Math.min(1.4, .35 + g * 1.2), .22, .14); arrow.visible = true;
+  };
+  // camera orbit
+  let az = opts.az ?? 0.7, el = opts.el ?? 0.75, dist = opts.dist ?? 10.5, dragging = false, moved = 0, px = 0, py = 0, dirty = true, visible = false;
+  const placeCam = () => { const d = dist * Math.max(1, 1.35 / cam.aspect); cam.position.set(d * Math.cos(el) * Math.sin(az), d * Math.sin(el), d * Math.cos(el) * Math.cos(az)); cam.lookAt(0, opts.lookY ?? -0.3, 0); };
+  canvas.addEventListener('pointerdown', e => { dragging = true; moved = 0; px = e.clientX; py = e.clientY; });
+  addEventListener('pointerup', e => { if (dragging && moved < 6 && opts.onPick && e.target === canvas) pick(e); dragging = false; });
+  canvas.addEventListener('pointermove', e => {
+    if (!dragging) return; const dx = e.clientX - px, dy = e.clientY - py; moved += Math.abs(dx) + Math.abs(dy); px = e.clientX; py = e.clientY;
+    az -= dx * 0.008; if (e.pointerType === 'mouse') el = Math.max(0.2, Math.min(1.35, el + dy * 0.006)); dirty = true; auto = false;
+  });
+  canvas.addEventListener('pointercancel', () => { dragging = false; });
+  canvas.addEventListener('wheel', e => { if (!opts.zoom) return; e.preventDefault(); dist = Math.max(6, Math.min(16, dist + e.deltaY * 0.01)); dirty = true; }, { passive: false });
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  const pick = e => { const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, cam); const hit = ray.intersectObject(mesh)[0]; if (hit) opts.onPick(hit.point.x, -hit.point.z); };
+  let auto = !!opts.autoRotate && !RM;
+  const resize = () => { const r = canvas.getBoundingClientRect(); if (!r.width) return; renderer.setSize(r.width, r.height, false); cam.aspect = r.width / r.height; cam.updateProjectionMatrix(); dirty = true; };
+  const ro = new ResizeObserver(resize); ro.observe(canvas);
+  const io = new IntersectionObserver(es => { visible = es[0].isIntersecting; if (visible) dirty = true; }); io.observe(canvas);
+  const labels = [];
+  const label = (text, x, y, cls) => { const el = document.createElement('div'); el.className = 'lbl ' + (cls || ''); el.textContent = text; stage.appendChild(el); labels.push({ el, x, y }); };
+  const placeLabels = () => { const r = canvas.getBoundingClientRect(); for (const l of labels) { const v = toW(l.x, l.y); v.y += .2; v.project(cam); l.el.style.left = (v.x + 1) / 2 * r.width + 'px'; l.el.style.top = (1 - v.y) / 2 * r.height + 'px'; l.el.style.display = v.z < 1 ? '' : 'none'; } };
+  const api = { scene, balls, addBall, grad, f: (x, y) => f(x, y), toW, showArrow, label, R,
+    setF(nf) { f = nf; fillHeights(); balls.forEach(b => b.path.length && b.sync()); dirty = true; },
+    touch() { dirty = true; }, onFrame: null };
+  const loop = () => {
+    requestAnimationFrame(loop);
+    if (!visible) return;
+    if (auto) { az += 0.0018; dirty = true; }
+    if (api.onFrame) api.onFrame();
+    if (!dirty) return;
+    placeCam(); renderer.render(scene, cam); placeLabels(); dirty = false;
+  };
+  placeCam(); resize(); loop();
+  return api;
+}
+
+/* ---------- landscape function (two valleys) ---------- */
+const M = (x, y) => 0.06 * (x * x + y * y) - 1.8 * Math.exp(-((x + 1.6) ** 2 + (y + 0.9) ** 2) / 1.3) - 1.1 * Math.exp(-((x - 1.7) ** 2 + (y - 1.3) ** 2) / 0.7);
+
+/* hero */
+{
+  const t = terrain($('heroCanvas'), { f: M, autoRotate: true, dist: 13, el: .6 });
+  if (t) {
+    const starts = [[-3.4, 3.2], [3.3, 3.1], [2.6, -3.2], [-3.2, -2.6], [0.4, 3.5], [3.5, -0.4]];
+    const cols = [0xff6b57, 0xffd166, 0xf7f9fb];
+    const bs = cols.map(c => t.addBall(c)); let k = 0, n = 0;
+    bs.forEach((b, i) => b.set(...starts[(i * 2) % starts.length]));
+    t.onFrame = () => {
+      if (RM) return; if (++n % 7) return;
+      bs.forEach(b => b.step(0.18)); t.showArrow(bs[0]); t.touch();
+      if (bs[0].path.length > 70) { k++; bs.forEach((b, i) => b.set(...starts[(k + i * 2) % starts.length])); }
+    };
+    if (RM) { bs.forEach(b => { for (let i = 0; i < 40; i++) b.step(0.18); }); t.touch(); }
+  }
+}
+
+/* section 3: interactive landscape */
+{
+  let lr = 0.2, timer = null, ball = null;
+  const t = terrain($('landCanvas'), { f: M, zoom: true, dist: 13.5, el: .78, onPick: (x, y) => drop(x, y) });
+  const show = () => {
+    if (!ball) return; const n = ball.path.length - 1, [x, y] = ball.path[n], [gx, gy] = t.grad(x, y), g = Math.hypot(gx, gy);
+    $('landN').textContent = n; $('landZ').textContent = fmt(t.f(x, y), 3); $('landXY').textContent = `${fmt(x)}, ${fmt(y)}`; $('landG').textContent = fmt(g, 3);
+    const v = $('landVerdict');
+    if (n === 0) { v.className = 'verdict'; v.textContent = '공을 놓았다. 굴리기를 눌러 보자.'; }
+    else if (g < 0.01) { const deep = t.f(x, y) < -1.3; v.className = deep ? 'verdict' : 'verdict bad'; v.textContent = deep ? '가장 깊은 골짜기(전역 최솟값)에 도착했다.' : '기울기가 0인 얕은 골짜기에 갇혔다. 이곳도 극솟값이지만 가장 낮은 곳은 아니다.'; }
+    else if (lr >= 0.9 && n > 25) { v.className = 'verdict bad'; v.textContent = '학습률이 너무 커서 골짜기를 넘나들며 자리를 잡지 못한다.'; }
+    else { v.className = 'verdict'; v.textContent = '청록 화살표 방향, 즉 기울기의 반대 방향으로 내려가는 중.'; }
+    t.showArrow(ball); t.touch();
+  };
+  const stop = () => { clearInterval(timer); timer = null; $('landPlay').textContent = '굴리기'; };
+  const drop = (x, y) => { if (!t) return; stop(); ball.set(x, y); show(); };
+  if (t) {
+    ball = t.addBall();
+    drop(3.2, 3.0);
+    $('landLr').addEventListener('input', e => { lr = +e.target.value; $('landLrv').textContent = lr.toFixed(2); const [x, y] = ball.path[0]; drop(x, y); });
+    $('landStep').addEventListener('click', () => { stop(); ball.step(lr); show(); });
+    $('landRand').addEventListener('click', () => drop((Math.random() * 2 - 1) * 3.6, (Math.random() * 2 - 1) * 3.6));
+    $('landPlay').addEventListener('click', () => {
+      if (timer) return stop();
+      const [x0, y0] = ball.path[0]; ball.set(x0, y0);
+      if (RM) { for (let i = 0; i < 60; i++) ball.step(lr); return show(); }
+      $('landPlay').textContent = '멈추기'; let n = 0;
+      timer = setInterval(() => { ball.step(lr); show(); if (++n >= 60) stop(); }, 120);
+    });
+  }
+}
+
+/* section 5: goal design */
+{
+  const base = (x, y) => 0.08 * (x * x + y * y) - 2.0 * Math.exp(-((x + 1.5) ** 2 + y * y) / 1.5) - 3.2 * Math.exp(-((x - 2.8) ** 2 + y * y) / 2.2);
+  const ruled = (x, y) => base(x, y) + 3.8 * Math.exp(-((x - 2.8) ** 2 + y * y) / 2.2);
+  const START = [1.0, 0.6], LR = 0.15;
+  let rule = 0, timer = null;
+  const t = terrain($('goalCanvas'), { f: base, dist: 13.5, el: .72, az: 0.35 });
+  if (t) {
+    const fence = new THREE.Group();
+    for (let y = -4; y <= 4.01; y += 0.5) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .7, 8), new THREE.MeshStandardMaterial({ color: 0xffd166 })); fence.add(p); p.userData.y = y; }
+    const rail = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffd166 })); fence.add(rail);
+    t.scene.add(fence);
+    const placeFence = () => { const pts = []; fence.children.forEach(p => { if (p.userData.y === undefined) return; const w = t.toW(2.0, p.userData.y); p.position.set(w.x, w.y + .35, w.z); pts.push(new THREE.Vector3(w.x, w.y + .65, w.z)); }); rail.geometry.setFromPoints(pts); };
+    placeFence();
+    const ball = t.addBall();
+    t.label('출발', ...START, 'c'); t.label('허용된 정답', -1.5, 0, 't'); t.label('울타리 밖 지름길', 2.8, 0, 'c'); t.label('울타리 x = 2', 2.0, -3.7);
+    const show = () => {
+      const n = ball.path.length - 1, [x] = ball.path[n];
+      $('goalN').textContent = n; $('goalX').textContent = fmt(x); t.showArrow(ball); t.touch();
+      const v = $('goalVerdict');
+      if (n === 0) { v.className = 'verdict'; v.textContent = rule ? '벌점이 구덩이를 메웠다. 같은 곳에서 출발한다.' : '목표: 가장 낮은 곳으로 가라. 그것뿐이다.'; return; }
+      if (n < 80) return;
+      if (x > 2) { v.className = 'verdict bad'; v.textContent = `울타리를 넘어 x = ${fmt(x)}의 구덩이로 갔다. 목표는 정확히 달성했지만, 의도한 답이 아니다.`; }
+      else { v.className = 'verdict'; v.textContent = `울타리 안의 허용된 답 x = ${fmt(x)}에 도착했다. 목표 함수를 바꾸자 행동이 바뀌었다.`; }
+    };
+    const stop = () => { clearInterval(timer); timer = null; };
+    const reset = () => { stop(); ball.set(...START); show(); };
+    seg($('goalMode'), b => { rule = +b.dataset.r; t.setF(rule ? ruled : base); placeFence(); reset(); });
+    $('goalReset').addEventListener('click', reset);
+    $('goalPlay').addEventListener('click', () => {
+      reset();
+      if (RM) { for (let i = 0; i < 80; i++) ball.step(LR); return show(); }
+      let n = 0; timer = setInterval(() => { ball.step(LR); show(); if (++n >= 80) stop(); }, 50);
+    });
+    reset();
+  }
+}
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
