@@ -219,7 +219,7 @@ document.getElementById("go").onclick=function(){panel.style.display="none";hits
   });
   put("portal/private", { labCode: "1234", guestCode: "01010", staffCode: "246810" });
   put("portal/features", { rankOn: true, seatOn: false, rewardTop: 3, rewardCap: 2, updatedAt: ago(60) });
-  put("portal/live", { keycapTotal: 30, keycapLeft: 21, ticker: "오늘 오후 4시까지 운영해요 · 한 판마다 도장 한 칸 · 11칸을 채우면 키캡!", cut: null, updatedAt: ago(5) });
+  put("portal/live", { ticker: "", cut: null, updatedAt: ago(5) });
   put("portal/ads", { hide: [] });
 
   /* 컴퓨터실: 자리 · 대기 줄 · 도장 · 기기 신호 */

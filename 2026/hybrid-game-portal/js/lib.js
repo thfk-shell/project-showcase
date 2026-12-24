@@ -661,7 +661,7 @@ export const RANK_TIE_MSG = "1·2·3등 기록이 모두 똑같아서 이 게임
 /* 12차: 개발자 강조 표시 (게임 카드·상세·답글·한줄평·랭킹 어디서나 같은 모양) */
 export const devBadge = (small) => `<span class="dev-badge${small ? " sm" : ""}" title="이 포털에 게임을 올린 동아리 개발자"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.3 6.2 6.2 2.3-6.2 2.3L12 19.5l-2.3-6.2L3.5 11l6.2-2.3z"/></svg>개발자</span>`;
 export function rankRows(top, rule, { mine = "" } = {}) {
-  return top.map((x) => `<li class="rk-row r${x.rank <= 3 ? x.rank : ""}${x.id === mine ? " me" : ""}${x.dev ? " is-dev" : ""}"><span class="rk-n num" aria-label="${x.rank}등">${x.rank <= 3 ? icon("medal") : ""}<b>${x.rank}</b></span><span class="rk-nick">${esc(x.nick || "익명")}${x.dev ? devBadge(true) : ""}</span><span class="rk-score num">${esc(runText(x, rule))}</span><span class="rk-when">${esc(relTime(x.at))}</span></li>`).join("");
+  return top.map((x) => `<li class="rk-row r${x.rank <= 3 ? x.rank : ""}${x.id === mine ? " me" : ""}${x.dev ? " is-dev" : ""}"><span class="rk-n num" aria-label="${x.rank}등">${x.rank <= 3 ? icon("medal") : ""}<b>${x.rank}</b></span><span class="rk-nick"><span class="rk-nm">${esc(x.nick || "익명")}</span>${x.dev ? devBadge(true) : ""}</span><span class="rk-score num">${esc(runText(x, rule))}</span><span class="rk-when">${esc(relTime(x.at))}</span></li>`).join("");
 }
 export function elapsedMin(ts) { const t = ms(ts); return t ? Math.max(0, Math.floor((Date.now() - t) / 60000)) : 0; }
 export const ops = {

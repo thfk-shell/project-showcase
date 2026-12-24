@@ -211,7 +211,7 @@ function renderTv(app, ctx, list, state, unsubs, hid) {
   const messages = () => {
     const out = [];
     const live = V.live;
-    (live && live.ticker ? live.ticker.split("\n").map((s) => s.trim()).filter(Boolean) : ["뒷문에서 도장 받고 → 빈자리에서 한 판 → 앞문에서 도장판 보여 주고 선물!", "뒤쪽 25·26번 사진관에서 네 컷 스티커 사진도 찍어 가세요"]).forEach((s) => out.push(s));
+    (live && live.ticker ? live.ticker.split("\n").map((s) => s.trim()).filter(Boolean) : ["이어폰을 끼고 게임 한 판 → 별점과 짧은 평가 남기기 → 앞문에서 도장판 보여 주고 선물!", "뒤쪽 25·26번 사진관에서 네 컷 스티커 사진도 찍어 가세요"]).forEach((s) => out.push(s));
     out.push(`도장판 선물: ${Object.entries(STAMP.prizes).map(([k, v]) => `${k}칸 ${v}`).join(" · ")}`);
     if (live && live.keycapTotal) out.push(live.keycapLeft ? `키캡 ${live.keycapLeft}개 남았어요` : STAMP.keycapNote);
     if (V.free != null) out.push(V.free ? `지금 빈자리 ${V.free}개` : "지금은 자리가 꽉 찼어요. 뒷문에서 조금만 기다려 주세요");
@@ -336,7 +336,7 @@ function renderTv(app, ctx, list, state, unsubs, hid) {
     updateBand();
   }));
   try {
-    unsubs.push(ops.watchSeats((seats) => { V.free = seats.filter((s) => s.state === "free").length; updateBand(); }, () => { V.free = null; }));
+    // 12차: 좌석 연결을 쓰지 않아서 빈자리 수는 보여 주지 않아요
   } catch (e) {}
 
   /* ----- 화면 꺼짐 막기 · 기기 점검 신호 ----- */

@@ -38,3 +38,4 @@
 @media print{.pv-root,.pv-flash{display:none!important}}
 body.tv-on .pv-fab{min-height:36px;padding:0 12px;font-size:12px;opacity:.55}
 body.tv-on .pv-root{bottom:max(64px,env(safe-area-inset-bottom,0px))}
+@media (max-width:720px){body:not(.tv-on) .pv-root{bottom:calc(76px + env(safe-area-inset-bottom,0px))}}

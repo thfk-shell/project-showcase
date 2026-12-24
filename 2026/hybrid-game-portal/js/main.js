@@ -157,11 +157,11 @@ async function mod(name, r) {
 function header() {
   const g = S.user && !S.user.isAnonymous;
   const nav = [
-    `<a href="#/" data-nav="home" aria-label="홈">${icon("home")}<span>홈</span></a>`,
-    `<a href="#/" data-nav="games" data-scroll="games" aria-label="게임 둘러보기">${icon("grid")}<span>게임 둘러보기</span></a>`,
-    rankShow() ? `<a href="#/rank" data-nav="rank" aria-label="랭킹">${icon("podium")}<span>랭킹</span></a>` : "",
-    (isDev() || isAdmin()) ? `<a href="#/studio" data-nav="studio" aria-label="개발자 스튜디오">${icon("code")}<span>개발자 스튜디오</span></a>` : "",
-    isAdmin() ? `<a href="#/admin" data-nav="admin" aria-label="관리자">${icon("shield")}<span>관리자</span></a>` : ""
+    `<a href="#/" data-nav="home" data-s="홈" aria-label="홈">${icon("home")}<span>홈</span></a>`,
+    `<a href="#/" data-nav="games" data-scroll="games" data-s="게임" aria-label="게임 둘러보기">${icon("grid")}<span>게임 둘러보기</span></a>`,
+    rankShow() ? `<a href="#/rank" data-nav="rank" data-s="랭킹" aria-label="랭킹">${icon("podium")}<span>랭킹</span></a>` : "",
+    (isDev() || isAdmin()) ? `<a href="#/studio" data-nav="studio" data-s="스튜디오" aria-label="개발자 스튜디오">${icon("code")}<span>개발자 스튜디오</span></a>` : "",
+    isAdmin() ? `<a href="#/admin" data-nav="admin" data-s="관리자" aria-label="관리자">${icon("shield")}<span>관리자</span></a>` : ""
   ].join("");
   const snd = S.feat.sfx !== false ? `<button class="btn icon sm ghost snd-btn" data-act="sfx" aria-pressed="${SFX.pref()}" aria-label="효과음 ${SFX.pref() ? "끄기" : "켜기"}" title="효과음">${icon(SFX.pref() ? "volume" : "mute")}</button>` : "";
   let right;
