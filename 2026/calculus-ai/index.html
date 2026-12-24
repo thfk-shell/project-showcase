@@ -336,8 +336,8 @@ function terrain(canvas, opts) {
     stepper('k1', 'b1', [
       { say: '이 <b>공</b>이 AI다. 높이는 AI가 <b>틀린 정도</b>. 처음 AI는 많이 틀려서 높은 곳에 있다.', run: () => { b.arrow = false; b.set(...A); } },
       { say: '공은 앞을 볼 수 없다. 대신 <b>발밑의 기울기</b>를 잰다. 청록 화살표가 내리막이다.', run: () => { b.arrow = true; b.set(...A); } },
-      { say: '화살표 쪽으로 한 걸음, 또 한 걸음. <b>가장 낮은 곳</b>에 닿으면 가장 덜 틀린 AI가 된다. 이것이 <b>학습</b>이다.', run: () => { b.arrow = true; b.set(...A); const h0 = h(); return play(45, 90, () => b.step(.2), () => { $('b1').innerHTML += `<br>틀린 정도 ${h0} → <b>${h()}</b>`; }); } },
-      { say: '출발점이 다르면 <b>얕은 골짜기</b>에서 멈추기도 한다. 그곳도 주변보다는 낮아서 기울기가 0이기 때문이다.', run: () => { b.arrow = true; b.set(...B); return play(45, 90, () => b.step(.2)); } },
+      { say: '화살표 쪽으로 한 걸음, 또 한 걸음. <b>가장 낮은 곳</b>에 닿으면 가장 덜 틀린 AI가 된다. 이것이 <b>학습</b>이다.', run: () => { b.arrow = true; b.set(...A); const h0 = h(); return play(45, 90, () => b.step(.35), () => { $('b1').innerHTML += `<br>틀린 정도 ${h0} → <b>${h()}</b>`; }); } },
+      { say: '출발점이 다르면 <b>얕은 골짜기</b>에서 멈추기도 한다. 그곳도 주변보다는 낮아서 기울기가 0이기 때문이다.', run: () => { b.arrow = true; b.set(...B); return play(45, 90, () => b.step(.35)); } },
     ]);
   }
 }
