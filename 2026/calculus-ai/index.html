@@ -521,8 +521,8 @@ function terrain(canvas, opts) {
   const ro = new ResizeObserver(resize); ro.observe(canvas);
   const io = new IntersectionObserver(es => { visible = es[0].isIntersecting; if (visible) dirty = true; }); io.observe(canvas);
   const labels = [];
-  const label = (text, x, y, cls) => { const el = document.createElement('div'); el.className = 'lbl ' + (cls || ''); el.textContent = text; stage.appendChild(el); labels.push({ el, x, y }); };
-  const placeLabels = () => { const r = canvas.getBoundingClientRect(); for (const l of labels) { const v = toW(l.x, l.y); v.y += .2; v.project(cam); l.el.style.left = (v.x + 1) / 2 * r.width + 'px'; l.el.style.top = (1 - v.y) / 2 * r.height + 'px'; l.el.style.display = v.z < 1 ? '' : 'none'; } };
+  const label = (text, x, y, cls, dy = .9) => { const el = document.createElement('div'); el.className = 'lbl ' + (cls || ''); el.textContent = text; stage.appendChild(el); labels.push({ el, x, y, dy }); };
+  const placeLabels = () => { const r = canvas.getBoundingClientRect(); for (const l of labels) { const v = toW(l.x, l.y); v.y += l.dy; v.project(cam); l.el.style.left = (v.x + 1) / 2 * r.width + 'px'; l.el.style.top = (1 - v.y) / 2 * r.height + 'px'; l.el.style.display = v.z < 1 ? '' : 'none'; } };
   const api = { scene, balls, addBall, grad, f: (x, y) => f(x, y), toW, showArrow, label, R,
     setF(nf) { f = nf; fillHeights(); balls.forEach(b => b.path.length && b.sync()); dirty = true; },
     touch() { dirty = true; }, onFrame: null };
@@ -596,7 +596,7 @@ const M = (x, y) => 0.06 * (x * x + y * y) - 1.8 * Math.exp(-((x + 1.6) ** 2 + (
   const ruled = (x, y) => base(x, y) + 3.8 * Math.exp(-((x - 2.8) ** 2 + y * y) / 2.2);
   const START = [1.0, 0.6], LR = 0.15;
   let rule = 0, timer = null;
-  const t = terrain($('goalCanvas'), { f: base, dist: 13.5, el: .72, az: 0.35 });
+  const t = terrain($('goalCanvas'), { f: base, dist: 13.5, el: .85, az: 1.2 });
   if (t) {
     const fence = new THREE.Group();
     for (let y = -4; y <= 4.01; y += 0.5) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .7, 8), new THREE.MeshStandardMaterial({ color: 0xffd166 })); fence.add(p); p.userData.y = y; }
@@ -605,7 +605,7 @@ const M = (x, y) => 0.06 * (x * x + y * y) - 1.8 * Math.exp(-((x + 1.6) ** 2 + (
     const placeFence = () => { const pts = []; fence.children.forEach(p => { if (p.userData.y === undefined) return; const w = t.toW(2.0, p.userData.y); p.position.set(w.x, w.y + .35, w.z); pts.push(new THREE.Vector3(w.x, w.y + .65, w.z)); }); rail.geometry.setFromPoints(pts); };
     placeFence();
     const ball = t.addBall();
-    t.label('출발', ...START, 'c'); t.label('허용된 정답', -1.5, 0, 't'); t.label('울타리 밖 지름길', 2.8, 0, 'c'); t.label('울타리 x = 2', 2.0, -3.7);
+    t.label('출발', ...START, 'c'); t.label('허용된 정답', -1.5, 0, 't'); t.label('울타리 밖 지름길', 2.8, 0, 'c'); t.label('울타리 x = 2', 2.0, -3.7, '', .2);
     const show = () => {
       const n = ball.path.length - 1, [x] = ball.path[n];
       $('goalN').textContent = n; $('goalX').textContent = fmt(x); t.showArrow(ball); t.touch();
