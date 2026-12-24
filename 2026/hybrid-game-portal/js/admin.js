@@ -1,5 +1,5 @@
 /* 관리자: 홈(상태·단계·할 일·입장 코드) · 검토 · 게임 · 개발자 · 홍보판 · 한줄평 · 데이터 */
-import { $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, runText, catalogEntry, cardMedia, devHash, ruleShort, rankOffFor, scoreItem, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV, ops, FEAT_DEFAULT, rankList, relTime, SEAT, mountLabCode, LAB_ROT, TAG, CONTROL, AUTO_PUB_END, autoPubOn, cleanName, devTag } from "./lib.js";
+import { mailKey, $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, runText, catalogEntry, cardMedia, devHash, ruleShort, rankOffFor, scoreItem, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV, ops, FEAT_DEFAULT, rankList, relTime, SEAT, mountLabCode, LAB_ROT, TAG, CONTROL, AUTO_PUB_END, autoPubOn, cleanName, devTag } from "./lib.js";
 const SITE_URL = "https://thfk-shell.github.io/project-showcase/2026/hybrid-game-portal/";
 /* 관리자 홈 '화면 바로가기': 주소를 외우지 않고 각 화면으로 (관리자 계정은 운영 화면도 바로 열려요) */
 const JUMPS = [
@@ -564,6 +564,9 @@ async function devs(box) {
     <div class="card panel"><h2>${icon("bolt")}자동 등록</h2><p>주제 선정 게시판 명단에 있는 학번은 따로 등록하지 않아도 <b>자동으로 개발자</b>예요. 그 학생이 학교 계정으로 로그인하면 바로 스튜디오를 쓸 수 있어요.</p><div class="status-line" data-auto><span class="chip">명단 확인 중…</span></div></div>
     <div class="card panel"><h2>${icon("users")}여러 명 한 번에 추가</h2><p>명단에 없는 학생(예: 나중에 들어온 부원)은 여기에 붙여 넣으면 한 번에 등록돼요. 한 줄에 한 명, <b>학번 표시이름</b> 순서예요. 표시 이름을 빼면 학번만 등록돼요.</p>
       <form data-bulk novalidate style="display:grid;gap:10px"><textarea class="textarea" name="lines" rows="5" placeholder="20000 동아&#10;20001 하이" aria-label="여러 명 붙여 넣기"></textarea><div data-bulk-check></div><div class="row-acts" style="justify-content:flex-end"><button class="btn primary" type="submit">${icon("plus")}한 번에 등록</button></div></form></div>
+    <div class="card panel"><h2>${icon("users")}메일로 등록 (선생님 등 학번 없는 계정)</h2><p>학번이 없는 구글 계정도 개발자 스튜디오를 쓸 수 있게 해요. 화면에는 <b>이름 선생님</b>(예: 김동아 선생님)과 개발자 배지로 보여요. 메일 주소는 이 관리자 화면에만 보여요.</p>
+    <form class="row-acts" data-addmail novalidate><input class="input" name="em" type="email" placeholder="메일 주소" autocomplete="off" style="max-width:260px" aria-label="메일 주소"><input class="input" name="nm" placeholder="이름 (예: 김동아)" maxlength="6" autocomplete="off" style="max-width:160px" aria-label="이름"><button class="btn primary" type="submit">${icon("plus")}추가</button></form>
+    <ul class="list" data-ml><li class="item skel" style="height:60px"></li></ul></div>
     <div class="card panel"><h2>${icon("code")}직접 등록한 개발자</h2><p>여기 등록한 학번의 학교 계정(s26_학번@ssh.hs.kr)도 개발자 스튜디오를 쓸 수 있어요.</p>
     <form class="row-acts" data-add novalidate><input class="input num" name="sn" placeholder="학번 (예: 20000)" maxlength="5" inputmode="numeric" autocomplete="off" style="max-width:180px" aria-label="학번"><input class="input" name="dn" placeholder="이름 (예: 김동아)" maxlength="${LIMITS.devName}" autocomplete="off" style="max-width:220px" aria-label="표시 이름"><button class="btn primary" type="submit">${icon("plus")}추가</button></form>
     <ul class="list" data-l><li class="item skel" style="height:60px"></li></ul></div>`;
@@ -619,7 +622,30 @@ async function devs(box) {
     if (!(await confirmBox(`${b.dataset.del}을 개발자 명단에서 뺄까요?`, "이미 올린 게임은 그대로 남아요."))) return;
     try { await db.doc("portal_devs/" + b.dataset.del).delete(); toast("뺐어요"); draw(); } catch (err) { toast("처리하지 못했어요", true); }
   });
-  draw();
+  const drawMail = async () => {
+    const ul = $("[data-ml]", box);
+    try {
+      const qs = await db.collection("portal_devmail").get();
+      const list = qs.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(a.sn).localeCompare(String(b.sn)));
+      ul.innerHTML = list.length ? list.map((v) => `<li class="item"><span class="ii-ph">${icon("users")}</span><div><h3>${esc(devTag(v.sn, v.name))}</h3><p>${esc(v.id)}</p></div><div class="row-acts"><button class="btn sm icon danger" data-delmail="${esc(v.id)}" aria-label="${esc(v.id)} 빼기">${icon("trash")}</button></div></li>`).join("") : `<li class="note">${icon("info")}<span>아직 없어요.</span></li>`;
+    } catch (e) { fail(ul, e); }
+  };
+  $("[data-addmail]", box).addEventListener("submit", async (e) => {
+    e.preventDefault(); const f = e.currentTarget, em = mailKey(f.em.value), nm = cleanName(f.nm.value);
+    if (!/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(em) || em.length > 120) return toast("메일 주소를 확인해 주세요", true);
+    if (!nm) return toast("이름을 한글 2~6자로 넣어 주세요", true);
+    try {
+      const qs = await db.collection("portal_devmail").get(), used = new Set(qs.docs.map((d) => d.data().sn)), old = qs.docs.find((d) => d.id === em);
+      let sn = old ? old.data().sn : ""; while (!sn || used.has(sn) && !old) sn = "t" + String(1000 + Math.floor(Math.random() * 9000));
+      await db.doc("portal_devmail/" + em).set({ sn, name: nm, at: TS() }); f.reset(); toast("추가했어요"); drawMail();
+    } catch (err) { toast(err && err.code === "permission-denied" ? "12차 보안 규칙을 게시해야 메일 등록을 쓸 수 있어요" : "추가하지 못했어요", true); }
+  });
+  $("[data-ml]", box).addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-delmail]"); if (!b) return;
+    if (!(await confirmBox(`${b.dataset.delmail}을 개발자 명단에서 뺄까요?`, "이미 올린 게임은 그대로 남아요."))) return;
+    try { await db.doc("portal_devmail/" + b.dataset.delmail).delete(); toast("뺐어요"); drawMail(); } catch (err) { toast("처리하지 못했어요", true); }
+  });
+  draw(); drawMail();
 }
 
 /* ---------- 대표 이미지 모아보기 (홈 홍보판은 여기서 '보이는 중'인 이미지 중 무작위) ---------- */

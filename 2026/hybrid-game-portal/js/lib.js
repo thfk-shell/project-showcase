@@ -54,7 +54,9 @@ export function nickErr(v, max = 8) {
 /* 12차: 개발자는 닉네임 대신 늘 '학번_이름'으로 보인다 (선생님 결정, 학생 동의).
    이름은 기획자가 등록한 이름 → 주제 선정 게시판 명단 이름 → 학교 구글 계정 이름 순서로 찾는다 */
 export function cleanName(v) { const m = String(v || "").match(/[가-힣]{2,6}/); return m ? m[0] : ""; }
-export function devTag(sn, name) { sn = String(sn || ""); const n = cleanName(name); return (n ? sn + "_" + n : sn).slice(0, LIMITS.devName); }
+/* 학생 개발자: 학번_이름 · 메일로 등록한 개발자(선생님 등, 학번 대신 t로 시작): 이름 선생님 */
+export function devTag(sn, name) { sn = String(sn || ""); const n = cleanName(name); if (!/^\d{5}$/.test(sn)) return (n ? n + " 선생님" : "선생님").slice(0, LIMITS.devName); return (n ? sn + "_" + n : sn).slice(0, LIMITS.devName); }
+export const mailKey = (email) => String(email || "").trim().toLowerCase();
 export const isDevTag = (v) => /^[1-3]\d{4}(_[가-힣]{2,6})?$/.test(String(v || ""));
 /* 옆 칸 '양방향 고정': 화면보다 짧으면 위에 고정, 길면 페이지와 함께 내려가다가 끝이 보이면 고정.
    위로 올리면 다시 위쪽부터 보인다. 화면에서 빠지면 저절로 정리된다 */
@@ -565,7 +567,11 @@ export const api = {
       try { const s = await D("idmap/" + m[1]).get(); if (s.exists) return { kind: "dev", sn: m[1], name: "", roster: true }; } catch (e) { if (!denied(e)) net = true; }
       return net ? { kind: "unknown", email: user.email } : { kind: "school", sn: m[1], email: user.email };
     }
-    try { await D("portal/private").get(); return { kind: "admin", email: user.email }; } catch (e) { return denied(e) ? { kind: "other", email: user.email } : { kind: "unknown", email: user.email }; }
+    try { await D("portal/private").get(); return { kind: "admin", email: user.email }; } catch (e) { if (!denied(e)) return { kind: "unknown", email: user.email }; }
+    // 관리자가 메일 주소로 등록한 개발자 (선생님 등 학번이 없는 계정)
+    try { const s = await D("portal_devmail/" + mailKey(user.email)).get(); if (s.exists && /^t\d{4}$/.test(String(s.data().sn || ""))) return { kind: "dev", sn: s.data().sn, name: s.data().name || "", byMail: true }; }
+    catch (e) { if (!denied(e)) return { kind: "unknown", email: user.email }; }
+    return { kind: "other", email: user.email };
   }
 };
 /* 확인용 앱: 로그인 정보를 저장하지 않는다 (NONE). 확인이 끝나면 늘 로그아웃 */

@@ -1214,7 +1214,7 @@ async function finishPlay(fromNav) {
 }
 /* 랭킹 기록: 점수가 남은 판은 모두 기록하고, 지금 몇 등인지 확인한다. 추가 간식 대상이면 안내 부원 화면에 올린다 */
 /* 12차 규칙을 게시하기 전에는 닉네임이 8자까지라서 학번_이름 대신 이름만 */
-const oldNick = (tag) => cleanName(String(tag).split("_")[1] || "").slice(0, LIMITS.nick);
+const oldNick = (tag) => cleanName(tag).slice(0, LIMITS.nick);
 async function recordRun(gid, pid, score, score2) {
   // 발표회 날(컴퓨터실 모드): 입장한 사람 + '개발자 계정으로 플레이 허용'일 때의 개발자 계정만 랭킹에 넣는다
   // 공개 베타·모두에게 공개: 누구나 (같은 브라우저는 한 사람으로 본다). 관리자 계정 기록은 넣지 않는다
