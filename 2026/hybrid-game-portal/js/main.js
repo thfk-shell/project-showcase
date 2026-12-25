@@ -64,11 +64,41 @@ auth.onAuthStateChanged(async (u) => {
   if (intro) { sessionStorage.removeItem("ks-intro"); if (!S.play) await portalIntro(); }
   if (S.cfg && (S.cfg.siteOpen || isAdmin()) && !S.loaded) await loadPublic();
   syncInbox();
+  if (S.featRaw) { S.feat = { ...FEAT_DEFAULT, ...S.featRaw, ...betaFeatOver() }; if (!Array.isArray(S.feat.rankOff)) S.feat.rankOff = []; }
+  syncStaleBeta();
   if (!S.play) { lastRoute = ""; route(); }
 });
+/* 12차: 서버에 예전 설정(입장 코드 필요 · 단계 이름 없음 · 12/24 전에 저장)이 남아 있으면
+   12/29까지는 관리자가 단계를 누르지 않아도 '공개 베타'로 보여 준다. 관리자가 로그인하면 서버 설정도 베타로 맞춘다 */
+const BETA_PLAN_AT = Date.parse("2026-12-24T00:00:00Z"), BETA_END_AT = Date.parse("2026-12-29T15:00:00Z"); // 끝 = 12/30 0시(한국)
+const BETA_PRESET = {
+  cfg: { siteOpen: true, playMode: "all", phase: "beta" },
+  feat: { rankDup: false, devPlay: false, sfx: true, rewardTop: 3, rewardCap: 2, rankHide: false, rankOn: true, seatOn: false, rvHide: false, autoPub: true }
+};
+function normCfg(c) {
+  if (!c || c.phase || c.playMode !== "lab" || Date.now() >= BETA_END_AT) return c;
+  if (ms(c.updatedAt) >= BETA_PLAN_AT) return c;
+  return { ...c, siteOpen: true, playMode: "all", phase: "beta", staleBeta: true };
+}
+// 예전 설정이 남은 동안 방문자 화면에서는 좌석 연결 끄기 · 별점·한줄평 보이기 (관리자 화면은 서버 값 그대로)
+const betaFeatOver = () => (S.cfg && S.cfg.staleBeta && !isAdmin() ? { seatOn: false, rvHide: false } : {});
+let betaSynced = false;
+async function syncStaleBeta() {
+  if (betaSynced || !isAdmin() || !(S.cfg && S.cfg.staleBeta)) return;
+  betaSynced = true;
+  try { await ops.applyPhase(BETA_PRESET.cfg, BETA_PRESET.feat); }
+  catch (e) {
+    // 12차 보안 규칙 게시 전에는 단계 이름(phase) 없이 저장
+    const { phase, ...c0 } = BETA_PRESET.cfg;
+    try { await ops.applyPhase(c0, BETA_PRESET.feat); } catch (e2) { betaSynced = false; return; }
+  }
+  toast("서버 설정을 '2 공개 베타'로 맞췄어요");
+}
 api.watchConfig(async (cfg) => {
   const first = S.cfg === undefined;
-  S.cfg = cfg;
+  S.cfg = normCfg(cfg);
+  if (S.featRaw) { S.feat = { ...FEAT_DEFAULT, ...S.featRaw, ...betaFeatOver() }; if (!Array.isArray(S.feat.rankOff)) S.feat.rankOff = []; }
+  syncStaleBeta();
   if (cfg && (cfg.siteOpen || isAdmin()) && !S.loaded && S.authReady) { await loadPublic(); syncInbox(); }
   const a = parse().a;
   if (first) route();
@@ -78,7 +108,7 @@ api.watchConfig(async (cfg) => {
 /* 랭킹·좌석 기능 켜기 (새 보안 규칙을 게시하기 전에는 읽기가 막혀 모두 꺼진 것으로 본다) */
 ops.watchFeatures((f, ok) => {
   const before = JSON.stringify(S.feat);
-  S.feat = { ...FEAT_DEFAULT, ...f }; S.featOk = ok;
+  S.featRaw = f; S.feat = { ...FEAT_DEFAULT, ...f, ...betaFeatOver() }; S.featOk = ok;
   if (!Array.isArray(S.feat.rankOff)) S.feat.rankOff = [];
   if (JSON.stringify(S.feat) === before) return;
   if (S.onFeat) S.onFeat(S.feat);
