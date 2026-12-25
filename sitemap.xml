@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://thfk-shell.github.io/project-showcase/</loc></url>
+  <url><loc>https://thfk-shell.github.io/project-showcase/</loc><lastmod>2026-12-24</lastmod><priority>1.0</priority></url>
   <url><loc>https://thfk-shell.github.io/project-showcase/2026/hybrid-game-portal/</loc><lastmod>2026-12-24</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>
   <url><loc>https://thfk-shell.github.io/project-showcase/2026/calculus-ai/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://thfk-shell.github.io/project-showcase/2026/physics-note/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://thfk-shell.github.io/project-showcase/2026/physics-cooling/</loc></url>
+  <url><loc>https://thfk-shell.github.io/project-showcase/2026/pe-boxing/</loc></url>
+  <url><loc>https://thfk-shell.github.io/project-showcase/2026/void9/</loc></url>
 </urlset>

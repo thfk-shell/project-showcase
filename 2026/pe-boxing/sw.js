@@ -1,5 +1,5 @@
 // 오프라인 캐시: 한 번 열면 학교 와이파이가 불안해도 다시 열 수 있게
-const V = 'onetwo3d-v3';
+const V = 'onetwo3d-v4';
 const CORE = ['game.html', 'js/game.js', 'js/config.js', 'js/audio.js', 'js/tracker.js', 'js/boxer.js', 'js/fx.js',
   'vendor/three/three.module.js', 'vendor/three/three.core.js', 'vendor/three/addons/loaders/GLTFLoader.js',
   'vendor/three/addons/utils/BufferGeometryUtils.js', 'vendor/three/addons/utils/SkeletonUtils.js', 'assets/boxer.glb'];
