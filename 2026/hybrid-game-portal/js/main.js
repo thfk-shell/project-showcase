@@ -2,7 +2,7 @@
 import {
   $, $$, esc, safeImg, icon, LOGO_MARK, AD_SECONDS, IDLE_MS, LIMITS, DEFAULT_RULES, MENU_URL, PLAY_TIME,
   avg, nf, nf1x, scoreText, runText, ruleSteps, ruleShort, scoreItem, rankOffFor, tiedTop, RANK_TIE_MSG, shuffle, reduced, coarse, toast, openDialog, confirmBox, busy, copyText,
-  initFirebase, api, auth, mountGame, when, relTime, starRow, avatarHtml, swap, revealOnScroll, countUp, ms, verOf, verLog,
+  initFirebase, api, auth, mountGame, when, relTime, starRow, avatarHtml, swap, revealOnScroll, countUp, ms, verOf, verLog, hasUpdates, VER_KIND,
   ops, FEAT_DEFAULT, whoKey, mySeat, rankList, rankRows, STAMP, CONTROL, REVIEW_TAGS, TAG, hasBad, BAD_MSG, nickErr, stickySide,
   EMU, emuDevLogin, devTag, cleanName, isDevTag, devBadge
 } from "./lib.js";
@@ -443,11 +443,16 @@ async function loadProfiles(uids) {
   await Promise.all(need.map(async (u) => { try { S.profiles[u] = await api.profile(u); } catch (e) { S.profiles[u] = null; } }));
 }
 /* 13차: 최근 이틀 안에 고친 게임은 카드에 '업데이트' 표시 */
-const fresh = (g) => verOf(g) > 1 && g.verAt && Date.now() - g.verAt < 48 * 3600e3;
+const fresh = (g) => { const L = verLog(g), x = L[L.length - 1]; return L.length > 1 && x.kind === "update" && x.at && Date.now() - x.at < 48 * 3600e3; }; // 카드 표시는 '게임 업데이트'만
 const kDate = (t) => { const d = new Date(t); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+const KIND_IC = { first: "sparkle", fix: "check", update: "sparkle", back: "refresh" };
+function verItem(x, now) {
+  return `<li class="vk-${x.kind}${now ? " now" : ""}"><span class="vchip">v${esc(x.v)}</span><div><p><span class="vkind">${esc(VER_KIND[x.kind] || "")}</span>${esc(x.note || "내용을 고쳤어요")}</p>${x.at ? `<time>${esc(kDate(x.at))}</time>` : ""}</div></li>`;
+}
+/* 13차: 게임 설명 아래 '업데이트 소식' — 최신 버전은 크게, 이전 기록은 접어 두기 (앱 스토어 '새로운 기능'과 같은 방식) */
 function verLogHtml(g) {
-  const log = verLog(g).slice().reverse();
-  return `<ol class="vlog">${log.map((x, i) => `<li${i === 0 ? ' class="now"' : ""}><span class="vchip">v${x.v}</span><div><p>${esc(x.note || "내용을 고쳤어요")}${i === 0 ? ' <small class="vnow">지금 버전</small>' : ""}</p>${x.at ? `<time>${esc(kDate(x.at))}</time>` : ""}</div></li>`).join("")}</ol>`;
+  const log = verLog(g).slice().reverse(), [top, ...rest] = log;
+  return `<ol class="vlog">${verItem(top, true)}</ol>${rest.length ? `<details class="vmore"><summary>${icon("clock")}이전 버전 기록 ${rest.length}개 보기</summary><ol class="vlog">${rest.map((x) => verItem(x, false)).join("")}</ol></details>` : ""}`;
 }
 function cardHtml(g, i = 0) {
   const st = rstat(g.id), a = avg(st), t = PLAY_TIME[g.playTime];
@@ -839,8 +844,8 @@ function detailView(gid, rid) {
       <section class="d-sec d-gal" aria-labelledby="sh-h"><h2 id="sh-h">${icon("image")}플레이 화면</h2><div class="gallery" data-gallery><span class="g-item skel"></span><span class="g-item skel"></span></div></section>
       <div class="d-main">
         ${g.desc ? `<section class="d-sec" aria-labelledby="ds-h"><h2 id="ds-h">${icon("info")}게임 소개</h2><div class="clamp" data-clamp><p class="d-text">${esc(g.desc)}</p></div></section>` : ""}
+        ${hasUpdates(g) ? `<section class="d-sec" aria-labelledby="vl-h" id="updates"><h2 id="vl-h">${icon("refresh")}업데이트 소식 <small>지금 v${esc(verOf(g))} · 랭킹·한줄평 옆 숫자는 플레이한 버전이에요</small></h2>${verLogHtml(g)}</section>` : ""}
         ${g.howto || g.keys ? `<section class="d-sec" aria-labelledby="ht-h"><h2 id="ht-h">${icon("pad")}플레이 방법</h2>${g.keys ? `<div class="d-keys"><span class="d-keys-k">${icon("pad")}조작</span><p class="d-text">${esc(g.keys)}</p></div>` : ""}${g.howto ? `<p class="d-text">${esc(g.howto)}</p>` : ""}</section>` : ""}
-        ${verOf(g) > 1 ? `<section class="d-sec" aria-labelledby="vl-h" id="updates"><h2 id="vl-h">${icon("refresh")}업데이트 기록 <small>개발자가 고친 내용 · 랭킹·한줄평에는 몇 번째 버전에서 플레이했는지 표시돼요</small></h2>${verLogHtml(g)}</section>` : ""}
         ${S.feat.rankOn && !rankShow() ? `<section class="d-sec" aria-labelledby="rk-h" id="ranking"><h2 id="rk-h">${icon("podium")}랭킹</h2><p class="note">${icon("eyeoff")}<span>지금은 랭킹을 숨겨 두었어요. 기록은 그대로 쌓이고, 나중에 한꺼번에 공개돼요.</span></p></section>` : ""}
         ${rankShow() ? `<section class="d-sec" aria-labelledby="rk-h" id="ranking"><h2 id="rk-h">${icon("podium")}랭킹 <small>${S.feat.rankHide ? "숨김 중 · 관리자에게만 보여요 · " : ""}${esc(ruleShort(rule))}${S.feat.rankDup ? "" : " · 한 사람당 최고 기록 하나"}</small></h2>
           ${rOff ? `<p class="note warn">${icon("info")}<span>${RANK_OFF_MSG}</span></p>` : `<ol class="rk-list" data-rank><li class="rk-row skel"></li><li class="rk-row skel"></li><li class="rk-row skel"></li></ol>`}
@@ -934,7 +939,7 @@ async function loadRanking(g, main) {
   try {
     const top = rankList(await ops.runs(g.id, rule, 60), rule, 10, S.feat.rankDup);
     if (!document.contains(box)) return;
-    box.innerHTML = top.length ? rankRows(top, rule, { verChip: verOf(g) > 1 }) : `<li class="rk-empty">${icon("trophy")}<span>아직 기록이 없어요. 플레이하고 첫 1등이 되어 보세요!</span></li>`;
+    box.innerHTML = top.length ? rankRows(top, rule, { verChip: hasUpdates(g) }) : `<li class="rk-empty">${icon("trophy")}<span>아직 기록이 없어요. 플레이하고 첫 1등이 되어 보세요!</span></li>`;
     if (top.length) { const t = $(".d-meta li:last-child span", main); if (t) t.innerHTML = `<span class="num">${esc(runText(top[0], rule))}</span> · ${esc(top[0].nick || "익명")}`; }
   } catch (e) { const sec = $("#ranking", main); if (sec) sec.remove(); }
 }
@@ -1004,7 +1009,7 @@ function tagSummary(list, main) {
 function reviewHtml(r, g, mine) {
   const rp = r.reply && r.reply.text, seeTime = mine || isAdmin();
   return `<li class="review" data-rid="${esc(r.id)}" id="rv-${esc(r.id)}">
-    <div class="rv-top"><span class="rv-nick${r.dev ? " is-dev" : ""}">${esc(r.nick || "익명")}${r.dev ? devBadge(true) : ""}</span>${starRow(r.stars)}${verOf(g) > 1 ? `<span class="vchip" title="v${r.ver || 1}에서 플레이">v${r.ver || 1}</span>` : ""}${seeTime ? `<span class="rv-time">${esc(relTime(r.at))}</span>` : ""}</div>
+    <div class="rv-top"><span class="rv-nick${r.dev ? " is-dev" : ""}">${esc(r.nick || "익명")}${r.dev ? devBadge(true) : ""}</span>${starRow(r.stars)}${hasUpdates(g) ? `<span class="vchip" title="v${r.ver || 1}에서 플레이">v${r.ver || 1}</span>` : ""}${seeTime ? `<span class="rv-time">${esc(relTime(r.at))}</span>` : ""}</div>
     ${tagsHtml(r.tags)}
     ${r.text ? `<p class="rv-text">${esc(r.text)}</p>` : (r.tags || []).length ? "" : `<p class="rv-text muted">별점만 남겼어요</p>`}
     ${rp ? `<div class="rv-reply">${avatarHtml(devAvatar(g.devUid, g.devName), { size: 26 })}<div><span class="rv-dev"><span class="dev-name">${esc(devLabel({ uid: g.devUid, name: g.devName }))}</span>${devBadge(true)}${seeTime ? `<span class="rv-time">${esc(relTime(r.reply.at))}</span>` : ""}</span><p>${esc(r.reply.text)}</p></div></div>` : ""}
@@ -1198,7 +1203,7 @@ async function startPlayView(gid) {
   stopBoard(); disarmIdle(); dropNotice(); closePanel();
   const stage = document.createElement("div");
   stage.className = "stage"; stage.setAttribute("role", "dialog"); stage.setAttribute("aria-label", g.title + " 플레이");
-  stage.innerHTML = `<div class="stage-bar"><button class="btn sm" data-exit>${icon("back")}<span>나가기</span></button><img src="${safeImg(g.icon)}" alt="" width="34" height="34"><span class="s-title">${esc(g.title)}</span>${verOf(g) > 1 ? `<span class="vchip">v${verOf(g)}</span>` : ""}<span class="grow"></span><span class="score-pill" data-pill aria-live="polite">${icon("trophy")}<span>게임이 끝나면 점수가 기록돼요</span></span></div>
+  stage.innerHTML = `<div class="stage-bar"><button class="btn sm" data-exit>${icon("back")}<span>나가기</span></button><img src="${safeImg(g.icon)}" alt="" width="34" height="34"><span class="s-title">${esc(g.title)}</span>${hasUpdates(g) ? `<span class="vchip">v${esc(verOf(g))}</span>` : ""}<span class="grow"></span><span class="score-pill" data-pill aria-live="polite">${icon("trophy")}<span>게임이 끝나면 점수가 기록돼요</span></span></div>
     <div style="position:relative"><div class="stage-load" data-load><span class="loader" aria-hidden="true"><i></i><i></i><i></i></span><span>게임을 불러오는 중…</span></div></div>`;
   document.body.appendChild(stage); document.body.classList.add("no-scroll");
   SFX.play("open"); // 게임 속으로 들어가는 바람 소리 (포털 효과음이 꺼져 있으면 안 남)

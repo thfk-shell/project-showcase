@@ -603,7 +603,7 @@ export function emuDevLogin(email) {
 export const SEAT = { count: 24, cols: 6, wall: [1, 6, 7, 12, 13, 18, 19, 24], longMin: 10, doneMin: 5 };
 export const FEAT_DEFAULT = { rankOn: false, seatOn: false, rewardTop: 3, rewardCap: 2, rankDup: false, devPlay: false, sfx: true, rankOff: [], rvHide: false, autoPub: false, rankHide: false };
 /* 게임 제출 마감 (11차 변경): 2026-12-27(일) 24:00 = 12-28 00:00. 이때부터 '바로 공개'는 저절로 꺼지고 '검토 후 공개'가 된다 (보안 규칙도 같은 시각) */
-export const AUTO_PUB_END = Date.parse("2026-12-28T00:00:00+09:00");
+export const AUTO_PUB_END = Date.parse("2026-12-29T00:00:00+09:00"); // 12월 28일(월) 24:00까지 (13차에서 하루 늘림)
 export function autoPubOn(feat) { return !!(feat && feat.autoPub) && Date.now() < AUTO_PUB_END; }
 /* 7차: 게임별 랭킹 끄기 (같은 최고 점수가 너무 많을 때) */
 export function rankOffFor(feat, gid) { return !!(feat && Array.isArray(feat.rankOff) && feat.rankOff.includes(gid)); }
@@ -963,19 +963,27 @@ export const media = {
 /* 공개 목록(catalog)에 들어가는 게임 정보 (관리자 공개·개발자 바로 공개 공용) */
 export function catalogEntry(g) { return { title: g.title, tagline: g.tagline || "", desc: g.desc || "", howto: g.howto || "", captions: g.captions || [], scoreRule: g.scoreRule, icon: g.icon, devName: g.devName, devUid: g.devUid || "", playTime: g.playTime || "", keys: g.keys || "", controls: g.keys ? [] : (g.controls || []).filter((k) => CONTROL[k]).slice(0, 12), isTest: !!g.isTest, ...(g.devHash ? { devHash: g.devHash } : {}) }; }
 /* ---------- 13차: 게임 버전과 업데이트 기록 ----------
-   공개(바로 공개·관리자 승인·되돌리기)할 때마다 버전 번호가 1씩 올라간다. 기록은 공개 목록(catalog) 안에 최근 12개까지.
-   예전에 공개된 게임(버전 없음)은 v1로 본다 */
+   처음 공개 = v1. 공개 중인 게임을 다시 올릴 때 개발자가 고른다:
+   🐞 버그 수정 → v1.1, v1.2 … v1.9 (뒷자리는 9까지, 그다음은 게임 업데이트로)
+   ✨ 게임 업데이트 → v2, v3 …
+   기록은 공개 목록(catalog) 안에 최근 12개까지. 예전에 공개된 게임(버전 없음)은 v1로 본다 */
 let NO_VER = false; // 13차 규칙 게시 전이면 플레이·랭킹·한줄평에 버전을 넣지 못한다 → 한 번 막히면 이번 접속 동안은 빼고 보낸다
-export const verOf = (g) => (g && g.ver | 0) || 1;
+export const verOf = (g) => { const v = g && g.ver; return /^[1-9]\d{0,2}(\.[1-9])?$/.test(String(v)) ? String(v) : "1"; };
+const verParts = (v) => { const m = /^(\d+)(?:\.(\d))?$/.exec(String(v)); return m ? [m[1] | 0, m[2] | 0] : [1, 0]; };
+export const fixFull = (g) => verParts(verOf(g))[1] >= 9; // v○.9까지 썼다 → 다음은 게임 업데이트로
+export function nextVer(g, kind) { if (!g) return "1"; const [a, b] = verParts(verOf(g)); return kind === "fix" && b < 9 ? `${a}.${b + 1}` : String(a + 1); }
+export const VER_KIND = { first: "첫 공개", fix: "버그 수정", update: "게임 업데이트", back: "되돌림" };
 export function verLog(g) {
   if (!g) return [];
-  if (Array.isArray(g.log) && g.log.length) return g.log.filter((x) => x && x.v).map((x) => ({ v: x.v | 0, at: x.at || 0, note: String(x.note || "") }));
-  return [{ v: verOf(g), at: g.verAt || 0, note: verOf(g) === 1 ? "첫 공개" : "" }];
+  if (Array.isArray(g.log) && g.log.length) return g.log.filter((x) => x && x.v).map((x) => ({ v: String(x.v), kind: VER_KIND[x.kind] ? x.kind : "update", at: x.at || 0, note: String(x.note || "") }));
+  return [{ v: verOf(g), kind: "first", at: g.verAt || 0, note: verOf(g) === "1" ? "첫 공개" : "" }];
 }
-export function withVersion(entry, prev, note) {
-  const log0 = prev ? verLog(prev) : [], v = Math.max(0, ...log0.map((x) => x.v)) + 1, at = Date.now();
-  const n = String(note || "").replace(/\s+/g, " ").trim().slice(0, LIMITS.verNote) || (v === 1 ? "첫 공개" : "내용을 고쳤어요");
-  return { ...entry, ver: v, verAt: at, log: [...log0, { v, at, note: n }].slice(-12) };
+export const hasUpdates = (g) => verLog(g).length > 1 || verOf(g) !== "1";
+export function withVersion(entry, prev, note, kind) {
+  const log0 = prev ? verLog(prev) : [], k = prev ? (kind === "fix" || kind === "back" ? kind : "update") : "first";
+  const v = nextVer(prev, k === "back" ? "fix" : k), at = Date.now();
+  const n = String(note || "").replace(/\s+/g, " ").trim().slice(0, LIMITS.verNote) || (k === "first" ? "첫 공개" : "내용을 고쳤어요");
+  return { ...entry, ver: v, verAt: at, log: [...log0, { v, kind: k, at, note: n }].slice(-12) };
 }
 /* 만든 사람 표시: 학번을 그대로 두지 않고 짧은 해시로만 (발표회 날 자기 게임에 별점을 남기지 못하게) */
 export async function devHash(sn) {
@@ -1047,7 +1055,7 @@ export function mountGame(container, html, { onScore, onError, onSignal, rule } 
     if (e.source !== fr.contentWindow || !e.data || typeof e.data !== "object") return;
     if (e.data.type === "club-game-over") {
       const it = scoreItem(rule);
-      const raw = it.kind === "pt" ? Number(e.data.score) || 0 : e.data.score;
+      const raw = it.kind === "pt" ? Math.max(0, Number(e.data.score) || 0) : e.data.score; // 13차: 최하위 점수는 0점 (0보다 작으면 0으로)
       const v = toStore(raw, it, two ? SC.A : 0);
       const v2 = two ? toStore(e.data.score2, rule.two, SC.B) : null;
       onSignal && onSignal({ score: v, score2: v2, raw: e.data.score, raw2: e.data.score2, has2: e.data.score2 != null, sec: (performance.now() - t0) / 1000, first: score == null });

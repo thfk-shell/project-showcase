@@ -2343,3 +2343,29 @@ img, video, iframe { max-width: 100%; }
 .vnote-line svg{width:14px;height:14px;flex:none}
 .rk-row .vchip{margin-left:6px}
 .review .rv-top .vchip{margin-left:2px}
+.vlog .vkind{display:inline-block;margin-right:6px;padding:1px 7px;border-radius:6px;font-size:12px;font-weight:700;background:var(--bg-2);color:var(--ink-2);vertical-align:1px}
+.vlog .vk-update .vkind{background:var(--violet-soft,#efeaff);color:var(--violet)}
+.vlog .vk-fix .vkind{background:#e7f6ee;color:#1f7a4a}
+.vlog li.now{border:1px solid rgba(106,76,240,.25)}
+.vmore{margin-top:6px}
+.vmore summary{cursor:pointer;display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border-radius:8px;color:var(--ink-2);font-weight:600;font-size:14px;list-style:none}
+.vmore summary::-webkit-details-marker{display:none}
+.vmore summary svg{width:15px;height:15px}
+.vmore summary:hover{background:var(--bg-2)}
+.vkinds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.vkinds button{display:grid;gap:3px;text-align:left;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line,#dcd8ee);background:#fff;color:var(--ink);font:inherit;cursor:pointer}
+.vkinds button b{display:flex;align-items:center;gap:5px;font-size:14.5px;flex-wrap:wrap}
+.vkinds button b svg{width:15px;height:15px}
+.vkinds button small{color:var(--muted);font-size:12px;line-height:1.4}
+.vkinds button[aria-pressed="true"]{border-color:var(--violet);background:var(--violet-soft,#efeaff);box-shadow:0 0 0 2px rgba(106,76,240,.15)}
+.vkinds button:disabled{opacity:.45;cursor:not-allowed}
+.vkinds.bad{outline:2px solid var(--danger,#d33);outline-offset:3px;border-radius:12px}
+.vnote .hint{display:flex;gap:6px;align-items:flex-start}
+.vnote .hint svg{width:14px;height:14px;flex:none;margin-top:2px}
+.vnote .field{display:grid;gap:4px}
+.rank-how{margin:10px 0;padding:12px 14px;border-radius:12px;background:var(--bg-2);color:var(--ink-2)}
+.rank-how p{margin:0 0 6px;display:flex;gap:6px;align-items:center;color:var(--ink)}
+.rank-how p svg{width:16px;height:16px}
+.rank-how ul{margin:0 0 8px;padding-left:20px;display:grid;gap:4px;font-size:14px;line-height:1.5}
+.rank-how code{font-size:12.5px;background:#fff;padding:1px 5px;border-radius:5px}
+@media (max-width:520px){.vkinds{grid-template-columns:1fr}}

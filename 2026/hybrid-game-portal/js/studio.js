@@ -2,7 +2,7 @@
 import {
   $, $$, esc, safeImg, icon, LIMITS, MENU_URL, PLAY_TIMES, nf, when, relTime, starRow, avatarHtml, avg, ms, countUp,
   toast, openDialog, confirmBox, copyText, busy, db, auth, TS, media, readGameFile, scanHtml, mountGame, scoreText,
-  scoreItem, ruleSteps, SCORE_UNITS, sigHash, catalogEntry, cardMedia, devHash, autoPubOn, AUTO_PUB_END, withVersion, verOf,
+  scoreItem, ruleSteps, SCORE_UNITS, sigHash, catalogEntry, cardMedia, devHash, autoPubOn, AUTO_PUB_END, withVersion, verOf, nextVer, fixFull,
   AV_PARTS, AV_RE, avKey, avParts, randomAvatar, hasBad, BAD_MSG, nickErr, stickySide, CONTROL, devTag, cleanName, devBadge
 } from "./lib.js";
 
@@ -49,8 +49,8 @@ function lockText(c) {
   if (!c.lockAt) return "수정 마감 시간이 아직 정해지지 않았어요. 관리자에게 알려 주세요.";
   const f = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", weekday: "short", hour: "numeric", minute: "2-digit" }).format(c.lockAt);
   if (c.locked) return `수정 기간이 끝났어요 (${f}). 꼭 고쳐야 하면 기획자에게 이유와 파일을 보내 주세요.`;
-  // 11차: 학생에게는 '12월 27일(일)까지 내기, 그 뒤엔 수정·업로드 안 됨'만 알려 준다 (검토 요청은 기획자 확인용)
-  return Date.now() < AUTO_PUB_END ? "제출 마감은 12월 27일(일)까지예요. 마감이 지나면 '공개하기'가 '검토 요청'으로 바뀌고, 그 뒤로는 자유롭게 올리거나 고칠 수 없어요." : "12월 27일(일) 제출 마감이 지났어요. 이제는 수정이나 업로드가 안 된다고 생각해 주세요.";
+  // 11차: 학생에게는 '12월 28일(월)까지 내기, 그 뒤엔 수정·업로드 안 됨'만 알려 준다 (검토 요청은 기획자 확인용)
+  return Date.now() < AUTO_PUB_END ? "제출 마감은 12월 28일(월)까지예요. 마감이 지나면 '공개하기'가 '검토 요청'으로 바뀌고, 그 뒤로는 자유롭게 올리거나 고칠 수 없어요." : "12월 28일(월) 제출 마감이 지났어요. 이제는 수정이나 업로드가 안 된다고 생각해 주세요.";
 }
 function statusBadge(g) {
   const live = !!g.publishedAt;
@@ -71,7 +71,7 @@ async function myProfile(c) {
 /* ---------- 내 게임 (현황판) ---------- */
 async function listView(c) {
   const p = await myProfile(c);
-  c.shell(`<div class="console-head"><div><h1>개발자 스튜디오</h1><p>${c.isAdmin ? "관리자 테스트 게임과 대신 올리는 게임을 관리해요." : (autoPub(c) ? "내 게임을 올리고, 받은 별점과 한줄평을 확인해요. 12월 27일(일)까지는 '공개하기'로 바로 올라가요." : "내 게임을 올리고, 받은 별점과 한줄평을 확인해요. 공개는 기획자가 확인한 뒤에 돼요.")}</p></div><span class="grow"></span>
+  c.shell(`<div class="console-head"><div><h1>개발자 스튜디오</h1><p>${c.isAdmin ? "관리자 테스트 게임과 대신 올리는 게임을 관리해요." : (autoPub(c) ? "내 게임을 올리고, 받은 별점과 한줄평을 확인해요. 12월 28일(월)까지는 '공개하기'로 바로 올라가요." : "내 게임을 올리고, 받은 별점과 한줄평을 확인해요. 공개는 기획자가 확인한 뒤에 돼요.")}</p></div><span class="grow"></span>
     ${c.locked ? "" : `<a class="btn primary" href="#/studio/new">${icon("plus")}새 게임 만들기</a>`}</div>
     ${tabs("list", c)}
     <a class="me-card card" href="#/studio/profile">${avatarHtml(p ? p.avatar : c.uid, { size: 64 })}<div><span class="me-k">내 프로필</span><b class="dev-name">${esc(c.myTag)}</b><span>${esc((p && p.bio) || "프로필 그림과 닉네임을 정하면 게임 카드와 '만든 사람들'에 보여요.")}</span></div><span class="btn sm soft">${icon("edit")}${p ? "꾸미기" : "만들기"}</span></a>
@@ -80,7 +80,7 @@ async function listView(c) {
     <h2 class="st-h">${icon("pad")}내 게임</h2>
     <ul class="dash" data-list><li class="dash-card card skel" style="height:180px"></li></ul>
     <div class="cols" style="margin-top:26px">
-      <div class="card panel"><h2>${icon("book")}처음이라면</h2><ol style="margin:0;padding-left:20px;display:grid;gap:6px;color:var(--ink-2)"><li><a href="${MENU_URL}" target="_blank" rel="noopener noreferrer">게임 형식 메뉴판</a>에서 프롬프트를 만들어 AI로 게임을 만들어요.</li><li>"새 게임 만들기"에서 아이콘, 대표 이미지, 게임 파일을 올려요.</li><li>"미리 해 보기"로 점수가 잘 기록되는지 확인해요.</li><li>${autoPub(c) ? '"공개하기"를 누르면 바로 올라가요 (12월 27일 일요일까지).' : '"검토 요청"을 누르면 기획자가 확인하고 공개해요.'}</li></ol></div>
+      <div class="card panel"><h2>${icon("book")}처음이라면</h2><ol style="margin:0;padding-left:20px;display:grid;gap:6px;color:var(--ink-2)"><li><a href="${MENU_URL}" target="_blank" rel="noopener noreferrer">게임 형식 메뉴판</a>에서 프롬프트를 만들어 AI로 게임을 만들어요.</li><li>"새 게임 만들기"에서 아이콘, 대표 이미지, 게임 파일을 올려요.</li><li>"미리 해 보기"로 점수가 잘 기록되는지 확인해요.</li><li>${autoPub(c) ? '"공개하기"를 누르면 바로 올라가요 (12월 28일 월요일까지).' : '"검토 요청"을 누르면 기획자가 확인하고 공개해요.'}</li></ol></div>
       <div class="card panel"><h2>${icon("shield")}지켜 주세요</h2><ul style="margin:0;padding-left:20px;display:grid;gap:6px;color:var(--ink-2)"><li><b>게임에 소리(효과음·배경음)를 꼭 넣어요.</b> 발표회 날 컴퓨터실에는 이어폰·헤드셋이 있어요.</li><li>한 판은 1~3분, 길어도 5분. 편집기에서 '한 판 시간'을 꼭 골라요.</li><li>게임이 끝나면 sendScoreToClub(점수)를 한 번 불러요.</li><li>조작 방법(쓰는 키·마우스)을 편집기에 자세히 적어요.</li><li>이름·학번 같은 개인정보, 비속어는 게임·닉네임·답글에 넣지 않아요.</li></ul></div>
     </div>`);
   try {
@@ -318,11 +318,9 @@ async function editorView(c, gid) {
     <aside class="editor-side">
       <div class="card panel"><h2>${icon("eye")}미리 해 보기</h2><p>올린 파일로 끝까지 플레이해서 <b>점수 신호 확인 ✓</b>를 받아요. 이게 있어야 ${autoPub(c) ? "공개" : "검토 요청"}할 수 있어요. 기록은 남지 않아요.</p><div data-sig></div><button type="button" class="btn soft" data-preview>${icon("play")}미리 해 보기</button></div>
       <div class="card panel"><h2>${icon("check")}저장</h2><div data-check></div>
-        ${!c.locked && c.S.catalog[E.gid] ? `<label class="field vnote"><span class="lbl">${icon("refresh")}무엇을 고쳤나요? <small>공개 중인 게임 · 지금 v${verOf(c.S.catalog[E.gid])} → 다음 v${verOf(c.S.catalog[E.gid]) + 1}</small></span>
-          <input class="input" name="changeNote" maxlength="${LIMITS.verNote}" placeholder="예: 점프가 더 잘 되게 고쳤어요" value="${esc((E.g && E.g.status !== "live" && E.g.changeNote) || "")}" autocomplete="off">
-          <small class="hint">게임 페이지 '업데이트 기록'에 모두에게 보여요. 랭킹·한줄평에는 몇 번째 버전에서 플레이했는지 표시돼요.</small></label>` : ""}
+        ${!c.locked && c.S.catalog[E.gid] ? verBox(c.S.catalog[E.gid]) : ""}
         ${c.locked ? "" : `<button type="button" class="btn" data-save="draft">${icon("download")}임시 저장</button><button type="button" class="btn primary" data-save="review">${icon("upload")}${autoPub(c) ? "공개하기" : "검토 요청"}</button>`}
-        ${!c.locked && autoPub(c) ? `<p class="note">${icon("info")}<span>지금은 <b>바로 공개</b> 기간이에요(12월 27일 일요일까지). 누르면 기획자 검토 없이 바로 공개되고, 기획자에게 알림이 가요. 마감이 지나면 이 버튼이 '검토 요청'으로 바뀌어요.</span></p>` : ""}
+        ${!c.locked && autoPub(c) ? `<p class="note">${icon("info")}<span>지금은 <b>바로 공개</b> 기간이에요(12월 28일 월요일까지). 누르면 기획자 검토 없이 바로 공개되고, 기획자에게 알림이 가요. 마감이 지나면 이 버튼이 '검토 요청'으로 바뀌어요.</span></p>` : ""}
         ${c.isAdmin ? `<label class="check"><input type="checkbox" name="isTest" ${g.isTest ? "checked" : ""}><span>테스트 게임 (무작위·홍보판·전광판에서 빠짐)</span></label>` : ""}
       </div>
     </aside>
@@ -367,8 +365,10 @@ async function editorView(c, gid) {
     } catch (err) { toast(err.message || "파일을 처리하지 못했어요", true); }
   });
   f.addEventListener("click", async (e) => {
-    const h = e.target.closest("[data-help]"); if (h) return helpDialog(h.dataset.help, f);
+    const h = e.target.closest("[data-help]"); if (h) return h.dataset.help === "score" ? scoreHelp(f) : helpDialog(h.dataset.help, f);
     if (e.target.closest("[data-preview]")) return previewDialog(f);
+    const vk = e.target.closest("[data-vk]");
+    if (vk && !vk.disabled) { $$("[data-vk]", f).forEach((b) => b.setAttribute("aria-pressed", String(b === vk))); const nv = $("[data-nextv]", f); if (nv) nv.textContent = "v" + vk.dataset.next; $(".vkinds", f).classList.remove("bad"); markDirty(); return; }
     const sv = e.target.closest("[data-save]"); if (sv) return save(c, f, sv.dataset.save, sv);
     const rmS = e.target.closest("[data-rm-shot]"); if (rmS) { E.shots.splice(Number(rmS.dataset.rmShot), 1); drawShots(c); markDirty(); return; }
     // 플레이 화면 순서 바꾸기: 앞으로·뒤로·맨 앞으로
@@ -400,7 +400,7 @@ function collect(f) {
     title: f.title.value.trim().slice(0, LIMITS.title), tagline: f.tagline.value.trim().slice(0, LIMITS.tagline), desc: f.desc.value.trim().slice(0, LIMITS.desc),
     devName: (E.devName || "").slice(0, LIMITS.devName), howto: f.howto.value.trim().slice(0, LIMITS.howto), playTime: pick("[data-time]", ""), keys: f.keys.value.trim().slice(0, LIMITS.keys),
     scoreRule: readRule(f), consent: true, _sound: !!(f.sound && f.sound.checked),
-    ...(f.changeNote ? { changeNote: f.changeNote.value.replace(/\s+/g, " ").trim().slice(0, LIMITS.verNote) } : {})
+    ...(f.changeNote ? { changeNote: f.changeNote.value.replace(/\s+/g, " ").trim().slice(0, LIMITS.verNote), changeKind: (($('[data-vk][aria-pressed="true"]', f) || {}).dataset || {}).vk || "" } : {})
   };
 }
 const REQ = { sound: "소리 확인", devName: "프로필", title: "게임 제목", playTime: "한 판 시간", keys: "조작 방법", howto: "플레이 방법", shots: "플레이 화면", icon: "아이콘", cover: "대표 이미지", html: "게임 파일" };
@@ -446,6 +446,7 @@ async function save(c, f, kind, btn) {
   }
   const badAt = [["title", v.title], ["tagline", v.tagline], ["desc", v.desc], ["keys", v.keys], ["howto", v.howto]].find(([, t]) => hasBad(t)) || (E.shots.some((x) => hasBad(x.caption)) ? ["cap"] : null);
   // 13차: 공개 중인 게임을 다시 공개(검토 요청)할 때는 고친 내용을 꼭 적는다 (업데이트 기록에 보여요)
+  if (kind === "review" && f.changeNote && !v.changeKind) { toast("'버그 수정'인지 '게임 업데이트'인지 골라 주세요", true); const k = $(".vkinds", f); k.classList.add("bad"); k.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
   if (kind === "review" && f.changeNote && !v.changeNote) { toast("'무엇을 고쳤나요?' 칸에 고친 내용을 한 줄로 적어 주세요", true); f.changeNote.classList.add("bad"); f.changeNote.focus(); return; }
   if (v.changeNote && hasBad(v.changeNote)) { toast(BAD_MSG, true); f.changeNote.classList.add("bad"); f.changeNote.focus(); return; }
   if (badAt) { toast(BAD_MSG, true); const el = badAt[0] === "cap" ? $("[data-cap]", f) : f[badAt[0]]; if (el) { el.classList.add("bad"); el.focus(); } return; }
@@ -503,6 +504,46 @@ async function save(c, f, kind, btn) {
   }
 }
 
+/* ---------- 13차: 공개 중인 게임을 다시 올릴 때 — 버그 수정(v1.1~1.9) / 게임 업데이트(v2, v3…) ---------- */
+function verBox(cur) {
+  const now = verOf(cur), full = fixFull(cur), was = E.g && E.g.status !== "live" ? E.g : null, pick = was && was.changeKind === "update" ? "update" : was && was.changeKind === "fix" && !full ? "fix" : "";
+  const b = (k, ic, l, d) => `<button type="button" data-vk="${k}" data-next="${nextVer(cur, k)}" aria-pressed="${pick === k}" ${k === "fix" && full ? "disabled" : ""}><b>${icon(ic)}${l} <span class="vchip">v${nextVer(cur, k)}</span></b><small>${d}</small></button>`;
+  return `<div class="vnote"><p class="lbl">${icon("refresh")}공개 중인 게임이에요 <small>지금 v${esc(now)} → 다음 <b data-nextv>${pick ? "v" + nextVer(cur, pick) : "?"}</b></small></p>
+    <div class="vkinds" role="group" aria-label="고친 종류">${b("fix", "check", "버그 수정", "오류만 고쳤어요. 내용·점수 방식은 그대로")}${b("update", "sparkle", "게임 업데이트", "새 내용·난이도·화면 등이 바뀌었어요")}</div>
+    ${full ? `<p class="note warn">${icon("alert")}<span>버그 수정은 v${esc(now.split(".")[0])}.9까지예요. 이번에는 <b>게임 업데이트</b>로 올려 주세요 (v${nextVer(cur, "update")}).</span></p>` : ""}
+    <label class="field"><span>무엇을 고쳤나요? <small>한 줄 · 게임 페이지 '업데이트 소식'에 모두에게 보여요</small></span>
+      <input class="input" name="changeNote" maxlength="${LIMITS.verNote}" placeholder="예: 점프가 씹히던 문제를 고쳤어요" value="${esc((was && was.changeNote) || "")}" autocomplete="off"></label>
+    <small class="hint">${icon("info")}점수 계산 방법은 바꾸지 마세요. 랭킹은 하나라서, 바꾸면 예전 기록과 섞여 불공평해져요. 꼭 바꿔야 하면 기획자에게 먼저 말해 주세요.</small></div>`;
+}
+/* ---------- 13차: 랭킹 연결 프롬프트 (게임을 만든 AI에게 붙여 넣기) ---------- */
+function scorePrompt(rule) {
+  const it = scoreItem(rule), time = it.kind === "time", low = it.better === "low";
+  const crit = time ? `걸린 시간이 ${low ? "짧을수록" : "길수록"} 1등 (단위: 초)` : `점수가 ${low ? "낮을수록" : "높을수록"} 1등 (단위: ${it.unit || "점"})`;
+  return `내 HTML 게임에 '동아리 게임 포털' 랭킹 연결을 넣어 줘. 아래 약속을 꼭 지켜 줘.
+
+[랭킹 기준] ${crit}
+
+1. 포털에는 숫자 하나만 보낸다.
+   - 게임이 끝나는 순간(게임 오버 또는 클리어)에 딱 한 번만 sendScoreToClub(최종값)을 불러.
+   - 게임을 시작할 때나 점수가 오를 때마다 부르면 안 돼.
+   ${time ? "- 시간은 초 단위 숫자로 보내 (예: 192.4). 0초나 숫자가 아닌 값은 안 돼." : "- 점수는 0 이상의 정수로 보내. 가장 낮은 점수는 0점이야 (음수 금지, 0보다 작아지면 0으로)."}
+2. 점수가 여러 가지(별, 남은 목숨, 남은 시간, 콤보 등)면 게임 안에서 하나의 최종 점수로 합쳐서 보내.
+   예: 최종 점수 = 별 × 100 + 남은 목숨 × 50 + 남은 시간(초)
+   같은 점수(동점)가 자주 나올 것 같으면 작은 보너스(예: 남은 시간)를 더해서 동점이 잘 안 나오게 해 줘.
+3. 아래 함수를 <script> 맨 위에 그대로 넣어 줘 (이미 있으면 그대로 둬):
+function sendScoreToClub(score){try{parent.postMessage({type:"club-game-over",score:score},"*")}catch(e){}}
+4. 게임이 끝난 화면에 최종 점수와 계산식을 짧게 보여 줘 (예: 별 12개×100 + 목숨 2×50 = 1,300점).
+5. 다시 하기 버튼은 있어도 돼. 포털은 첫 판의 점수만 기록해.
+6. 최종 점수 계산 방법은 이번에 정한 대로 계속 써. 나중에 고칠 때도 바꾸지 마.
+
+마지막에 '최종 점수 계산식'을 한 줄로 알려 줘.`;
+}
+function scoreHelp(f) {
+  const text = scorePrompt(readRule(f));
+  const d = openDialog(`<div class="confirm"><h3>랭킹 연결 프롬프트</h3><p>게임을 만든 AI 대화창에 그대로 붙여 넣으세요. 위에서 고른 점수 규칙이 들어가 있어요. 받은 새 코드로 게임 파일을 다시 올리고 '미리 해 보기'로 확인해요.</p><pre class="prompt-box">${esc(text)}</pre><div class="acts"><button class="btn ghost" data-close>닫기</button><button class="btn primary" data-copy autofocus>${icon("copy")}복사하기</button></div></div>`, { label: "랭킹 연결 프롬프트" });
+  $("[data-copy]", d.el).addEventListener("click", async () => { toast((await copyText(text)) ? "복사했어요" : "복사하지 못했어요. 직접 선택해서 복사해 주세요", false); });
+}
+
 /* ---------- 도움 프롬프트 ---------- */
 function helpDialog(kind, f) {
   const t = f.title.value.trim() || "[게임 제목]", tag = f.tagline.value.trim() || "[한 줄 소개]";
@@ -535,8 +576,14 @@ function itemFields(n, it, ro, two) {
 function ruleEditor(rule, ro) {
   rule = rule || { better: "high", unit: "점", max: 0 };
   const two = !!rule.two;
-  return `<div class="seg" role="group" aria-label="점수 방식"><button type="button" data-rv="two" data-v="0" aria-pressed="${!two}" ${ro}>한 가지로 순위</button><button type="button" data-rv="two" data-v="1" aria-pressed="${two}" ${ro}>두 가지로 순위 (우선순위)</button></div>
-    <p class="re-hint">${icon("info")}<span>${two ? "①을 먼저 비교하고, 같으면 ②를 비교해요. 그래도 같으면 먼저 기록한 사람이 위예요. 점수 항목은 2개까지예요." : "점수 하나로 순위를 정해요. 같은 점수가 많이 나올 게임(최고 점수가 정해진 게임)이면 '두 가지'를 골라 주세요."}</span></p>
+  // 13차: 랭킹은 숫자 하나로만. 예전에 '두 가지'로 저장한 게임에만 바꾸는 버튼을 보여 준다
+  return `${two ? `<div class="seg" role="group" aria-label="점수 방식"><button type="button" data-rv="two" data-v="0" aria-pressed="false" ${ro}>한 가지로 바꾸기</button><button type="button" data-rv="two" data-v="1" aria-pressed="true" ${ro}>두 가지 (예전 방식)</button></div><p class="note warn">${icon("alert")}<span>이 게임은 예전 '두 가지 점수' 방식이에요. 지금 랭킹은 숫자 하나로만 정해요. 고칠 때 게임 안에서 하나로 합쳐 보내고 '한 가지로 바꾸기'를 눌러 주세요.</span></p>` : ""}
+    <div class="rank-how"><p><b>${icon("trophy")}포털 랭킹은 숫자 하나로만 줄을 세워요.</b></p>
+      <ul><li>게임이 끝날 때 <b>딱 한 번</b> <code>sendScoreToClub(최종 점수)</code>를 보내요.</li>
+      <li>별·목숨·시간처럼 점수가 여러 가지면 <b>게임 안에서 하나로 합쳐서</b> 보내요. 예: 별×100 + 남은 시간</li>
+      <li>가장 낮은 점수는 <b>0점</b>이에요. 0보다 작은 점수는 0점으로 기록돼요.</li>
+      <li>점수 계산 방법은 처음 정하면 <b>업데이트해도 바꾸지 않아요.</b> (랭킹이 하나라서)</li></ul>
+      <button type="button" class="help" data-help="score">${icon("sparkle")}랭킹 연결 프롬프트 복사하기 (게임을 만든 AI에게 붙여 넣기)</button></div>
     ${itemFields(1, rule, ro, two)}${two ? itemFields(2, rule.two, ro, two) : ""}
     <div class="re-pv" data-rule-pv>${rulePreview(rule)}</div>`;
 }
@@ -563,7 +610,7 @@ function readRule(f) {
 }
 
 /* 점수 신호 확인: 지금 파일 + 점수 규칙으로 끝까지 해서 점수가 제대로 왔는지 */
-// 바로 공개: 관리자가 켜 두었고 12월 27일(일) 24:00(제출 마감) 전일 때만
+// 바로 공개: 관리자가 켜 두었고 12월 28일(월) 24:00(제출 마감) 전일 때만
 const autoPub = (c) => autoPubOn(c.S.feat);
 async function refreshSig(f) {
   const want = E.html ? await sigHash(E.html, readRule(f)) : "";
@@ -577,7 +624,7 @@ function drawSig(f, extra) {
 }
 /* ---------- 바로 공개 (관리자가 '바로 공개'를 켰을 때) ---------- */
 async function selfPublish(c, doc) {
-  const gid = E.gid, wasLive = !!c.S.catalog[gid], entry = withVersion(catalogEntry({ ...doc, devHash: await devHash(c.mySn) }), c.S.catalog[gid] || null, wasLive ? doc.changeNote : "첫 공개");
+  const gid = E.gid, wasLive = !!c.S.catalog[gid], entry = withVersion(catalogEntry({ ...doc, devHash: await devHash(c.mySn) }), c.S.catalog[gid] || null, wasLive ? doc.changeNote : "첫 공개", doc.changeKind);
   const cm = await cardMedia({ cover: E.cover, howto: E.shots.map((s) => s.img) });
   let prevHtml = "", prevMedia = null, prevEntry = null;
   if (wasLive) {
@@ -585,7 +632,7 @@ async function selfPublish(c, doc) {
     prevEntry = c.S.catalog[gid] || null;
   }
   const b = db.batch(), FP = (...a) => new firebase.firestore.FieldPath(...a);
-  b.set(db.doc("portal_prev/" + gid), { title: doc.title, html: prevHtml, entry: prevEntry, at: TS(), seen: false, by: c.uid, ver: entry.ver, note: entry.log[entry.log.length - 1].note });
+  b.set(db.doc("portal_prev/" + gid), { title: doc.title, html: prevHtml, entry: prevEntry, at: TS(), seen: false, by: c.uid, ver: entry.ver, note: entry.log[entry.log.length - 1].note, kind: entry.log[entry.log.length - 1].kind });
   if (prevMedia) b.set(db.doc("portal_prevMedia/" + gid), { cover: prevMedia.cover || "", howto: prevMedia.howto || [] });
   b.set(db.doc("portal_media/" + gid), { cover: E.cover, howto: E.shots.map((s) => s.img) });
   b.set(db.doc("portal_thumbs/" + gid), { img: cm.thumb });
@@ -616,6 +663,7 @@ function previewDialog(f) {
       onSignal: async (x) => {
         sigs.push(x);
         if (sigs.length === 2) say("warn", "점수 신호가 여러 번 왔어요. 포털은 <b>첫 번째 점수만</b> 기록해요. 게임이 끝날 때 한 번만 보내도록 고쳐 주세요.");
+        if (x.first && Number(x.raw) < 0) say("warn", `점수가 0보다 작게 왔어요 (${esc(String(x.raw))}). 포털은 <b>0점</b>으로 기록해요. 가장 낮은 점수가 0점이 되게 고쳐 주세요.`);
         if (!x.first) return;
         const p = $("[data-pill]", d.el);
         const fail = (m) => { p.style.background = "var(--danger-soft)"; p.style.color = "var(--danger)"; p.innerHTML = icon("alert") + "<span>점수 신호 확인 실패</span>"; say("danger", m); };

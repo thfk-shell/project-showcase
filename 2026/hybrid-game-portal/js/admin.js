@@ -1,5 +1,5 @@
 /* 관리자: 홈(상태·단계·할 일·입장 코드) · 검토 · 게임 · 개발자 · 홍보판 · 한줄평 · 데이터 */
-import { mailKey, $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, runText, catalogEntry, cardMedia, devHash, withVersion, verOf, verLog, ruleShort, rankOffFor, scoreItem, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV, ops, FEAT_DEFAULT, rankList, relTime, SEAT, mountLabCode, LAB_ROT, TAG, CONTROL, AUTO_PUB_END, autoPubOn, cleanName, devTag } from "./lib.js";
+import { mailKey, $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, runText, catalogEntry, cardMedia, devHash, withVersion, verOf, verLog, VER_KIND, ruleShort, rankOffFor, scoreItem, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV, ops, FEAT_DEFAULT, rankList, relTime, SEAT, mountLabCode, LAB_ROT, TAG, CONTROL, AUTO_PUB_END, autoPubOn, cleanName, devTag } from "./lib.js";
 const SITE_URL = "https://thfk-shell.github.io/project-showcase/2026/hybrid-game-portal/";
 /* 관리자 홈 '화면 바로가기': 주소를 외우지 않고 각 화면으로 (관리자 계정은 운영 화면도 바로 열려요) */
 const JUMPS = [
@@ -78,7 +78,7 @@ const PHASES = [
 /* 단계마다 맞춰지는 스위치를 짧게 */
 const presetLines = (f) => [
   f.rankOn ? "랭킹 켬" : "랭킹 끔",
-  f.rvHide ? "별점·한줄평 숨김(2교시쯤 공개)" : "별점·한줄평 보임", f.autoPub ? "바로 공개 (12/27 일요일까지)" : "검토 후 공개",
+  f.rvHide ? "별점·한줄평 숨김(2교시쯤 공개)" : "별점·한줄평 보임", f.autoPub ? "바로 공개 (12/28 월요일까지)" : "검토 후 공개",
   "개발자 계정 플레이 끔", "효과음 켬"
 ];
 const phaseOf = (c) => (!c.siteOpen ? "prep" : c.playMode === "lab" ? "day" : c.playMode === "all" ? (c.phase === "open" ? "open" : "beta") : "beta");
@@ -147,7 +147,7 @@ async function opsTab(box) {
         <label class="field"><span>컴퓨터실 이용 규칙 <small>'발표회 당일'에 화면 아래 알림창으로 떠요 · 한 줄에 하나씩, 최대 5줄</small></span><textarea class="textarea" name="rulesText" maxlength="${LIMITS.rulesText}" rows="4">${esc(cfg.rulesText || DEFAULT_RULES)}</textarea></label></fieldset>
       <fieldset class="set-sec" id="deadline"><legend>개발자 수정 마감 <span class="chip" data-dday>${esc(dday(lock))}</span></legend>
         <label class="field" style="max-width:320px"><span>이 시각부터 개발자는 게임을 고칠 수 없어요 (한국 시간)</span><input class="input" type="datetime-local" name="devLockAt" value="${toKstInput(lock)}"></label>
-        <p class="mini-hint">확정 일정: <b>12월 27일(일) 24:00</b> 게임 제출 마감. '바로 공개'는 이 칸과 상관없이 그 시각에 끝나요. 이 칸은 '검토 요청'까지 완전히 막는 시각이에요(기본 12월 30일 08:00). 그 사이 고친 게임은 <b>검토 후 공개</b>로 받아요.</p></fieldset>
+        <p class="mini-hint">확정 일정: <b>12월 28일(월) 24:00</b> 게임 제출 마감. '바로 공개'는 이 칸과 상관없이 그 시각에 끝나요. 이 칸은 '검토 요청'까지 완전히 막는 시각이에요(기본 12월 30일 08:00). 그 사이 고친 게임은 <b>검토 후 공개</b>로 받아요.</p></fieldset>
       <div class="savebar" data-savebar hidden><span>${icon("alert")}저장하지 않은 변경이 있어요</span><span class="grow"></span><button type="button" class="btn ghost" data-undo>되돌리기</button><button class="btn primary" type="submit">${icon("check")}저장</button></div>
     </form>
     <details class="card panel guide"><summary>${icon("book")}처음이라면: 관리자 화면 쓰는 순서</summary>
@@ -250,7 +250,7 @@ async function opsTab(box) {
     const F = { ...FEAT_DEFAULT, ...C.S.feat }, past = Date.now() >= AUTO_PUB_END, ap = autoPubOn(F), allHid = !!(F.rankHide && F.rvHide);
     const row = (k, t, hid, d) => `<div class="tg-row"><span class="tg-t"><b>${t}</b><span class="tg-st ${hid ? "off" : "on"}">${icon(hid ? "eyeoff" : "eye")}${hid ? "숨김" : "보이는 중"}</span><small>${d}</small></span><button type="button" class="btn sm${hid ? " primary" : ""}" data-tg="${k}" aria-label="${t} ${hid ? "보이기" : "숨기기"}">${icon(hid ? "eye" : "eyeoff")}${hid ? "보이기" : "숨기기"}</button></div>`;
     swBox.innerHTML = `<div class="tg-row"><span class="tg-t"><b>게임 공개 방식</b><span class="tg-st ${ap ? "on" : "off"}">${ap ? icon("bolt") + "바로 공개" : icon("check") + "검토 후 공개"}</span>
-        <small>${past ? "12월 27일(일) 제출 마감이 지나서 <b>검토 후 공개</b>로 바뀌었어요. 마감 뒤 수정은 관리자가 확인하고 공개해요." : "바로 공개: 개발자가 '공개하기'로 바로 공개하고 관리자에게 알림이 와요 (이전 공개본은 '검토' 탭에서 되돌려요). 검토 후 공개: 관리자가 확인하고 공개. <b>12월 27일(일) 24:00</b>에 저절로 검토 후 공개로 바뀌어요."}</small></span>
+        <small>${past ? "12월 28일(월) 제출 마감이 지나서 <b>검토 후 공개</b>로 바뀌었어요. 마감 뒤 수정은 관리자가 확인하고 공개해요." : "바로 공개: 개발자가 '공개하기'로 바로 공개하고 관리자에게 알림이 와요 (이전 공개본은 '검토' 탭에서 되돌려요). 검토 후 공개: 관리자가 확인하고 공개. <b>12월 28일(월) 24:00</b>에 저절로 검토 후 공개로 바뀌어요."}</small></span>
         ${past ? "" : `<button type="button" class="btn sm" data-tg="autoPub">${ap ? "검토 후 공개로" : "바로 공개로"}</button>`}</div>
       ${row("rankHide", "랭킹", !!F.rankHide, `숨기면 랭킹 메뉴·게임 랭킹·전광판이 가려져요. 기록은 계속 쌓여요.${F.rankOn ? "" : " (지금은 랭킹 기능이 꺼져 있어요 · '랭킹·좌석' 탭)"}`)}
       ${row("rvHide", "별점·한줄평", !!F.rvHide, "숨겨도 평가는 계속 저장돼요. 보이면 그동안 쌓인 평가가 한꺼번에 보여요.")}
@@ -264,7 +264,7 @@ async function opsTab(box) {
     let part;
     if (k === "autoPub") {
       const on = !autoPubOn(F);
-      const msg = on ? ["바로 공개로 바꿀까요?", "개발자가 검토 없이 바로 공개할 수 있어요. 공개되면 '할 일'과 '검토' 탭에 알림이 떠요. 12월 27일(일) 24:00에 저절로 검토 후 공개로 돌아가요."] : ["검토 후 공개로 바꿀까요?", "이제부터 개발자는 '검토 요청'만 할 수 있어요. 이미 공개된 게임은 그대로예요."];
+      const msg = on ? ["바로 공개로 바꿀까요?", "개발자가 검토 없이 바로 공개할 수 있어요. 공개되면 '할 일'과 '검토' 탭에 알림이 떠요. 12월 28일(월) 24:00에 저절로 검토 후 공개로 돌아가요."] : ["검토 후 공개로 바꿀까요?", "이제부터 개발자는 '검토 요청'만 할 수 있어요. 이미 공개된 게임은 그대로예요."];
       if (!(await confirmBox(msg[0], msg[1], { ok: "바꾸기" }))) return;
       part = { autoPub: on };
     } else if (k === "all") { const hide = !(F.rankHide && F.rvHide); part = { rankHide: hide, rvHide: hide }; }
@@ -320,8 +320,10 @@ const entry = (g) => catalogEntry(g);
 // 공개 목록에 '만든 사람 표시'(학번을 줄인 값)를 넣는다: 발표회 날 자기 게임에는 별점을 못 남기게
 async function entryOf(g) { return catalogEntry({ ...g, devHash: g.devSn && g.devSn !== "00000" ? await devHash(g.devSn) : "" }); }
 /* 13차: 공개할 때마다 버전 +1. 공개 중이면 지금 공개본의 기록을, 공개를 멈췄던 게임이면 게임 문서에 남겨 둔 기록을 이어 간다 */
-const prevVer = (g) => C.S.catalog[g.id] || (g.verLog ? { ver: g.ver, log: g.verLog } : null);
-async function versioned(g, note) { const p = prevVer(g); return withVersion(await entryOf(g), p, note || (p ? g.changeNote : "첫 공개")); }
+const prevVer = (g) => C.S.catalog[g.id] || (g.verLog ? { ver: g.ver, verAt: g.verAt, log: g.verLog } : null);
+async function versioned(g) { const p = prevVer(g); return withVersion(await entryOf(g), p, p ? g.changeNote : "첫 공개", g.changeKind === "fix" ? "fix" : "update"); }
+// 공개를 멈췄다가 다시 올릴 때: 같은 내용이니 버전은 그대로 (기록이 없던 게임이면 첫 공개)
+async function sameVersion(g) { const p = prevVer(g), e = await entryOf(g); return p ? { ...e, ver: verOf(p), verAt: p.verAt || Date.now(), log: verLog(p) } : withVersion(e, null, "첫 공개"); }
 async function syncDevHash(list) {
   try {
     const cat = C.S.catalog || {}, b = db.batch(); let n = 0;
@@ -344,12 +346,12 @@ async function publish(g) {
   putCardMedia(b, g.id, cm);
   b.set(db.doc("portal_files/" + g.id), { html });
   b.update(db.doc("portal/catalog"), FP("games", g.id), await versioned(g));
-  b.update(db.doc("portal_games/" + g.id), { status: "live", publishedAt: TS(), reviewNote: "", changeNote: "" });
+  b.update(db.doc("portal_games/" + g.id), { status: "live", publishedAt: TS(), reviewNote: "", changeNote: "", changeKind: "" });
   await b.commit();
 }
 async function unpublish(g) {
   const b = db.batch(), cur = C.S.catalog[g.id];
-  if (cur) b.update(db.doc("portal_games/" + g.id), { ver: verOf(cur), verLog: verLog(cur) }); // 다시 공개할 때 버전 기록을 이어 가려고
+  if (cur) b.update(db.doc("portal_games/" + g.id), { ver: verOf(cur), verAt: cur.verAt || 0, verLog: verLog(cur) }); // 다시 공개할 때 버전 기록을 이어 가려고
   b.update(db.doc("portal/catalog"), FP("games", g.id), DEL());
   b.update(db.doc("portal_games/" + g.id), { status: "hidden" });
   await b.commit();
@@ -360,7 +362,7 @@ async function republish(g) {
   const cm = await makeCardMedia(g.id, m.data());
   const b = db.batch();
   putCardMedia(b, g.id, cm);
-  b.update(db.doc("portal/catalog"), FP("games", g.id), await versioned(g, "다시 공개했어요"));
+  b.update(db.doc("portal/catalog"), FP("games", g.id), await sameVersion(g));
   b.update(db.doc("portal_games/" + g.id), { status: "live" });
   await b.commit();
 }
@@ -368,7 +370,7 @@ function gameItem(g, acts) {
   const st = C.S.stats[g.id], a = avg(st);
   const badge = g.status === "live" ? '<span class="badge live">공개 중</span>' : g.status === "review" ? '<span class="badge review">검토 대기</span>' : g.status === "hidden" ? '<span class="badge hidden">공개 중지</span>' : g.status === "rejected" ? '<span class="badge rejected">보완 요청함</span>' : `<span class="badge draft">${g.publishedAt ? "공개 중 · 수정 중" : "작업 중"}</span>`;
   return `<li class="item">${safeImg(g.icon) ? `<img class="ii" src="${safeImg(g.icon)}" alt="" width="56" height="56">` : `<span class="ii-ph">${icon("image")}</span>`}
-    <div><h3>${esc(g.title)} ${badge}${g.isTest ? ' <span class="badge test">테스트</span>' : ""}</h3><p>${esc(g.devName)} (${esc(g.devSn)})${g.playTime ? " · " + esc(PLAY_TIME[g.playTime] || "") : ""} · ${esc(when(g.updatedAt))}${a ? ` · ★${a} (${st.count}명)` : ""}${g.hosts && g.hosts.length ? ` · 외부 주소 ${g.hosts.length}개` : ""}${C.S.catalog[g.id] ? ` · <span class="vchip">v${verOf(C.S.catalog[g.id])}</span>` : ""}</p>${g.changeNote && g.status !== "live" && C.S.catalog[g.id] ? `<p class="vnote-line">${icon("refresh")}고친 점: ${esc(g.changeNote)}</p>` : ""}</div>
+    <div><h3>${esc(g.title)} ${badge}${g.isTest ? ' <span class="badge test">테스트</span>' : ""}</h3><p>${esc(g.devName)} (${esc(g.devSn)})${g.playTime ? " · " + esc(PLAY_TIME[g.playTime] || "") : ""} · ${esc(when(g.updatedAt))}${a ? ` · ★${a} (${st.count}명)` : ""}${g.hosts && g.hosts.length ? ` · 외부 주소 ${g.hosts.length}개` : ""}${C.S.catalog[g.id] ? ` · <span class="vchip">v${verOf(C.S.catalog[g.id])}</span>` : ""}</p>${g.changeNote && g.status !== "live" && C.S.catalog[g.id] ? `<p class="vnote-line">${icon("refresh")}${esc(VER_KIND[g.changeKind] || "고친 점")}: ${esc(g.changeNote)}</p>` : ""}</div>
     <div class="row-acts">${acts}</div></li>`;
 }
 
@@ -443,7 +445,7 @@ async function selfPubList(box) {
   box.innerHTML = `<div class="card panel selfpub"><h2>${icon("bell")}바로 공개된 게임 ${unseen ? `<span class="cnt">${unseen}</span>` : ""}</h2>
     <p>'바로 공개' 동안 개발자가 직접 공개한 기록이에요. 직접 해 보고 문제가 있으면 <b>이전 버전으로 되돌리기</b>를 눌러요. 처음 공개한 게임이면 공개를 멈춰요.</p>
     <ul class="list">${list.map((x) => { const live = C.S.catalog[x.id]; return `<li class="item${x.seen ? " seen" : ""}">${live && safeImg(live.icon) ? `<img class="ii" src="${safeImg(live.icon)}" alt="" width="48" height="48">` : `<span class="ii-ph">${icon("pad")}</span>`}
-      <div><h3>${esc(x.title || (live && live.title) || x.id)} ${x.seen ? '<span class="badge draft">확인함</span>' : '<span class="badge review">새로 공개됨</span>'}${x.rolled ? ' <span class="badge hidden">되돌림</span>' : ""}</h3><p>${esc(when(x.at))} · ${x.ver ? `<span class="vchip">v${x.ver}</span> ` : ""}${x.entry ? "수정본 공개 (이전 공개본 있음)" : "처음 공개"}${x.note && x.entry ? ` · 고친 점: ${esc(x.note)}` : ""}</p></div>
+      <div><h3>${esc(x.title || (live && live.title) || x.id)} ${x.seen ? '<span class="badge draft">확인함</span>' : '<span class="badge review">새로 공개됨</span>'}${x.rolled ? ' <span class="badge hidden">되돌림</span>' : ""}</h3><p>${esc(when(x.at))} · ${x.ver ? `<span class="vchip">v${x.ver}</span> ` : ""}${x.entry ? "수정본 공개 (이전 공개본 있음)" : "처음 공개"}${x.note && x.entry ? ` · ${esc(VER_KIND[x.kind] || "고친 점")}: ${esc(x.note)}` : ""}</p></div>
       <div class="row-acts">${live ? `<a class="btn sm ghost" href="#/g/${encodeURIComponent(x.id)}" target="_blank" rel="noopener">${icon("eye")}게임 보기</a>` : ""}${x.seen ? "" : `<button class="btn sm" data-seen="${esc(x.id)}">${icon("check")}확인했어요</button>`}${x.rolled ? "" : `<button class="btn sm danger" data-roll="${esc(x.id)}">${icon("history")}${x.entry ? "이전 버전으로 되돌리기" : "공개 멈추기"}</button>`}</div></li>`; }).join("")}</ul></div>`;
   box.onclick = async (e) => {
     const sn = e.target.closest("[data-seen]"), rb = e.target.closest("[data-roll]");
@@ -467,7 +469,7 @@ async function rollback(x) {
     b.set(db.doc("portal_files/" + gid), { html: x.html });
     if (md && md.cover) { b.set(db.doc("portal_media/" + gid), { cover: md.cover, howto: md.howto || [] }); putCardMedia(b, gid, await cardMedia(md)); }
     // 되돌리기도 새 버전으로 남긴다 (번호가 거꾸로 가면 랭킹의 버전 표시가 헷갈리니까)
-    const cur = C.S.catalog[gid], back = withVersion({ ...x.entry }, cur || x.entry, `v${verOf(x.entry)} 내용으로 되돌렸어요`);
+    const cur = C.S.catalog[gid], back = withVersion({ ...x.entry }, cur || x.entry, `v${verOf(x.entry)} 내용으로 되돌렸어요`, "back");
     b.update(db.doc("portal/catalog"), FP("games", gid), back);
     b.update(db.doc("portal_games/" + gid), { status: "draft", reviewNote: note });
   }

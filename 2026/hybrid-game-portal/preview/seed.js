@@ -146,8 +146,8 @@ document.getElementById("go").onclick=function(){panel.style.display="none";hits
   function low(g) { return g.rule.better === "low"; }
   // 13차: 업데이트 기록 예시 (첫 게임 v3, 두 번째 게임 v2)
   { const ids = Object.keys(catalog), H = 3600e3, n0 = now;
-    if (ids[0]) Object.assign(catalog[ids[0]], { ver: 3, verAt: n0 - 2 * H, log: [{ v: 1, at: n0 - 50 * H, note: "첫 공개" }, { v: 2, at: n0 - 20 * H, note: "장애물 속도를 조금 느리게 했어요" }, { v: 3, at: n0 - 2 * H, note: "점프가 씹히던 문제를 고치고 효과음을 넣었어요" }] });
-    if (ids[1]) Object.assign(catalog[ids[1]], { ver: 2, verAt: n0 - 70 * H, log: [{ v: 1, at: n0 - 90 * H, note: "첫 공개" }, { v: 2, at: n0 - 70 * H, note: "시작 화면 설명을 더 쉽게 바꿨어요" }] }); }
+    if (ids[0]) Object.assign(catalog[ids[0]], { ver: "2.1", verAt: n0 - 2 * H, log: [{ v: "1", kind: "first", at: n0 - 50 * H, note: "첫 공개" }, { v: "1.1", kind: "fix", at: n0 - 30 * H, note: "점프가 씹히던 문제를 고쳤어요" }, { v: "2", kind: "update", at: n0 - 20 * H, note: "새 단계 3개와 효과음을 넣었어요" }, { v: "2.1", kind: "fix", at: n0 - 2 * H, note: "블록이 가끔 겹치던 문제를 고쳤어요" }] });
+    if (ids[1]) Object.assign(catalog[ids[1]], { ver: "2", verAt: n0 - 3 * H, log: [{ v: "1", kind: "first", at: n0 - 90 * H, note: "첫 공개" }, { v: "2", kind: "update", at: n0 - 3 * H, note: "시작 화면을 새로 만들고 난이도를 3단계로 나눴어요" }] }); }
   put("portal/catalog", { games: catalog });
   ALL.forEach((g, i) => {
     const live = !g.status;
@@ -199,7 +199,7 @@ document.getElementById("go").onclick=function(){panel.style.display="none";hits
         const stars = rnd() < 0.62 ? 5 : rnd() < 0.7 ? 4 : ri(2, 3), text = pick(TEXTS);
         const tg = stars >= 3 ? ["fun", "art", "idea", "polish", "easy", "time", "again", "chal"] : ["hard", "short", "how", "ctrl", "bug"], tags = [pick(tg)]; if (rnd() < 0.55) { const t2 = pick(tg); if (!tags.includes(t2)) tags.push(t2); }
         const dv = k === 1 && gi % 3 === 0 ? DEVS[(gi + 3) % DEVS.length] : null; // 다른 개발자가 남긴 한줄평 (개발자 표시 확인용)
-        put("portal_reviews/" + pid, { gid: g.id, uid, stars, text, nick: dv ? dv[0] + "_" + dv[1] : nick, tags, hidden: false, at, ...(dv ? { dev: true } : {}), ...(gi < 2 ? { ver: 1 + (pid.length % (gi === 0 ? 3 : 2)) } : {}), ...(text && rnd() < 0.3 ? { reply: { text: "재밌게 해 줘서 고마워요!", at: ago(ri(1, 2)) } } : {}) });
+        put("portal_reviews/" + pid, { gid: g.id, uid, stars, text, nick: dv ? dv[0] + "_" + dv[1] : nick, tags, hidden: false, at, ...(dv ? { dev: true } : {}), ...(gi < 2 ? { ver: gi === 0 ? ["1", "1.1", "2", "2.1"][k % 4] : ["1", "2"][k % 2] } : {}), ...(text && rnd() < 0.3 ? { reply: { text: "재밌게 해 줘서 고마워요!", at: ago(ri(1, 2)) } } : {}) });
         st.sum += stars; st.count++; st["s" + stars] = (st["s" + stars] || 0) + 1;
       }
       const better = st.best == null || (lo ? score < st.best : score > st.best);
@@ -208,7 +208,7 @@ document.getElementById("go").onclick=function(){panel.style.display="none";hits
     }
     if (st.count) stats[g.id] = st; else if (st.best != null) stats[g.id] = st;
     put("portal_counts/" + g.id, { plays: runs.length + ri(3, 20) });
-    runs.forEach((r, k) => { const dv = k === 2 && gi % 2 === 0 ? DEVS[(gi + 5) % DEVS.length] : null; put(`portal_ranks/${g.id}/runs/${r.pid}`, { score: r.score, nick: dv ? dv[0] + "_" + dv[1] : r.nick, who: r.who, seat: r.seat, uid: r.uid, at: r.at, ...(dv ? { dev: true } : {}), ...(gi < 2 ? { ver: 1 + (k % (gi === 0 ? 3 : 2)) } : {}) }); });
+    runs.forEach((r, k) => { const dv = k === 2 && gi % 2 === 0 ? DEVS[(gi + 5) % DEVS.length] : null; put(`portal_ranks/${g.id}/runs/${r.pid}`, { score: r.score, nick: dv ? dv[0] + "_" + dv[1] : r.nick, who: r.who, seat: r.seat, uid: r.uid, at: r.at, ...(dv ? { dev: true } : {}), ...(gi < 2 ? { ver: gi === 0 ? ["1", "1.1", "2", "2.1"][k % 4] : ["1", "2"][k % 2] } : {}) }); });
     // 상위 3명 선물 (일부는 이미 받음)
     runs.slice().sort((a, b) => (lo ? a.score - b.score : b.score - a.score)).slice(0, 3).forEach((r, k) => {
       put("portal_rewards/" + r.pid, { gid: g.id, rank: k + 1, score: r.score, nick: r.nick, who: r.who, seat: r.seat, uid: r.uid, at: r.at, given: gi % 3 !== 0, givenAt: gi % 3 !== 0 ? r.at : null });
