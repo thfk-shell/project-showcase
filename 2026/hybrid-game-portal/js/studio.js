@@ -311,17 +311,13 @@ async function editorView(c, gid) {
         <label class="drop">${icon("upload")}<span><b>게임 파일(.html) 올리기</b></span><input type="file" accept=".html,.htm,text/html" data-up="html" ${ro}></label>
         <div data-file-info></div>
       </section>
-      <section class="card panel step-sec" data-req="sound"><h2><span class="step-n num">4</span>소리 ${req}</h2><p>발표회 날 컴퓨터실에는 이어폰·헤드셋이 있어요. 효과음이나 배경음을 꼭 넣어요.</p>
-        <label class="check"><input type="checkbox" name="sound" ${E.g && E.g.status && E.g.status !== "draft" ? "checked" : ""} ${ro}><span>이 게임에는 소리(효과음·배경음)가 나요<br><small style="color:var(--muted);font-weight:500">미리 해 보기에서 소리가 나는지 확인하고 체크해요. 처음 누를 때부터 소리가 나도록 만들면 좋아요.</small></span></label>
-      </section>
     </div>
     <aside class="editor-side">
-      <div class="card panel"><h2>${icon("eye")}미리 해 보기</h2><p>올린 파일로 끝까지 플레이해서 <b>점수 신호 확인 ✓</b>를 받아요. 이게 있어야 ${autoPub(c) ? "공개" : "검토 요청"}할 수 있어요. 기록은 남지 않아요.</p><div data-sig></div><button type="button" class="btn soft" data-preview>${icon("play")}미리 해 보기</button></div>
+      <div class="card panel"><h2>${icon("eye")}미리 해 보기</h2><p>올린 파일로 끝까지 플레이하면서 <b>소리가 나는지</b> 듣고, <b>점수 신호 확인 ✓</b>를 받아요. 이게 있어야 ${autoPub(c) ? "공개" : "검토 요청"}할 수 있어요. 기록은 남지 않아요.</p><div data-sig></div><button type="button" class="btn soft" data-preview>${icon("play")}미리 해 보기</button></div>
       <div class="card panel"><h2>${icon("check")}저장</h2><div data-check></div>
         ${!c.locked && c.S.catalog[E.gid] ? verBox(c.S.catalog[E.gid]) : ""}
         ${c.locked ? "" : `<button type="button" class="btn" data-save="draft">${icon("download")}임시 저장</button><button type="button" class="btn primary" data-save="review">${icon("upload")}${autoPub(c) ? "공개하기" : "검토 요청"}</button>`}
         ${!c.locked && autoPub(c) ? `<p class="note">${icon("info")}<span>지금은 <b>바로 공개</b> 기간이에요(12월 28일 월요일까지). 누르면 기획자 검토 없이 바로 공개되고, 기획자에게 알림이 가요. 마감이 지나면 이 버튼이 '검토 요청'으로 바뀌어요.</span></p>` : ""}
-        ${c.isAdmin ? `<label class="check"><input type="checkbox" name="isTest" ${g.isTest ? "checked" : ""}><span>테스트 게임 (무작위·홍보판·전광판에서 빠짐)</span></label>` : ""}
       </div>
     </aside>
   </form>`);
@@ -399,15 +395,15 @@ function collect(f) {
   return {
     title: f.title.value.trim().slice(0, LIMITS.title), tagline: f.tagline.value.trim().slice(0, LIMITS.tagline), desc: f.desc.value.trim().slice(0, LIMITS.desc),
     devName: (E.devName || "").slice(0, LIMITS.devName), howto: f.howto.value.trim().slice(0, LIMITS.howto), playTime: pick("[data-time]", ""), keys: f.keys.value.trim().slice(0, LIMITS.keys),
-    scoreRule: readRule(f), consent: true, _sound: !!(f.sound && f.sound.checked),
+    scoreRule: readRule(f), consent: true,
     ...(f.changeNote ? { changeNote: f.changeNote.value.replace(/\s+/g, " ").trim().slice(0, LIMITS.verNote), changeKind: (($('[data-vk][aria-pressed="true"]', f) || {}).dataset || {}).vk || "" } : {})
   };
 }
-const REQ = { sound: "소리 확인", devName: "프로필", title: "게임 제목", playTime: "한 판 시간", keys: "조작 방법", howto: "플레이 방법", shots: "플레이 화면", icon: "아이콘", cover: "대표 이미지", html: "게임 파일" };
+const REQ = { devName: "프로필", title: "게임 제목", playTime: "한 판 시간", keys: "조작 방법", howto: "플레이 방법", shots: "플레이 화면", icon: "아이콘", cover: "대표 이미지", html: "게임 파일" };
 function missing(v) {
   const m = [];
   if (!v.devName) m.push("devName"); if (!v.title) m.push("title"); if (!v.playTime) m.push("playTime"); if (!v.keys) m.push("keys");
-  if (!v.howto) m.push("howto"); if (!v._sound) m.push("sound"); if (!E.shots.length) m.push("shots"); if (!E.iconUrl) m.push("icon"); if (!E.cover) m.push("cover"); if (!E.html) m.push("html");
+  if (!v.howto) m.push("howto"); if (!E.shots.length) m.push("shots"); if (!E.iconUrl) m.push("icon"); if (!E.cover) m.push("cover"); if (!E.html) m.push("html");
   return m;
 }
 /* 검토 요청을 한 번 누른 뒤에는 빠진 칸을 빨갛게 표시하고, 채우면 바로 지운다 */
@@ -456,11 +452,11 @@ async function save(c, f, kind, btn) {
   busy(btn, true, kind === "review" ? "요청하는 중…" : "저장하는 중…");
   try {
     const status = kind === "review" ? "review" : "draft";
-    const isTest = c.isAdmin ? !!(f.isTest && f.isTest.checked) : (E.g ? !!E.g.isTest : false);
+    const isTest = E.g ? !!E.g.isTest : false;
     const ownerSn = E.g ? E.g.devSn : c.mySn;
     // 게임 주인 계정(uid): 개발자는 늘 자기 계정. 관리자가 대신 고칠 때는 원래 주인을 그대로 둔다
     const devUid = !c.isAdmin ? c.uid : (E.g ? (E.g.devUid || (ownerSn === c.mySn ? c.uid : "")) : c.uid);
-    const { _sound, ...v0 } = v;
+    const v0 = v;
     const doc = { ...v0, devSn: ownerSn, devUid, captions: E.shots.map((s) => s.caption.slice(0, LIMITS.caption)), status, reviewNote: E.g ? (E.g.reviewNote || "") : "",
       icon: E.iconUrl, isTest, hosts: E.hosts.slice(0, 30), htmlSize: E.size || 0, updatedAt: TS() };
     if (E.sig) doc.sig = E.sig; // 점수 신호를 확인한 파일·규칙의 표시 (다시 열어도 확인을 또 하지 않게)
@@ -512,8 +508,7 @@ function verBox(cur) {
     <div class="vkinds" role="group" aria-label="고친 종류">${b("fix", "check", "버그 수정", "오류만 고쳤어요. 내용·점수 방식은 그대로")}${b("update", "sparkle", "게임 업데이트", "새 내용·난이도·화면 등이 바뀌었어요")}</div>
     ${full ? `<p class="note warn">${icon("alert")}<span>버그 수정은 v${esc(now.split(".")[0])}.9까지예요. 이번에는 <b>게임 업데이트</b>로 올려 주세요 (v${nextVer(cur, "update")}).</span></p>` : ""}
     <label class="field"><span>무엇을 고쳤나요? <small>한 줄 · 게임 페이지 '업데이트 소식'에 모두에게 보여요</small></span>
-      <input class="input" name="changeNote" maxlength="${LIMITS.verNote}" placeholder="예: 점프가 씹히던 문제를 고쳤어요" value="${esc((was && was.changeNote) || "")}" autocomplete="off"></label>
-    <small class="hint">${icon("info")}점수 계산 방법은 바꾸지 마세요. 랭킹은 하나라서, 바꾸면 예전 기록과 섞여 불공평해져요. 꼭 바꿔야 하면 기획자에게 먼저 말해 주세요.</small></div>`;
+      <input class="input" name="changeNote" maxlength="${LIMITS.verNote}" placeholder="예: 점프가 씹히던 문제를 고쳤어요" value="${esc((was && was.changeNote) || "")}" autocomplete="off"></label></div>`;
 }
 /* ---------- 13차: 랭킹 연결 프롬프트 (게임을 만든 AI에게 붙여 넣기) ---------- */
 function scorePrompt(rule) {
@@ -526,15 +521,15 @@ function scorePrompt(rule) {
 1. 포털에는 숫자 하나만 보낸다.
    - 게임이 끝나는 순간(게임 오버 또는 클리어)에 딱 한 번만 sendScoreToClub(최종값)을 불러.
    - 게임을 시작할 때나 점수가 오를 때마다 부르면 안 돼.
-   ${time ? "- 시간은 초 단위 숫자로 보내 (예: 192.4). 0초나 숫자가 아닌 값은 안 돼." : "- 점수는 0 이상의 정수로 보내. 가장 낮은 점수는 0점이야 (음수 금지, 0보다 작아지면 0으로)."}
+   ${time ? "- 시간은 초 단위 숫자로 보내 (예: 192.4). \"1:23\" 같은 글자, 밀리초, 0초는 안 돼." : "- 점수는 정수 숫자로 보내 (예: 1240). \"1240점\" 같은 글자는 안 돼."}
 2. 점수가 여러 가지(별, 남은 목숨, 남은 시간, 콤보 등)면 게임 안에서 하나의 최종 점수로 합쳐서 보내.
    예: 최종 점수 = 별 × 100 + 남은 목숨 × 50 + 남은 시간(초)
-   같은 점수(동점)가 자주 나올 것 같으면 작은 보너스(예: 남은 시간)를 더해서 동점이 잘 안 나오게 해 줘.
 3. 아래 함수를 <script> 맨 위에 그대로 넣어 줘 (이미 있으면 그대로 둬):
 function sendScoreToClub(score){try{parent.postMessage({type:"club-game-over",score:score},"*")}catch(e){}}
 4. 게임이 끝난 화면에 최종 점수와 계산식을 짧게 보여 줘 (예: 별 12개×100 + 목숨 2×50 = 1,300점).
 5. 다시 하기 버튼은 있어도 돼. 포털은 첫 판의 점수만 기록해.
-6. 최종 점수 계산 방법은 이번에 정한 대로 계속 써. 나중에 고칠 때도 바꾸지 마.
+6. 게임이 끝나는 길이 여러 개(클리어, 실패, 시간 초과 등)면 끝나는 모든 곳에서 빠짐없이 보내.
+7. alert(), confirm(), prompt()는 포털 안에서 작동하지 않아. 메시지는 화면 안에 글자로 보여 줘.
 
 마지막에 '최종 점수 계산식'을 한 줄로 알려 줘.`;
 }
@@ -581,8 +576,7 @@ function ruleEditor(rule, ro) {
     <div class="rank-how"><p><b>${icon("trophy")}포털 랭킹은 숫자 하나로만 줄을 세워요.</b></p>
       <ul><li>게임이 끝날 때 <b>딱 한 번</b> <code>sendScoreToClub(최종 점수)</code>를 보내요.</li>
       <li>별·목숨·시간처럼 점수가 여러 가지면 <b>게임 안에서 하나로 합쳐서</b> 보내요. 예: 별×100 + 남은 시간</li>
-      <li>가장 낮은 점수는 <b>0점</b>이에요. 0보다 작은 점수는 0점으로 기록돼요.</li>
-      <li>점수 계산 방법은 처음 정하면 <b>업데이트해도 바꾸지 않아요.</b> (랭킹이 하나라서)</li></ul>
+      <li>끝 화면에 보낸 점수를 함께 보여 주면 플레이한 사람이 헷갈리지 않아요.</li></ul>
       <button type="button" class="help" data-help="score">${icon("sparkle")}랭킹 연결 프롬프트 복사하기 (게임을 만든 AI에게 붙여 넣기)</button></div>
     ${itemFields(1, rule, ro, two)}${two ? itemFields(2, rule.two, ro, two) : ""}
     <div class="re-pv" data-rule-pv>${rulePreview(rule)}</div>`;
@@ -663,7 +657,6 @@ function previewDialog(f) {
       onSignal: async (x) => {
         sigs.push(x);
         if (sigs.length === 2) say("warn", "점수 신호가 여러 번 왔어요. 포털은 <b>첫 번째 점수만</b> 기록해요. 게임이 끝날 때 한 번만 보내도록 고쳐 주세요.");
-        if (x.first && Number(x.raw) < 0) say("warn", `점수가 0보다 작게 왔어요 (${esc(String(x.raw))}). 포털은 <b>0점</b>으로 기록해요. 가장 낮은 점수가 0점이 되게 고쳐 주세요.`);
         if (!x.first) return;
         const p = $("[data-pill]", d.el);
         const fail = (m) => { p.style.background = "var(--danger-soft)"; p.style.color = "var(--danger)"; p.innerHTML = icon("alert") + "<span>점수 신호 확인 실패</span>"; say("danger", m); };

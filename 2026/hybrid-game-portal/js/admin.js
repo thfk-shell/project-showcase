@@ -495,6 +495,7 @@ async function games(box) {
     `<a class="btn sm" href="#/studio/${esc(g.id)}">${icon("edit")}대신 고치기</a>`,
     g.status === "live" ? `<button class="btn sm" data-a="hide" data-id="${esc(g.id)}">${icon("eyeoff")}공개 중지</button>` : (g.publishedAt || g.status === "hidden") ? `<button class="btn sm" data-a="show" data-id="${esc(g.id)}">${icon("eye")}다시 공개</button>` : "",
     g.status === "live" ? `<button class="btn sm" data-a="thumb" data-id="${esc(g.id)}">${icon("image")}홈 카드 그림 새로 만들기</button>` : "",
+    C.S.catalog[g.id] && verLog(C.S.catalog[g.id]).length > 1 ? `<button class="btn sm" data-a="vlog" data-id="${esc(g.id)}">${icon("refresh")}마지막 업데이트 기록 지우기</button>` : "",
     (g.status === "draft" || g.status === "rejected") && g.icon ? `<button class="btn sm soft" data-a="pub" data-id="${esc(g.id)}">${icon("upload")}지금 작업본 공개</button>` : "",
     `<button class="btn sm" data-a="test" data-id="${esc(g.id)}">${icon("wrench")}${g.isTest ? "테스트 해제" : "테스트 표시"}</button>`,
     `<button class="btn sm icon danger" data-a="del" data-id="${esc(g.id)}" aria-label="${esc(g.title)} 삭제">${icon("trash")}</button>`
@@ -511,6 +512,14 @@ async function games(box) {
         if (!m.exists) throw new Error("공개된 이미지가 없어요. '다시 공개'를 먼저 해 주세요.");
         const bt = db.batch(); putCardMedia(bt, g.id, await makeCardMedia(g.id, m.data())); await bt.commit();
         toast("카드 그림을 다시 만들었어요");
+      }
+      // 13차: 테스트로 남긴 업데이트 기록 등을 지운다 (게임 파일은 그대로, 버전 번호만 앞 기록으로)
+      if (a === "vlog") {
+        const cur = C.S.catalog[g.id], L = verLog(cur), last = L[L.length - 1], prev = L[L.length - 2];
+        if (!(await confirmBox("마지막 업데이트 기록을 지울까요?", `<p><b>v${esc(last.v)} · ${esc(VER_KIND[last.kind] || "")}</b> · ${esc(last.note)}</p><p>게임 파일은 그대로 두고, 게임 페이지의 업데이트 소식에서만 빠져요. 버전 표시는 v${esc(prev.v)}로 돌아가요.</p>`, { ok: "기록 지우기" }))) return;
+        busy(b, true, "지우는 중…");
+        await db.doc("portal/catalog").update(FP("games", g.id, "ver"), prev.v, FP("games", g.id, "verAt"), Number(prev.at) || 0, FP("games", g.id, "log"), L.slice(0, -1));
+        toast("업데이트 기록을 지웠어요");
       }
       if (a === "pub") { if (!(await confirmBox("작업본을 바로 공개할까요?", "검토 요청 없이 지금 저장된 작업본을 공개해요."))) return; busy(b, true, "공개하는 중…"); await publish(g); toast("공개했어요"); }
       if (a === "test") {

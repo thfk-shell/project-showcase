@@ -113,7 +113,7 @@ export function toStore(raw, it, cap) {
   let v;
   if (it.kind === "clear") v = raw === true || (typeof raw === "string" ? /^(1|true|clear|yes|클리어)$/i.test(raw.trim()) : Number(raw) > 0) ? 1 : 0;
   else if (it.kind === "time") { const t = Number(raw); if (!isFinite(t) || t <= 0) return null; v = Math.round(t * 10); }
-  else { const n = Number(raw); if (!isFinite(n)) return null; v = Math.max(0, Math.floor(n)); }
+  else { const n = Number(raw); if (!isFinite(n)) return null; v = cap ? Math.max(0, Math.floor(n)) : Math.floor(n); } // 한 가지 점수는 0보다 작아도 그대로 (두 가지 점수 계산에만 0 이상 필요)
   return cap ? Math.min(v, cap) : v;
 }
 function timeText(t) {
@@ -1055,7 +1055,7 @@ export function mountGame(container, html, { onScore, onError, onSignal, rule } 
     if (e.source !== fr.contentWindow || !e.data || typeof e.data !== "object") return;
     if (e.data.type === "club-game-over") {
       const it = scoreItem(rule);
-      const raw = it.kind === "pt" ? Math.max(0, Number(e.data.score) || 0) : e.data.score; // 13차: 최하위 점수는 0점 (0보다 작으면 0으로)
+      const raw = it.kind === "pt" ? Number(e.data.score) || 0 : e.data.score;
       const v = toStore(raw, it, two ? SC.A : 0);
       const v2 = two ? toStore(e.data.score2, rule.two, SC.B) : null;
       onSignal && onSignal({ score: v, score2: v2, raw: e.data.score, raw2: e.data.score2, has2: e.data.score2 != null, sec: (performance.now() - t0) / 1000, first: score == null });
