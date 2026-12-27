@@ -1,5 +1,5 @@
 /* 관리자: 홈(상태·단계·할 일·입장 코드) · 검토 · 게임 · 개발자 · 홍보판 · 한줄평 · 데이터 */
-import { mailKey, $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, runText, catalogEntry, cardMedia, devHash, withVersion, verOf, verLog, ruleShort, rankOffFor, scoreItem, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV, ops, FEAT_DEFAULT, rankList, relTime, SEAT, mountLabCode, LAB_ROT, TAG, CONTROL, AUTO_PUB_END, autoPubOn, cleanName, devTag } from "./lib.js";
+import { mailKey, $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, runText, catalogEntry, cardMedia, devHash, ruleShort, rankOffFor, scoreItem, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV, ops, FEAT_DEFAULT, rankList, relTime, SEAT, mountLabCode, LAB_ROT, TAG, CONTROL, AUTO_PUB_END, autoPubOn, cleanName, devTag } from "./lib.js";
 const SITE_URL = "https://thfk-shell.github.io/project-showcase/2026/hybrid-game-portal/";
 /* 관리자 홈 '화면 바로가기': 주소를 외우지 않고 각 화면으로 (관리자 계정은 운영 화면도 바로 열려요) */
 const JUMPS = [
@@ -319,9 +319,6 @@ async function allGames() { const qs = await db.collection("portal_games").get()
 const entry = (g) => catalogEntry(g);
 // 공개 목록에 '만든 사람 표시'(학번을 줄인 값)를 넣는다: 발표회 날 자기 게임에는 별점을 못 남기게
 async function entryOf(g) { return catalogEntry({ ...g, devHash: g.devSn && g.devSn !== "00000" ? await devHash(g.devSn) : "" }); }
-/* 13차: 공개할 때마다 버전 +1. 공개 중이면 지금 공개본의 기록을, 공개를 멈췄던 게임이면 게임 문서에 남겨 둔 기록을 이어 간다 */
-const prevVer = (g) => C.S.catalog[g.id] || (g.verLog ? { ver: g.ver, log: g.verLog } : null);
-async function versioned(g, note) { const p = prevVer(g); return withVersion(await entryOf(g), p, note || (p ? g.changeNote : "첫 공개")); }
 async function syncDevHash(list) {
   try {
     const cat = C.S.catalog || {}, b = db.batch(); let n = 0;
@@ -343,13 +340,12 @@ async function publish(g) {
   b.set(db.doc("portal_media/" + g.id), { cover: md.cover, howto: md.howto || [] });
   putCardMedia(b, g.id, cm);
   b.set(db.doc("portal_files/" + g.id), { html });
-  b.update(db.doc("portal/catalog"), FP("games", g.id), await versioned(g));
-  b.update(db.doc("portal_games/" + g.id), { status: "live", publishedAt: TS(), reviewNote: "", changeNote: "" });
+  b.update(db.doc("portal/catalog"), FP("games", g.id), await entryOf(g));
+  b.update(db.doc("portal_games/" + g.id), { status: "live", publishedAt: TS(), reviewNote: "" });
   await b.commit();
 }
 async function unpublish(g) {
-  const b = db.batch(), cur = C.S.catalog[g.id];
-  if (cur) b.update(db.doc("portal_games/" + g.id), { ver: verOf(cur), verLog: verLog(cur) }); // 다시 공개할 때 버전 기록을 이어 가려고
+  const b = db.batch();
   b.update(db.doc("portal/catalog"), FP("games", g.id), DEL());
   b.update(db.doc("portal_games/" + g.id), { status: "hidden" });
   await b.commit();
@@ -360,7 +356,7 @@ async function republish(g) {
   const cm = await makeCardMedia(g.id, m.data());
   const b = db.batch();
   putCardMedia(b, g.id, cm);
-  b.update(db.doc("portal/catalog"), FP("games", g.id), await versioned(g, "다시 공개했어요"));
+  b.update(db.doc("portal/catalog"), FP("games", g.id), await entryOf(g));
   b.update(db.doc("portal_games/" + g.id), { status: "live" });
   await b.commit();
 }
@@ -368,7 +364,7 @@ function gameItem(g, acts) {
   const st = C.S.stats[g.id], a = avg(st);
   const badge = g.status === "live" ? '<span class="badge live">공개 중</span>' : g.status === "review" ? '<span class="badge review">검토 대기</span>' : g.status === "hidden" ? '<span class="badge hidden">공개 중지</span>' : g.status === "rejected" ? '<span class="badge rejected">보완 요청함</span>' : `<span class="badge draft">${g.publishedAt ? "공개 중 · 수정 중" : "작업 중"}</span>`;
   return `<li class="item">${safeImg(g.icon) ? `<img class="ii" src="${safeImg(g.icon)}" alt="" width="56" height="56">` : `<span class="ii-ph">${icon("image")}</span>`}
-    <div><h3>${esc(g.title)} ${badge}${g.isTest ? ' <span class="badge test">테스트</span>' : ""}</h3><p>${esc(g.devName)} (${esc(g.devSn)})${g.playTime ? " · " + esc(PLAY_TIME[g.playTime] || "") : ""} · ${esc(when(g.updatedAt))}${a ? ` · ★${a} (${st.count}명)` : ""}${g.hosts && g.hosts.length ? ` · 외부 주소 ${g.hosts.length}개` : ""}${C.S.catalog[g.id] ? ` · <span class="vchip">v${verOf(C.S.catalog[g.id])}</span>` : ""}</p>${g.changeNote && g.status !== "live" && C.S.catalog[g.id] ? `<p class="vnote-line">${icon("refresh")}고친 점: ${esc(g.changeNote)}</p>` : ""}</div>
+    <div><h3>${esc(g.title)} ${badge}${g.isTest ? ' <span class="badge test">테스트</span>' : ""}</h3><p>${esc(g.devName)} (${esc(g.devSn)})${g.playTime ? " · " + esc(PLAY_TIME[g.playTime] || "") : ""} · ${esc(when(g.updatedAt))}${a ? ` · ★${a} (${st.count}명)` : ""}${g.hosts && g.hosts.length ? ` · 외부 주소 ${g.hosts.length}개` : ""}</p></div>
     <div class="row-acts">${acts}</div></li>`;
 }
 
@@ -443,7 +439,7 @@ async function selfPubList(box) {
   box.innerHTML = `<div class="card panel selfpub"><h2>${icon("bell")}바로 공개된 게임 ${unseen ? `<span class="cnt">${unseen}</span>` : ""}</h2>
     <p>'바로 공개' 동안 개발자가 직접 공개한 기록이에요. 직접 해 보고 문제가 있으면 <b>이전 버전으로 되돌리기</b>를 눌러요. 처음 공개한 게임이면 공개를 멈춰요.</p>
     <ul class="list">${list.map((x) => { const live = C.S.catalog[x.id]; return `<li class="item${x.seen ? " seen" : ""}">${live && safeImg(live.icon) ? `<img class="ii" src="${safeImg(live.icon)}" alt="" width="48" height="48">` : `<span class="ii-ph">${icon("pad")}</span>`}
-      <div><h3>${esc(x.title || (live && live.title) || x.id)} ${x.seen ? '<span class="badge draft">확인함</span>' : '<span class="badge review">새로 공개됨</span>'}${x.rolled ? ' <span class="badge hidden">되돌림</span>' : ""}</h3><p>${esc(when(x.at))} · ${x.ver ? `<span class="vchip">v${x.ver}</span> ` : ""}${x.entry ? "수정본 공개 (이전 공개본 있음)" : "처음 공개"}${x.note && x.entry ? ` · 고친 점: ${esc(x.note)}` : ""}</p></div>
+      <div><h3>${esc(x.title || (live && live.title) || x.id)} ${x.seen ? '<span class="badge draft">확인함</span>' : '<span class="badge review">새로 공개됨</span>'}${x.rolled ? ' <span class="badge hidden">되돌림</span>' : ""}</h3><p>${esc(when(x.at))} · ${x.entry ? "수정본 공개 (이전 공개본 있음)" : "처음 공개"}</p></div>
       <div class="row-acts">${live ? `<a class="btn sm ghost" href="#/g/${encodeURIComponent(x.id)}" target="_blank" rel="noopener">${icon("eye")}게임 보기</a>` : ""}${x.seen ? "" : `<button class="btn sm" data-seen="${esc(x.id)}">${icon("check")}확인했어요</button>`}${x.rolled ? "" : `<button class="btn sm danger" data-roll="${esc(x.id)}">${icon("history")}${x.entry ? "이전 버전으로 되돌리기" : "공개 멈추기"}</button>`}</div></li>`; }).join("")}</ul></div>`;
   box.onclick = async (e) => {
     const sn = e.target.closest("[data-seen]"), rb = e.target.closest("[data-roll]");
@@ -466,9 +462,7 @@ async function rollback(x) {
     const pm = await db.doc("portal_prevMedia/" + gid).get(), md = pm.exists ? pm.data() : null;
     b.set(db.doc("portal_files/" + gid), { html: x.html });
     if (md && md.cover) { b.set(db.doc("portal_media/" + gid), { cover: md.cover, howto: md.howto || [] }); putCardMedia(b, gid, await cardMedia(md)); }
-    // 되돌리기도 새 버전으로 남긴다 (번호가 거꾸로 가면 랭킹의 버전 표시가 헷갈리니까)
-    const cur = C.S.catalog[gid], back = withVersion({ ...x.entry }, cur || x.entry, `v${verOf(x.entry)} 내용으로 되돌렸어요`);
-    b.update(db.doc("portal/catalog"), FP("games", gid), back);
+    b.update(db.doc("portal/catalog"), FP("games", gid), x.entry);
     b.update(db.doc("portal_games/" + gid), { status: "draft", reviewNote: note });
   }
   b.update(db.doc("portal_prev/" + gid), { seen: true, rolled: true });

@@ -2,7 +2,7 @@
 import {
   $, $$, esc, safeImg, icon, LIMITS, MENU_URL, PLAY_TIMES, nf, when, relTime, starRow, avatarHtml, avg, ms, countUp,
   toast, openDialog, confirmBox, copyText, busy, db, auth, TS, media, readGameFile, scanHtml, mountGame, scoreText,
-  scoreItem, ruleSteps, SCORE_UNITS, sigHash, catalogEntry, cardMedia, devHash, autoPubOn, AUTO_PUB_END, withVersion, verOf,
+  scoreItem, ruleSteps, SCORE_UNITS, sigHash, catalogEntry, cardMedia, devHash, autoPubOn, AUTO_PUB_END,
   AV_PARTS, AV_RE, avKey, avParts, randomAvatar, hasBad, BAD_MSG, nickErr, stickySide, CONTROL, devTag, cleanName, devBadge
 } from "./lib.js";
 
@@ -318,9 +318,6 @@ async function editorView(c, gid) {
     <aside class="editor-side">
       <div class="card panel"><h2>${icon("eye")}미리 해 보기</h2><p>올린 파일로 끝까지 플레이해서 <b>점수 신호 확인 ✓</b>를 받아요. 이게 있어야 ${autoPub(c) ? "공개" : "검토 요청"}할 수 있어요. 기록은 남지 않아요.</p><div data-sig></div><button type="button" class="btn soft" data-preview>${icon("play")}미리 해 보기</button></div>
       <div class="card panel"><h2>${icon("check")}저장</h2><div data-check></div>
-        ${!c.locked && c.S.catalog[E.gid] ? `<label class="field vnote"><span class="lbl">${icon("refresh")}무엇을 고쳤나요? <small>공개 중인 게임 · 지금 v${verOf(c.S.catalog[E.gid])} → 다음 v${verOf(c.S.catalog[E.gid]) + 1}</small></span>
-          <input class="input" name="changeNote" maxlength="${LIMITS.verNote}" placeholder="예: 점프가 더 잘 되게 고쳤어요" value="${esc((E.g && E.g.status !== "live" && E.g.changeNote) || "")}" autocomplete="off">
-          <small class="hint">게임 페이지 '업데이트 기록'에 모두에게 보여요. 랭킹·한줄평에는 몇 번째 버전에서 플레이했는지 표시돼요.</small></label>` : ""}
         ${c.locked ? "" : `<button type="button" class="btn" data-save="draft">${icon("download")}임시 저장</button><button type="button" class="btn primary" data-save="review">${icon("upload")}${autoPub(c) ? "공개하기" : "검토 요청"}</button>`}
         ${!c.locked && autoPub(c) ? `<p class="note">${icon("info")}<span>지금은 <b>바로 공개</b> 기간이에요(12월 27일 일요일까지). 누르면 기획자 검토 없이 바로 공개되고, 기획자에게 알림이 가요. 마감이 지나면 이 버튼이 '검토 요청'으로 바뀌어요.</span></p>` : ""}
         ${c.isAdmin ? `<label class="check"><input type="checkbox" name="isTest" ${g.isTest ? "checked" : ""}><span>테스트 게임 (무작위·홍보판·전광판에서 빠짐)</span></label>` : ""}
@@ -399,8 +396,7 @@ function collect(f) {
   return {
     title: f.title.value.trim().slice(0, LIMITS.title), tagline: f.tagline.value.trim().slice(0, LIMITS.tagline), desc: f.desc.value.trim().slice(0, LIMITS.desc),
     devName: (E.devName || "").slice(0, LIMITS.devName), howto: f.howto.value.trim().slice(0, LIMITS.howto), playTime: pick("[data-time]", ""), keys: f.keys.value.trim().slice(0, LIMITS.keys),
-    scoreRule: readRule(f), consent: true, _sound: !!(f.sound && f.sound.checked),
-    ...(f.changeNote ? { changeNote: f.changeNote.value.replace(/\s+/g, " ").trim().slice(0, LIMITS.verNote) } : {})
+    scoreRule: readRule(f), consent: true, _sound: !!(f.sound && f.sound.checked)
   };
 }
 const REQ = { sound: "소리 확인", devName: "프로필", title: "게임 제목", playTime: "한 판 시간", keys: "조작 방법", howto: "플레이 방법", shots: "플레이 화면", icon: "아이콘", cover: "대표 이미지", html: "게임 파일" };
@@ -445,9 +441,6 @@ async function save(c, f, kind, btn) {
     if (!v.title) f.title.focus(); return;
   }
   const badAt = [["title", v.title], ["tagline", v.tagline], ["desc", v.desc], ["keys", v.keys], ["howto", v.howto]].find(([, t]) => hasBad(t)) || (E.shots.some((x) => hasBad(x.caption)) ? ["cap"] : null);
-  // 13차: 공개 중인 게임을 다시 공개(검토 요청)할 때는 고친 내용을 꼭 적는다 (업데이트 기록에 보여요)
-  if (kind === "review" && f.changeNote && !v.changeNote) { toast("'무엇을 고쳤나요?' 칸에 고친 내용을 한 줄로 적어 주세요", true); f.changeNote.classList.add("bad"); f.changeNote.focus(); return; }
-  if (v.changeNote && hasBad(v.changeNote)) { toast(BAD_MSG, true); f.changeNote.classList.add("bad"); f.changeNote.focus(); return; }
   if (badAt) { toast(BAD_MSG, true); const el = badAt[0] === "cap" ? $("[data-cap]", f) : f[badAt[0]]; if (el) { el.classList.add("bad"); el.focus(); } return; }
   if (kind === "review" && !v.consent && !(await confirmBox("외부 공개에 동의하지 않았어요", "그래도 검토 요청할까요? 발표회 뒤 전체 공개 때 이 게임은 목록에서 빠져요.", { ok: "그대로 요청" }))) return;
   const total = (E.cover || "").length + E.shots.reduce((n, s) => n + s.img.length, 0);
@@ -577,7 +570,7 @@ function drawSig(f, extra) {
 }
 /* ---------- 바로 공개 (관리자가 '바로 공개'를 켰을 때) ---------- */
 async function selfPublish(c, doc) {
-  const gid = E.gid, wasLive = !!c.S.catalog[gid], entry = withVersion(catalogEntry({ ...doc, devHash: await devHash(c.mySn) }), c.S.catalog[gid] || null, wasLive ? doc.changeNote : "첫 공개");
+  const gid = E.gid, wasLive = !!c.S.catalog[gid];
   const cm = await cardMedia({ cover: E.cover, howto: E.shots.map((s) => s.img) });
   let prevHtml = "", prevMedia = null, prevEntry = null;
   if (wasLive) {
@@ -585,13 +578,13 @@ async function selfPublish(c, doc) {
     prevEntry = c.S.catalog[gid] || null;
   }
   const b = db.batch(), FP = (...a) => new firebase.firestore.FieldPath(...a);
-  b.set(db.doc("portal_prev/" + gid), { title: doc.title, html: prevHtml, entry: prevEntry, at: TS(), seen: false, by: c.uid, ver: entry.ver, note: entry.log[entry.log.length - 1].note });
+  b.set(db.doc("portal_prev/" + gid), { title: doc.title, html: prevHtml, entry: prevEntry, at: TS(), seen: false, by: c.uid });
   if (prevMedia) b.set(db.doc("portal_prevMedia/" + gid), { cover: prevMedia.cover || "", howto: prevMedia.howto || [] });
   b.set(db.doc("portal_media/" + gid), { cover: E.cover, howto: E.shots.map((s) => s.img) });
   b.set(db.doc("portal_thumbs/" + gid), { img: cm.thumb });
   b.set(db.doc("portal_peeks/" + gid), { shots: cm.shots });
   b.set(db.doc("portal_files/" + gid), { html: E.html });
-  b.update(db.doc("portal/catalog"), FP("games", gid), entry, "lastPub", gid);
+  b.update(db.doc("portal/catalog"), FP("games", gid), catalogEntry({ ...doc, devHash: await devHash(c.mySn) }), "lastPub", gid);
   b.update(db.doc("portal_games/" + gid), { status: "live", publishedAt: TS() });
   await b.commit();
 }

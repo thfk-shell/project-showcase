@@ -12,7 +12,7 @@ export const SCHOOL_RE = /^s26_(\d{5})@ssh\.hs\.kr$/i;
 export const MENU_URL = "https://claude.ai/artifact/ENNq4MeHZkCMjbH8D9xNTt";
 export const AD_SECONDS = 3;
 export const IDLE_MS = 3 * 60 * 1000;
-export const LIMITS = { title: 30, tagline: 60, desc: 1000, howto: 400, caption: 40, devName: 12, review: 100, nick: 8, keys: 150, lockMessage: 200, rulesText: 400, bio: 100, reply: 200, note: 100, notes: 5, welcome: 40, welcomeSub: 120, verNote: 60 };
+export const LIMITS = { title: 30, tagline: 60, desc: 1000, howto: 400, caption: 40, devName: 12, review: 100, nick: 8, keys: 150, lockMessage: 200, rulesText: 400, bio: 100, reply: 200, note: 100, notes: 5, welcome: 40, welcomeSub: 120 };
 export const BUDGET = { icon: 40000, cover: 300000, shot: 160000, ad: 150000, html: 900 * 1024, avatar: 30000, thumb: 45000, peek: 24000 };
 /* 한 판에 걸리는 시간 (카드의 시계 배지) */
 export const PLAY_TIMES = [["1", "1분 이내"], ["2", "약 2분"], ["3", "약 3분"], ["5", "약 5분"], ["7", "약 7분"], ["10", "10분 이상"]];
@@ -490,26 +490,20 @@ export const api = {
       .onSnapshot((qs) => cb(qs.docs.map((x) => ({ id: x.id, ...x.data() })).sort((a, b) => ms(b.at) - ms(a.at))), onErr);
   },
   reply(rid, text) { return d("portal_reviews/" + rid).update({ reply: text ? { text, at: TS() } : null }); },
-  async startPlay(gid, ver) {
-    const u = await api.ensureAnon(), pid = uid(), base = { gid, uid: u, at: TS(), score: null, ended: false, endedAt: null };
-    // 13차: 몇 번째 버전을 플레이했는지 함께 남긴다 (13차 규칙 게시 전이면 버전 없이)
-    if (ver && !NO_VER) { try { await d("portal_plays/" + pid).set({ ...base, ver }); } catch (e) { if (!(e && e.code === "permission-denied")) throw e; NO_VER = true; await d("portal_plays/" + pid).set(base); } }
-    else await d("portal_plays/" + pid).set(base);
+  async startPlay(gid) {
+    const u = await api.ensureAnon(), pid = uid();
+    await d("portal_plays/" + pid).set({ gid, uid: u, at: TS(), score: null, ended: false, endedAt: null });
     // 플레이 수(개발자 화면용)는 실패해도 플레이에는 영향을 주지 않는다
     d("portal_counts/" + gid).set({ plays: firebase.firestore.FieldValue.increment(1) }, { merge: true }).catch(() => {});
     return pid;
   },
   endPlay(pid, score, score2) { return d("portal_plays/" + pid).update({ score: score == null ? null : score, ...(score2 !== undefined ? { score2 } : {}), ended: true, endedAt: TS() }); },
   /* 별점 + 통계: 트랜잭션으로 동시에 올려도 합계가 어긋나지 않게 */
-  async review({ pid, gid, stars, text, nick, score, rule, tags, dev, ver }) {
-    if (ver && !NO_VER) {
-      try { return await api._review({ pid, gid, stars, text, nick, score, rule, tags, dev, ver }); }
-      catch (e) { if (!(e && e.code === "permission-denied")) throw e; NO_VER = true; } // 13차 규칙 게시 전: 버전 없이
-    }
+  async review({ pid, gid, stars, text, nick, score, rule, tags, dev }) {
     try { return await api._review({ pid, gid, stars, text, nick, score, rule, tags, dev }); }
     catch (e) { if (e && e.code === "permission-denied" && tags) return api._review({ pid, gid, stars, text, nick, score, rule }); throw e; } // 5차 규칙 게시 전
   },
-  async _review({ pid, gid, stars, text, nick, score, rule, tags, dev, ver }) {
+  async _review({ pid, gid, stars, text, nick, score, rule, tags, dev }) {
     const u = auth.currentUser.uid, sRef = d("portal/stats"), rRef = d("portal_reviews/" + pid);
     let isRecord = false;
     await db.runTransaction(async (tx) => {
@@ -520,7 +514,7 @@ export const api = {
       isRecord = better;
       const sk = "s" + stars;
       const n = { ...o, sum: o.sum + stars, count: o.count + 1, best: better ? score : o.best, bestNick: better ? nick : o.bestNick, [sk]: (o[sk] || 0) + 1 };
-      tx.set(rRef, { gid, uid: u, stars, text, nick, hidden: false, at: TS(), ...(tags ? { tags } : {}), ...(dev ? { dev: true } : {}), ...(ver ? { ver } : {}) });
+      tx.set(rRef, { gid, uid: u, stars, text, nick, hidden: false, at: TS(), ...(tags ? { tags } : {}), ...(dev ? { dev: true } : {}) });
       tx.update(sRef, { [gid]: n, last: pid });
     });
     return { isRecord };
@@ -666,8 +660,8 @@ export function tiedTop(top, rule) {
 export const RANK_TIE_MSG = "1·2·3등 기록이 모두 똑같아서 이 게임은 랭킹이 저절로 꺼졌어요.";
 /* 12차: 개발자 강조 표시 (게임 카드·상세·답글·한줄평·랭킹 어디서나 같은 모양) */
 export const devBadge = (small) => `<span class="dev-badge${small ? " sm" : ""}" title="이 포털에 게임을 올린 동아리 개발자"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.3 6.2 6.2 2.3-6.2 2.3L12 19.5l-2.3-6.2L3.5 11l6.2-2.3z"/></svg>개발자</span>`;
-export function rankRows(top, rule, { mine = "", verChip = false } = {}) {
-  return top.map((x) => `<li class="rk-row r${x.rank <= 3 ? x.rank : ""}${x.id === mine ? " me" : ""}${x.dev ? " is-dev" : ""}"><span class="rk-n num" aria-label="${x.rank}등">${x.rank <= 3 ? icon("medal") : ""}<b>${x.rank}</b></span><span class="rk-nick"><span class="rk-nm">${esc(x.nick || "익명")}</span>${x.dev ? devBadge(true) : ""}${verChip ? `<span class="vchip" title="v${x.ver || 1}에서 플레이">v${x.ver || 1}</span>` : ""}</span><span class="rk-score num">${esc(runText(x, rule))}</span><span class="rk-when">${esc(relTime(x.at))}</span></li>`).join("");
+export function rankRows(top, rule, { mine = "" } = {}) {
+  return top.map((x) => `<li class="rk-row r${x.rank <= 3 ? x.rank : ""}${x.id === mine ? " me" : ""}${x.dev ? " is-dev" : ""}"><span class="rk-n num" aria-label="${x.rank}등">${x.rank <= 3 ? icon("medal") : ""}<b>${x.rank}</b></span><span class="rk-nick"><span class="rk-nm">${esc(x.nick || "익명")}</span>${x.dev ? devBadge(true) : ""}</span><span class="rk-score num">${esc(runText(x, rule))}</span><span class="rk-when">${esc(relTime(x.at))}</span></li>`).join("");
 }
 export function elapsedMin(ts) { const t = ms(ts); return t ? Math.max(0, Math.floor((Date.now() - t) / 60000)) : 0; }
 export const ops = {
@@ -743,10 +737,9 @@ export const ops = {
   watchRuns(gid, rule, n, cb, onErr) {
     return ops.runsQuery(gid, rule, n).onSnapshot((qs) => cb(qs.docs.map((x) => ({ id: x.id, ...x.data() })), qs), onErr || (() => {}));
   },
-  async addRun(gid, pid, { score, score2, rule, who, seat, nick, dev, ver }) {
+  addRun(gid, pid, { score, score2, rule, who, seat, nick, dev }) {
     const d = { score, nick: nick || "", who: who || "", seat: seat || 0, uid: auth.currentUser.uid, at: TS(), ...(dev ? { dev: true } : {}) };
     if (rule && rule.two) { d.score2 = score2 == null ? null : score2; d.rk = rankKey(score, score2, rule); }
-    if (ver && !NO_VER) { try { return await ops.runsRef(gid).doc(pid).set({ ...d, ver }); } catch (e) { if (!(e && e.code === "permission-denied")) throw e; NO_VER = true; } }
     return ops.runsRef(gid).doc(pid).set(d);
   },
   runNick(gid, pid, nick) { return ops.runsRef(gid).doc(pid).update({ nick }); },
@@ -962,21 +955,6 @@ export const media = {
 /* ---------- 게임 파일 검사 ---------- */
 /* 공개 목록(catalog)에 들어가는 게임 정보 (관리자 공개·개발자 바로 공개 공용) */
 export function catalogEntry(g) { return { title: g.title, tagline: g.tagline || "", desc: g.desc || "", howto: g.howto || "", captions: g.captions || [], scoreRule: g.scoreRule, icon: g.icon, devName: g.devName, devUid: g.devUid || "", playTime: g.playTime || "", keys: g.keys || "", controls: g.keys ? [] : (g.controls || []).filter((k) => CONTROL[k]).slice(0, 12), isTest: !!g.isTest, ...(g.devHash ? { devHash: g.devHash } : {}) }; }
-/* ---------- 13차: 게임 버전과 업데이트 기록 ----------
-   공개(바로 공개·관리자 승인·되돌리기)할 때마다 버전 번호가 1씩 올라간다. 기록은 공개 목록(catalog) 안에 최근 12개까지.
-   예전에 공개된 게임(버전 없음)은 v1로 본다 */
-let NO_VER = false; // 13차 규칙 게시 전이면 플레이·랭킹·한줄평에 버전을 넣지 못한다 → 한 번 막히면 이번 접속 동안은 빼고 보낸다
-export const verOf = (g) => (g && g.ver | 0) || 1;
-export function verLog(g) {
-  if (!g) return [];
-  if (Array.isArray(g.log) && g.log.length) return g.log.filter((x) => x && x.v).map((x) => ({ v: x.v | 0, at: x.at || 0, note: String(x.note || "") }));
-  return [{ v: verOf(g), at: g.verAt || 0, note: verOf(g) === 1 ? "첫 공개" : "" }];
-}
-export function withVersion(entry, prev, note) {
-  const log0 = prev ? verLog(prev) : [], v = Math.max(0, ...log0.map((x) => x.v)) + 1, at = Date.now();
-  const n = String(note || "").replace(/\s+/g, " ").trim().slice(0, LIMITS.verNote) || (v === 1 ? "첫 공개" : "내용을 고쳤어요");
-  return { ...entry, ver: v, verAt: at, log: [...log0, { v, at, note: n }].slice(-12) };
-}
 /* 만든 사람 표시: 학번을 그대로 두지 않고 짧은 해시로만 (발표회 날 자기 게임에 별점을 남기지 못하게) */
 export async function devHash(sn) {
   try {
