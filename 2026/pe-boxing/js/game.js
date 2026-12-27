@@ -1191,10 +1191,16 @@ async function startCamera() {
       throw new Error(location.protocol === 'file:' ? '파일로 열면 카메라를 못 써요. https:// 주소에서 열어 주세요.' : '이 주소에서는 카메라를 쓸 수 없어요. https:// 주소에서 크롬이나 사파리로 열어 주세요.');
     if (!video.srcObject) {
       let st; const port = window.innerHeight > window.innerWidth;
-      // 60fps를 요청하면 셔터가 빨라져 주먹 잔상(흐림)이 줄어든다. 못 주면 30fps로 그대로 동작
-      try { st = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: port ? 720 : 1280 }, height: { ideal: port ? 1280 : 720 }, frameRate: { ideal: 60, min: 24 } } }); }
-      catch (e) { let framed = false; try { framed = window.self !== window.top; } catch (x) { framed = true; } if (framed) throw new Error('미리보기 화면 안에서는 카메라가 막혀 있어요. 게임 주소를 브라우저에서 직접 열어 주세요.'); if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) throw new Error('카메라 권한이 거절됐어요. 주소창 왼쪽 아이콘 → 권한 → 카메라 허용 후 다시 시도하세요.'); throw new Error('카메라를 켜지 못했어요: ' + (e && e.message || e)); }
-      applyShutter(st);
+      // 60fps를 요청하면 셔터가 빨라져 주먹 잔상(흐림)이 줄어든다. 기기가 못 주면 조건을 낮춰 다시 시도
+      const tries = [
+        { facingMode: 'user', width: { ideal: port ? 720 : 1280 }, height: { ideal: port ? 1280 : 720 }, frameRate: { ideal: 60 } },
+        { facingMode: 'user', width: { ideal: port ? 720 : 1280 }, height: { ideal: port ? 1280 : 720 } },
+        { facingMode: 'user' }, true
+      ];
+      let err = null;
+      for (const v of tries) { try { st = await navigator.mediaDevices.getUserMedia({ audio: false, video: v }); break; } catch (e) { err = e; if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError' || e.name === 'NotFoundError')) break; } }
+      if (!st) { const e = err; let framed = false; try { framed = window.self !== window.top; } catch (x) { framed = true; } if (framed) throw new Error('미리보기 화면 안에서는 카메라가 막혀 있어요. 게임 주소를 브라우저에서 직접 열어 주세요.'); if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) throw new Error('카메라 권한이 거절됐어요. 주소창 왼쪽 아이콘 → 권한 → 카메라 허용 후 다시 시도하세요.'); if (e && e.name === 'NotReadableError') throw new Error('다른 앱이나 탭이 카메라를 쓰고 있어요. 카메라 앱·영상통화·다른 탭을 닫고 다시 시도하세요.'); throw new Error('카메라를 켜지 못했어요: ' + (e && (e.message || e.name) || e)); }
+      await applyShutter(st);
       video.srcObject = st; video.muted = true; video.setAttribute('playsinline', '');
       await video.play().catch(() => {});
       const t0 = performance.now(); while (!video.videoWidth && performance.now() - t0 < 5000) await new Promise(r => setTimeout(r, 50));
@@ -1203,6 +1209,17 @@ async function startCamera() {
     await PE.load(setProg);
     wake(); startSession();
   } catch (e) { $('loadErrMsg').textContent = e && e.message || String(e); $('loadErr').classList.add('on'); setProg('문제가 생겼어요', 0); }
+}
+// '빠른 셔터' 설정: 지원하는 기기에서만 노출 시간을 짧게. 실패해도 게임은 그대로 진행
+async function applyShutter(st) {
+  if (!S.shutter || !st) return;
+  try {
+    const tr = st.getVideoTracks()[0]; if (!tr || !tr.getCapabilities) return;
+    const c = tr.getCapabilities() || {};
+    if (!c.exposureMode || !c.exposureMode.includes('manual') || !c.exposureTime) return;
+    const et = clamp(50, c.exposureTime.min || 1, c.exposureTime.max || 50);
+    await tr.applyConstraints({ advanced: [{ exposureMode: 'manual', exposureTime: et }] });
+  } catch (e) { /* 지원 안 함: 무시 */ }
 }
 function setProg(msg, p) { $('loadMsg').textContent = msg; $('loadBar').style.width = Math.round(p * 100) + '%'; }
 async function wake() { try { if ('wakeLock' in navigator) { G.wl = await navigator.wakeLock.request('screen'); G.wl.addEventListener('release', () => { G.wl = null; }); } } catch (e) { G.wl = null; } }
