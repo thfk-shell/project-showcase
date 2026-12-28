@@ -81,9 +81,10 @@ export function stickySide(el, gap = 16) {
 }
 export const BAD_MSG = "비속어와 욕설은 사용하면 안 돼요. 다른 말로 바꿔 주세요.";
 export const PLAY_TIME = Object.fromEntries(PLAY_TIMES);
-/* 서버에 남아 있는 예전 이용 규칙에서 칸별 선물 줄은 보여 주지 않는다 (도장판이 학교 것으로 바뀜) */
+/* 간식은 학번 체크판 기준 1·3·5번째 방문. 서버에 남은 예전 "도장판 N칸" 줄은 이 문장으로 바꿔 보여 준다 */
+export const SNACK_RULE = "1·3·5번째 방문이면 간식! 뒷문에서 받은 교환권을 앞문에서 바꿔 가세요";
 export const oldStampLine = (s) => /도장/.test(s) && /간식|키캡|선물/.test(s) && /\d\s*(칸|번째)/.test(s);
-export const DEFAULT_RULES = "이어폰·헤드셋을 쓰고 게임을 하나 골라 한 판 플레이해요\n다 하면 별점과 짧은 평가를 꼭 남겨 주세요\n나갈 때는 앞문으로 나가 주세요";
+export const DEFAULT_RULES = "이어폰·헤드셋을 쓰고 게임을 하나 골라 한 판 플레이해요\n다 하면 별점과 짧은 평가를 꼭 남겨 주세요\n나갈 때는 앞문으로 나가 주세요\n" + SNACK_RULE;
 
 /* ---------- 화면 도우미 ---------- */
 export const $ = (s, r = document) => r.querySelector(s);

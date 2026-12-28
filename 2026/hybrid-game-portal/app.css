@@ -2386,3 +2386,33 @@ img, video, iframe { max-width: 100%; }
 .nw-sec ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 .nw-new { font-size: .72rem; font-weight: 700; color: #fff; background: #e5484d; border-radius: 99px; padding: 1px 8px; }
 .np-news .np-ic { width: 40px; height: 40px; display: grid; place-items: center; font-size: 22px; flex: none; }
+/* 15차 인쇄물: 간식 교환권 · 앞문 바깥 안내 · 부원용 한 장 */
+.ck-gift { font-size: inherit !important; color: #c2255c; }
+.sg-out { justify-items: center; text-align: center; align-content: space-between; }
+.so-t { font-size: 34mm; line-height: 1.05; letter-spacing: -.05em; color: #1c1932; font-weight: 900; }
+.so-ar { width: 150mm; fill: var(--sg); }
+.so-b { font-size: 19mm; line-height: 1.1; letter-spacing: -.05em; color: #1c1932; font-weight: 900; white-space: nowrap; }
+.so-b em { font-style: normal; color: var(--sg); }
+.tks { height: 297mm; padding: 8.5mm 7.5mm; display: grid; grid-template-columns: repeat(3, 65mm); grid-template-rows: repeat(7, 40mm); color: #1c1932; }
+.tk { display: grid; align-content: center; justify-items: center; gap: 1.2mm; border: .3mm dashed #a49dc0; margin: 0 -.3mm -.3mm 0; text-align: center; }
+.tk small { font-size: 3mm; font-weight: 700; color: #6d4aff; }
+.tk b { font-size: 8.6mm; line-height: 1.1; letter-spacing: -.04em; font-weight: 900; }
+.tk span { font-size: 3.9mm; font-weight: 700; color: #4a4563; }
+.tk em { font-style: normal; color: #e2507a; font-weight: 900; }
+.sf { height: 297mm; box-sizing: border-box; padding: 11mm 14mm; display: flex; flex-direction: column; gap: 4mm; color: #1c1932; word-break: keep-all; }
+.sf-h { display: flex; justify-content: space-between; align-items: center; }
+.sf-h b { display: block; font-size: 13mm; line-height: 1.1; letter-spacing: -.04em; font-weight: 900; }
+.sf-h small { font-size: 4.6mm; font-weight: 600; color: #5a5674; }
+.sf-h .logo-mark { width: 13mm; height: 13mm; border-radius: 3.6mm; }
+.sf h3 { margin: 1mm 0 -2mm; font-size: 6.4mm; font-weight: 900; }
+.sf-t { width: 100%; border-collapse: collapse; }
+.sf-t th, .sf-t td { border: .35mm solid #bdb7d3; padding: 2.6mm 4mm; text-align: left; vertical-align: middle; }
+.sf-t th { width: 44mm; background: #f1edff; color: #3d2bb0; font-size: 6.6mm; font-weight: 900; }
+.sf-t th small { display: block; font-size: 4.8mm; font-weight: 800; color: #1c1932; }
+.sf-t td b { display: block; font-size: 6.2mm; font-weight: 900; }
+.sf-t td small { font-size: 4.6mm; font-weight: 600; color: #4a4563; }
+.sf-r th { width: 28mm; font-size: 5.8mm; }
+.sf-r td { font-size: 4.8mm; line-height: 1.4; font-weight: 600; }
+.sf-g { border: .7mm solid #e2507a; border-radius: 4mm; padding: 4mm 5mm; font-size: 4.8mm; line-height: 1.45; font-weight: 600; }
+.sf-g b { display: block; font-size: 6.2mm; font-weight: 900; color: #c2255c; margin-bottom: 1mm; }
+.sf-g.q { border-color: #bdb7d3; } .sf-g.q b { color: #1c1932; }

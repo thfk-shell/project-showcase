@@ -1,6 +1,6 @@
 /* 게임 포털 본체: 시작 · 길 안내(해시 주소) · 입장 · 홈 · 게임 상세 · 개발자 프로필 · 알림 · 플레이 · 별점 */
 import {
-  $, $$, esc, safeImg, icon, LOGO_MARK, AD_SECONDS, IDLE_MS, LIMITS, DEFAULT_RULES, oldStampLine, MENU_URL, PLAY_TIME,
+  $, $$, esc, safeImg, icon, LOGO_MARK, AD_SECONDS, IDLE_MS, LIMITS, DEFAULT_RULES, SNACK_RULE, oldStampLine, MENU_URL, PLAY_TIME,
   avg, nf, nf1x, scoreText, runText, ruleSteps, ruleShort, scoreItem, rankOffFor, tiedTop, RANK_TIE_MSG, shuffle, reduced, coarse, toast, openDialog, confirmBox, busy, copyText,
   initFirebase, api, auth, mountGame, when, relTime, starRow, avatarHtml, swap, revealOnScroll, countUp, ms, verOf, verLog, hasUpdates, VER_KIND,
   ops, FEAT_DEFAULT, whoKey, mySeat, rankList, rankRows, CONTROL, REVIEW_TAGS, TAG, hasBad, BAD_MSG, nickErr, stickySide,
@@ -788,7 +788,7 @@ function showNotice(force) {
   if (parse().a !== "" || $(".notice")) return;
   const m = mode();
   let n = null;
-  if (m === "lab" && (force || !signedDev())) n = { tone: "violet", ic: "book", k: "컴퓨터실 안내", h: "컴퓨터실 이용 규칙", lines: String((S.cfg && S.cfg.rulesText) || DEFAULT_RULES).split("\n").map((s) => s.trim()).filter((s) => s && !oldStampLine(s)).slice(0, 5) };
+  if (m === "lab" && (force || !signedDev())) n = { tone: "violet", ic: "book", k: "컴퓨터실 안내", h: "컴퓨터실 이용 규칙", lines: String((S.cfg && S.cfg.rulesText) || DEFAULT_RULES).split("\n").map((s) => s.trim()).filter(Boolean).map((s) => oldStampLine(s) ? SNACK_RULE : s).slice(0, 5) };
   else if (m === "dev" && !isDev() && !isAdmin()) n = { tone: "yellow", ic: "megaphone", k: "발표회 안내", h: "지금은 구경만 할 수 있어요", lines: [(S.cfg && S.cfg.lockMessage) || "발표회 날 컴퓨터실에 와서 플레이해 주세요!"] };
   if (!n) return;
   const sig = n.h + "|" + n.lines.join("|");
@@ -1513,7 +1513,7 @@ function byeScreen(done, seat) {
     <h2>${g ? "수고했어요!" : "다음에 또 와요!"}</h2>
     ${g ? `<p class="bye-big"><b>앞문</b>으로 나가 주세요</p>
       <p class="bye-g"><img src="${safeImg(g.icon)}" alt="" width="40" height="40"><span><b>${esc(g.title)}</b>${done.rank ? ` · <span class="chip c-rank">${icon("medal")}${done.rank}등</span>` : ""}</span></p>
-      <p class="bye-sub">헤드셋은 제자리에 놓아 주세요. 한 판 더 하고 싶으면 뒷문 줄에 다시 서 주세요.</p>` : `<p class="bye-sub">게임을 하고 싶으면 아무 빈자리에서 다시 입장해 주세요.</p>`}
+      <p class="bye-sub"><b>간식 교환권</b>이 있으면 앞문에서 간식으로 바꿔 가세요!<br>헤드셋은 제자리에 놓아 주세요. 한 판 더 하고 싶으면 뒷문 줄에 다시 서 주세요.</p>` : `<p class="bye-sub">게임을 하고 싶으면 아무 빈자리에서 다시 입장해 주세요.</p>`}
     <p class="bye-photo">${icon("camera")}<span>뒤쪽 <b>25·26번 사진관</b>에서 네 컷 스티커 사진도 찍어 가세요!</span></p>
     <button class="btn primary big bye-ok" data-ok disabled aria-disabled="true"><span>확인</span><i class="bye-lock" aria-hidden="true"></i></button>
     <p class="bye-count" aria-live="off"><b class="num" data-left>${BYE.life}</b>초 뒤에 사라져요</p></div>`;
