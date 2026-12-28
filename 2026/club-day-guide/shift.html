@@ -66,7 +66,7 @@ td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;font-s
 (function () {
   var CFG = { apiKey: "AIzaSyDYmxDbV_gnjuF41plOT4C2rFoviNsJhQI", authDomain: "hybrid-club-2026.firebaseapp.com", projectId: "hybrid-club-2026" };
   var EMU = /[?&]emu=1/.test(location.search);
-  var TIMES = [{ id: "front", t: "앞타임", s: "5교시 12:50 ~ 13:35", goal: "6 ~ 7명" }, { id: "back", t: "뒷타임", s: "6교시 13:45 ~ 14:30", goal: "나머지 11 ~ 12명" }];
+  var TIMES = [{ id: "front", t: "앞타임", s: "2교시", goal: "6 ~ 7명" }, { id: "back", t: "뒷타임", s: "3교시", goal: "나머지 11 ~ 12명" }];
   // 목표 인원: [최소, 최대] (최대 0 = 제한 없음)
   var ROLES = [
     { id: "rear", t: "뒷문 도장", c: "#0fa391", i: "🔖", need: { front: [1, 1], back: [1, 1] }, d: "학번 확인 · 체크판 · 도장" },
