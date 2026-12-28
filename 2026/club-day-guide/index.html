@@ -4,270 +4,205 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>발표회 운영 안내 · 하이브리드 동아리</title>
-<meta name="description" content="12월 30일 하이브리드 동아리 발표회 운영 안내. 하루 순서, 관람객 입장 방법, 학번 체크판, 4교시 준비, 컴퓨터 세팅 방법을 발표 자료처럼 한 장씩 설명해요.">
+<meta name="description" content="12월 30일 하이브리드 동아리 발표회 운영 안내. 내 역할, 4교시 준비, 컴퓨터 세팅, 학번 체크판, 이럴 땐.">
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 :root{--bg:#f6f4ff;--card:#fff;--ink:#1f1b3a;--sub:#5f5a80;--line:#e6e1f7;--vi:#5b3fe0;--viS:#efeaff;--pink:#e2448d;--pinkS:#fde8f2;--teal:#0fa391;--tealS:#e1f6f2;--amb:#d88a0b;--ambS:#fff3dc;--grn:#17a34a;--grnS:#e3f7ea;--red:#e5484d;--redS:#fde9ea}
 *{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Pretendard Variable",Pretendard,system-ui,sans-serif;word-break:keep-all;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Pretendard Variable",Pretendard,system-ui,sans-serif;word-break:keep-all;overflow-x:clip}
 a{color:var(--vi)}
-b,strong{font-weight:800}
-/* 위쪽 진행 막대 */
-.bar{position:fixed;inset:0 0 auto 0;height:5px;background:#0000;z-index:30}
-.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--vi),var(--pink));transition:width .25s}
-/* 슬라이드 */
-.slide{min-height:100svh;padding:64px 22px 110px;display:flex;flex-direction:column;justify-content:center;scroll-margin-top:0}
-.in{max-width:1080px;width:100%;margin:0 auto}
-.chap{display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:14px;color:var(--vi);background:var(--viS);border-radius:99px;padding:4px 12px;margin-bottom:12px}
-.chap.me{color:#8a5200;background:var(--ambS)}
-.chap.q{color:var(--red);background:var(--redS)}
-h1{font-size:clamp(34px,6.4vw,68px);line-height:1.08;margin:0 0 14px;letter-spacing:-.03em;font-weight:900}
-h2{font-size:clamp(28px,4.6vw,48px);line-height:1.12;margin:0 0 10px;letter-spacing:-.025em;font-weight:900}
-h3{font-size:21px;margin:0 0 6px;line-height:1.3}
-h1 em,h2 em{font-style:normal;color:var(--pink)}
-.lead{font-size:clamp(18px,2.2vw,22px);color:var(--sub);margin:0 0 26px;max-width:820px}
-.g2,.g3,.g4{display:grid;gap:14px}
+b{font-weight:800}
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
+/* 머리 */
+.top{background:var(--vi);color:#fff;padding:16px 0 0}
+.top .row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.top h1{font-size:clamp(22px,3.4vw,30px);margin:0;line-height:1.2;font-weight:900}
+.top small{display:block;font-weight:700;opacity:.85;font-size:13px}
+.pbtn{font:inherit;font-weight:800;font-size:15px;border:0;border-radius:12px;background:#fff;color:var(--vi);padding:9px 14px;min-height:44px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+/* 탭 */
+.tabs{position:sticky;top:0;z-index:20;background:var(--vi);padding:10px 0 0}
+.tabs .wrap{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.tabs .wrap::-webkit-scrollbar{display:none}
+.tab{font:inherit;font-weight:800;font-size:15px;border:0;background:transparent;color:#e3dcff;padding:10px 14px 12px;border-radius:12px 12px 0 0;cursor:pointer;white-space:nowrap;min-height:44px}
+.tab[aria-selected=true]{background:var(--bg);color:var(--vi)}
+.tab{flex:none}
+.steps span b,.steps span a{display:inline}
+main{padding:18px 0 60px}
+section[data-tab]{display:none}
+section[data-tab].on{display:block}
+h2{font-size:clamp(22px,3vw,28px);line-height:1.2;margin:0 0 6px;font-weight:900}
+h3{font-size:18px;margin:0 0 4px;line-height:1.3}
+.lead{color:var(--sub);margin:0 0 14px}
+.blk{margin:0 0 26px}
+.g2,.g3{display:grid;gap:12px}
 .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
-.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
-.card{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:20px 22px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:16px 18px}
 .card p{margin:4px 0;color:var(--sub)}
-.big-ic{font-size:40px;line-height:1;margin-bottom:10px;display:block}
-.was{display:block;font-size:14px;color:#9a95b8;text-decoration:line-through;margin-bottom:2px}
-.now{font-weight:800;font-size:19px}
-.tag{display:inline-block;font-size:13px;font-weight:800;border-radius:99px;padding:2px 10px;margin:0 4px 4px 0}
-.tag.t{background:var(--tealS);color:#0a7467}.tag.p{background:var(--pinkS);color:#b42a6c}.tag.a{background:var(--ambS);color:#8a5200}.tag.v{background:var(--viS);color:var(--vi)}.tag.r{background:var(--redS);color:#b3262b}
-.note{background:var(--ambS);color:#7a4a00;border-radius:16px;padding:12px 16px;font-weight:650;margin:16px 0 0}
-.note.r{background:var(--redS);color:#9b1f24}
+.note{background:var(--ambS);color:#7a4a00;border-radius:14px;padding:10px 14px;font-weight:650;margin:12px 0 0}
 .note.g{background:var(--grnS);color:#0f6b31}
-.vid{display:inline-flex;align-items:center;gap:8px;margin:14px 8px 0 0;padding:8px 14px;border-radius:12px;background:#1f1b3a;color:#fff;text-decoration:none;font-weight:800;font-size:15px}
+.note.r{background:var(--redS);color:#9b1f24}
+.tag{display:inline-block;font-size:13px;font-weight:800;border-radius:99px;padding:2px 10px;background:var(--viS);color:var(--vi)}
+.vid{display:inline-flex;align-items:center;gap:6px;margin:10px 6px 0 0;padding:7px 12px;border-radius:10px;background:#1f1b3a;color:#fff;text-decoration:none;font-weight:800;font-size:14px}
 .vid small{font-weight:600;color:#cfc8ff}
-.vid.old{background:#6b6590}
-/* 하루 순서 */
-.tl{display:grid;grid-template-columns:1.2fr .35fr 1fr .35fr 1fr;gap:10px;align-items:stretch}
-.tl .blk{border-radius:22px;padding:18px;color:#fff;display:flex;flex-direction:column;gap:4px}
-.tl .blk small{font-weight:800;opacity:.9}
-.tl .blk b{font-size:24px}
-.tl .blk span{opacity:.95;font-size:15.5px}
-.tl .rest{border-radius:18px;background:#fff;border:2px dashed var(--line);display:grid;place-items:center;text-align:center;font-weight:800;color:var(--sub);font-size:14px;padding:8px}
-/* 관람객 여행 */
-.journey{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;counter-reset:j;margin:0;padding:14px 0 0}
-.journey li{list-style:none;background:#fff;border:2px solid var(--line);border-radius:20px;padding:16px 14px;position:relative;counter-increment:j}
-.journey li:before{content:counter(j);position:absolute;top:-14px;left:14px;width:30px;height:30px;border-radius:50%;background:var(--vi);color:#fff;display:grid;place-items:center;font-weight:900;font-size:15px}
-.journey .e{font-size:34px;display:block;margin:6px 0}
-.journey b{display:block;font-size:17px;line-height:1.3}
-.journey small{display:block;color:var(--sub);font-size:14px;line-height:1.45;margin-top:4px}
-.journey li.where{border-color:var(--teal)}
-/* 입장 화면 흉내 */
-.mock{background:#fff;border:2px solid var(--line);border-radius:22px;padding:20px;max-width:420px}
-.mock .f{border:2px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0;display:flex;justify-content:space-between;color:var(--sub);font-weight:700}
-.mock .f b{color:var(--ink)}
-.mock .go{background:var(--vi);color:#fff;text-align:center;border-radius:12px;padding:12px;font-weight:900;margin-top:10px}
-.tv{background:#1f1b3a;color:#fff;border-radius:22px;padding:20px;text-align:center}
-.tv .code{font-size:64px;font-weight:900;letter-spacing:.12em;line-height:1.1;font-variant-numeric:tabular-nums}
-.tv small{color:#cfc8ff;font-weight:700}
-.flow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;align-items:center}
-.arrow{font-size:34px;color:var(--vi);font-weight:900;text-align:center}
+/* 한 줄 요약 */
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.three div{background:#fff;border:2px solid var(--line);border-radius:18px;padding:14px 16px;display:flex;gap:12px;align-items:flex-start}
+.three .e{font-size:30px;line-height:1}
+.three b{display:block;font-size:17px}
+.three span{color:var(--sub);font-size:15px}
+/* 하루 */
+.day{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.day div{border-radius:16px;padding:14px 16px;color:#fff}
+.day small{font-weight:800;opacity:.92;display:block}
+.day b{font-size:20px;display:block}
+.day span{font-size:14.5px;opacity:.95}
+/* 순서 목록 */
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:8px;counter-reset:s}
+.steps li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;align-items:start;background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px 14px;counter-increment:s}
+.steps li:before{content:counter(s);width:30px;height:30px;border-radius:50%;background:var(--vi);color:#fff;display:grid;place-items:center;font-weight:900;font-size:15px}
+.steps b{display:block}
+.steps span{color:var(--sub);font-size:15px}
+.url{font-family:ui-monospace,Consolas,monospace;background:var(--viS);color:var(--vi);border-radius:8px;padding:6px 10px;font-weight:800;display:block;margin:4px 0;word-break:break-all;font-size:15px}
+/* 관람객 순서 (가로) */
+.path{display:flex;flex-wrap:wrap;gap:6px;align-items:center;list-style:none;margin:0;padding:0}
+.path li{background:#fff;border:2px solid var(--line);border-radius:14px;padding:8px 12px;font-weight:800;display:flex;gap:6px;align-items:center}
+.path li small{font-weight:600;color:var(--sub)}
+.path i{font-style:normal;color:var(--vi);font-weight:900}
+/* 역할 고르기 */
+.roles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 14px}
+.rbtn{font:inherit;text-align:left;border:2px solid var(--line);background:#fff;border-radius:16px;padding:10px 12px;cursor:pointer;display:flex;gap:10px;align-items:center;min-height:56px;color:var(--ink)}
+.rbtn .e{font-size:26px}
+.rbtn b{display:block;font-size:16px;line-height:1.2}
+.rbtn small{color:var(--sub);font-size:13px;font-weight:600}
+.rbtn[aria-pressed=true]{border-color:var(--vi);background:var(--viS)}
+.rcard{display:none}
+.rcard.on{display:block}
+.rgrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px}
+.kv{display:grid;gap:8px}
+.kv div{background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px 14px}
+.kv b{display:block;font-size:13px;color:var(--sub)}
+.say{background:var(--vi);color:#fff;border-radius:14px;padding:12px 16px;font-weight:800;font-size:18px}
 /* 지도 */
-.mapbox{padding:12px;overflow-x:auto}
-.mapbox svg{display:block;width:100%;max-width:560px;max-height:70svh;margin:0 auto;height:auto}
-.maprow{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
-.who{display:grid;gap:10px}
-.who div{background:#fff;border:2px solid var(--line);border-radius:16px;padding:12px 14px}
-.who b{display:block}
-.who span{color:var(--sub);font-size:15px}
-/* 역할 */
-.role{display:flex;flex-direction:column;gap:6px}
-.role ol{margin:6px 0 0;padding-left:20px;display:grid;gap:4px}
-.role .say{margin-top:auto;padding-top:10px;font-weight:800;color:var(--vi)}
+.mapbox{padding:10px}
+.mapbox svg{display:block;width:100%;max-width:520px;margin:0 auto;height:auto}
 /* 체크판 */
 .ck{border-collapse:collapse;font-variant-numeric:tabular-nums;background:#fff}
-.ck th,.ck td{border:1.5px solid #d9d3ef;padding:0;width:58px;height:44px;text-align:center;font-size:14px}
+.ck th,.ck td{border:1.5px solid #d9d3ef;width:56px;height:40px;text-align:center;font-size:14px;padding:0}
 .ck th{background:var(--viS);color:var(--vi);font-weight:800}
-.ck td small{display:block;font-size:10px;color:#c2bcdc;line-height:1;margin-top:3px}
+.ck td small{font-size:10px;color:#c2bcdc}
 .ck td.hit{background:#fff7d6}
-.ck .tally{font-size:20px;font-weight:900;color:#2563eb;letter-spacing:2px;line-height:1}
-.ck .tally.r{color:var(--red)}
-.ck-wrap{overflow-x:auto}
-.steps{display:grid;gap:10px;margin:0;padding:0;list-style:none;counter-reset:s}
-.steps li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:start;background:#fff;border:2px solid var(--line);border-radius:16px;padding:12px 14px;counter-increment:s}
-.steps li:before{content:counter(s);width:36px;height:36px;border-radius:50%;background:var(--vi);color:#fff;display:grid;place-items:center;font-weight:900}
-.steps b{display:block}
-.steps span{color:var(--sub);font-size:15.5px}
-.steps code,.url{font-family:ui-monospace,Consolas,monospace;background:var(--viS);color:var(--vi);border-radius:8px;padding:1px 6px;font-size:.92em;word-break:break-all}
-.url.big{display:block;font-size:clamp(15px,2.2vw,21px);padding:10px 14px;margin:6px 0;font-weight:800}
-/* 4교시 준비 */
-.prep-t{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:18px}
-.prep-t div{border-radius:18px;padding:14px 16px;background:#fff;border:2px solid var(--line)}
-.prep-t b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
-.prep-t span{color:var(--sub);font-size:15px}
-.prep-t div:nth-child(1){border-color:var(--vi)}.prep-t div:nth-child(2){border-color:var(--teal)}.prep-t div:nth-child(3){border-color:var(--amb)}.prep-t div:nth-child(4){border-color:var(--pink)}
-.team{border-top:6px solid var(--c,#5b3fe0)}
-.team h3{display:flex;gap:8px;align-items:center}
-.team .ppl{font-size:14px;font-weight:800;color:var(--c,#5b3fe0);margin-bottom:6px}
-.team ul{margin:4px 0 0;padding-left:18px;display:grid;gap:3px;color:var(--sub);font-size:15.5px}
-/* 컴퓨터 체크 */
-.pcs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.pcs .col{background:#fff;border:2px solid var(--line);border-radius:18px;padding:12px}
-.pcs .col b{display:block;margin-bottom:8px}
-.pcs .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.pc{font:inherit;font-weight:900;font-size:18px;border:2px solid var(--line);background:#faf9ff;border-radius:12px;min-height:48px;cursor:pointer;color:var(--sub)}
+.ck .t{font-size:19px;font-weight:900;color:#2563eb;letter-spacing:2px}.ck .t.r{color:var(--red)}
+.scroll{overflow-x:auto}
+/* 준비 */
+.when{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.when div{background:#fff;border:2px solid var(--line);border-left:6px solid var(--c);border-radius:14px;padding:10px 12px}
+.when b{display:block;font-size:19px;font-variant-numeric:tabular-nums}
+.when span{color:var(--sub);font-size:14.5px}
+.team{border-top:6px solid var(--c)}
+.team .ppl{font-size:14px;font-weight:800;color:var(--c)}
+.team ul{margin:6px 0 0;padding-left:18px;color:var(--sub);font-size:15px;display:grid;gap:2px}
+/* 24대 체크 */
+.pcs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pcs .col{background:#fff;border:2px solid var(--line);border-radius:16px;padding:10px}
+.pcs .col>b{display:block;margin-bottom:6px}
+.pcs .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pc{font:inherit;font-weight:900;font-size:17px;border:2px solid var(--line);background:#faf9ff;border-radius:10px;min-height:46px;cursor:pointer;color:var(--sub)}
 .pc[aria-pressed=true]{background:var(--grn);border-color:var(--grn);color:#fff}
 .pc[aria-pressed=true]:after{content:" ✓"}
-.pcsum{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:14px 0 0;font-weight:800}
-.btn{font:inherit;font-weight:800;font-size:15px;border:2px solid var(--line);background:#fff;border-radius:12px;padding:8px 14px;cursor:pointer;color:var(--sub);min-height:44px}
-.btn:hover{border-color:var(--vi);color:var(--vi)}
-/* 확인 목록 */
-.check{list-style:none;margin:0;padding:0}
-.check li{display:flex;gap:12px;align-items:flex-start;padding:9px 2px;border-bottom:1px dashed var(--line)}
+.pcsum{display:flex;gap:10px;align-items:center;margin:10px 0 0;font-weight:800;flex-wrap:wrap}
+.btn{font:inherit;font-weight:800;font-size:14px;border:2px solid var(--line);background:#fff;border-radius:10px;padding:7px 12px;cursor:pointer;color:var(--sub);min-height:44px}
+/* 체크 목록 */
+.check{list-style:none;margin:6px 0 0;padding:0}
+.check li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px dashed var(--line)}
 .check li:last-child{border-bottom:0}
-.check input{width:22px;height:22px;accent-color:var(--grn);flex:none;margin-top:3px}
+.check input{width:22px;height:22px;accent-color:var(--grn);flex:none;margin-top:2px}
 .check label{font-weight:650;cursor:pointer}
-.check label small{display:block;color:var(--sub);font-weight:500;font-size:14.5px}
+.check label small{display:block;color:var(--sub);font-weight:500;font-size:14px}
 .check li.done label{color:#9a95b8;text-decoration:line-through}
-/* 결정 */
 .dec{border-left:6px solid var(--red)}
-.dec .opt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
-.dec .opt div{background:#faf9ff;border:2px solid var(--line);border-radius:14px;padding:10px 12px;font-size:15.5px;color:var(--sub)}
-.dec .opt div.rec{border-color:var(--grn);background:var(--grnS);color:#0f4d25}
-.dec .opt b{display:block;color:var(--ink)}
-details{background:#fff;border:2px solid var(--line);border-radius:16px;margin:8px 0;padding:0 18px}
-summary{cursor:pointer;font-weight:800;padding:14px 0;list-style:none;display:flex;gap:10px;align-items:center;min-height:44px}
+.opt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.opt div{background:#faf9ff;border:2px solid var(--line);border-radius:12px;padding:8px 10px;font-size:15px;color:var(--sub)}
+.opt div.rec{border-color:var(--grn);background:var(--grnS);color:#0f4d25}
+.opt b{display:block;color:var(--ink)}
+details{background:#fff;border:2px solid var(--line);border-radius:14px;margin:8px 0;padding:0 16px}
+summary{cursor:pointer;font-weight:800;padding:12px 0;list-style:none;display:flex;gap:8px;align-items:center;min-height:44px}
 summary::-webkit-details-marker{display:none}
 summary:before{content:"＋";color:var(--vi);font-weight:900}
 details[open] summary:before{content:"－"}
-details p{margin:0 0 14px;color:var(--sub)}
-.links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.links a{display:flex;gap:12px;align-items:center;background:#fff;border:2px solid var(--line);border-radius:18px;padding:14px;text-decoration:none;color:var(--ink)}
-.links a:hover{border-color:var(--vi)}
-.links .ic{font-size:28px}
-.links small{display:block;color:var(--sub);font-size:14px}
-/* 아래 넘기기 막대 */
-.nav{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:6px;background:#1f1b3aee;color:#fff;border-radius:99px;padding:6px;box-shadow:0 10px 30px #1f1b3a40;max-width:calc(100vw - 20px)}
-.nav button{font:inherit;font-weight:900;border:0;background:#ffffff1f;color:#fff;border-radius:99px;min-width:44px;min-height:44px;cursor:pointer;font-size:17px;padding:0 12px}
-.nav button:hover{background:#ffffff38}
-.nav .where{font-weight:800;font-size:14px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
-.nav .where small{color:#cfc8ff;margin-left:4px;font-variant-numeric:tabular-nums}
-.toc{position:fixed;inset:auto 0 76px 0;margin:0 auto;width:min(560px,calc(100vw - 20px));background:#fff;border:2px solid var(--line);border-radius:20px;box-shadow:0 20px 50px #1f1b3a30;padding:10px;z-index:31;max-height:70svh;overflow:auto}
-.toc[hidden]{display:none}
-.toc a{display:flex;gap:10px;padding:9px 12px;border-radius:12px;text-decoration:none;color:var(--ink);font-weight:700}
-.toc a:hover,.toc a.cur{background:var(--viS);color:var(--vi)}
-.toc a small{color:var(--sub);font-weight:600;margin-left:auto}
-body.present{font-size:19px}
-body.present .slide{padding-top:44px}
-footer{padding:20px 22px 120px;color:var(--sub);font-size:14px;text-align:center}
+details p{margin:0 0 12px;color:var(--sub)}
+.links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.links a{display:flex;gap:10px;align-items:center;background:#fff;border:2px solid var(--line);border-radius:16px;padding:12px;text-decoration:none;color:var(--ink)}
+.links .e{font-size:26px}
+.links small{display:block;color:var(--sub);font-size:13px}
+footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
 :focus-visible{outline:3px solid #ffb020;outline-offset:2px}
-@media (max-width:900px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.journey{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:22px}.tl{grid-template-columns:1fr}.tl .rest{padding:6px}.maprow{grid-template-columns:1fr}.links{grid-template-columns:repeat(2,minmax(0,1fr))}.prep-t{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:640px){body{font-size:16px}.slide{min-height:auto;padding:54px 16px 40px}.g2,.g3,.g4,.dec .opt,.links,.pcs{grid-template-columns:1fr}.journey{grid-template-columns:repeat(2,minmax(0,1fr))}.flow{grid-template-columns:1fr}.arrow{transform:rotate(90deg)}.nav .where{max-width:40vw}.card{padding:16px}.ck th,.ck td{width:46px;height:40px}}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-@media print{.nav,.bar,.toc{display:none}.slide{min-height:auto;break-inside:avoid;padding:24px 0}body{background:#fff}}
+/* 발표 모드: 한 장을 화면 크기에 맞춰 줄여서 보여 준다 */
+#show{position:fixed;inset:0;z-index:50;background:var(--bg);display:none}
+#show.on{display:block}
+#stage{position:absolute;left:50%;top:50%;width:1040px;transform-origin:center center}
+#stage .card,#stage .three div{break-inside:avoid}
+.sbar{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:8px;padding:10px;background:linear-gradient(#0000,#f6f4ff 40%)}
+.sbar button{font:inherit;font-weight:900;border:0;border-radius:12px;background:#1f1b3a;color:#fff;min-width:48px;min-height:44px;padding:0 14px;cursor:pointer}
+.sbar span{align-self:center;font-weight:800;color:var(--sub);min-width:70px;text-align:center}
+@media (max-width:860px){.roles{grid-template-columns:repeat(2,minmax(0,1fr))}.rgrid,.g3{grid-template-columns:1fr}.when{grid-template-columns:repeat(2,minmax(0,1fr))}.links{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.three,.day,.g2,.opt,.pcs,.links{grid-template-columns:1fr}.pbtn span{display:none}}
+@media print{.tabs,.pbtn,#show{display:none}section[data-tab]{display:block}}
 </style>
 </head>
 <body>
-<div class="bar" aria-hidden="true"><i id="prog"></i></div>
+<header class="top"><div class="wrap row">
+  <div><small>2026. 12. 30 (수) · 하이브리드 동아리 발표회</small><h1>발표회 운영 안내</h1></div>
+  <button type="button" class="pbtn" id="present" title="이 탭을 한 장씩 크게 보여 줘요">⛶ <span>발표 모드</span></button>
+</div></header>
+<nav class="tabs" aria-label="안내 탭"><div class="wrap" role="tablist" id="tabs"></div></nav>
 
-<!-- 0. 표지 -->
-<section class="slide" id="s-cover" data-t="표지">
-<div class="in">
-  <span class="chap">🎮 2026. 12. 30 (수) · 하이브리드 동아리 발표회</span>
-  <h1>발표회 날,<br><em>우리는 이렇게 해요</em></h1>
-  <p class="lead">한 장씩 넘기면서 보면 돼요. 아래 <b>▶</b> 버튼이나 키보드 <b>→</b>, 휴대폰은 그냥 아래로 내리면 돼요.</p>
-  <div class="g3">
-    <div class="card"><span class="big-ic">🚪</span><h3>들어올 때</h3><p>뒷문에서 <b>학번 체크</b> + 학교 도장판에 <b>우리 도장</b></p></div>
-    <div class="card"><span class="big-ic">🖥️</span><h3>앉아서</h3><p>아무 빈자리 → <b>학번·이름·입장 코드</b> → 게임 한 판 → 별점</p></div>
-    <div class="card"><span class="big-ic">👋</span><h3>나갈 때</h3><p>앞문으로 나가요. 컴퓨터는 <b>저절로 처음 화면</b>으로 돌아가요</p></div>
-  </div>
-  <p class="note g">💡 이 세 줄이 오늘의 전부예요. 나머지는 이걸 잘 굴러가게 하는 방법이에요.</p>
-</div>
-</section>
+<main class="wrap">
 
-<!-- 1. 바뀐 것 -->
-<section class="slide" id="s-change" data-t="바뀐 것 3가지">
-<div class="in">
-  <span class="chap">1 · 바뀐 것</span>
-  <h2>영상 찍은 뒤로 <em>3가지</em>가 바뀌었어요</h2>
-  <p class="lead">영상 ②(운영 안내)를 본 친구도 이 장은 꼭 봐 주세요.</p>
-  <div class="g3">
-    <div class="card"><span class="big-ic">🪑</span><span class="was">자리 번호 · 좌석 관리</span><span class="now">아무 빈자리에 앉아요</span><p>좌석 관리 시스템은 없앴어요. 빈자리가 보이면 바로 앉으면 끝.</p></div>
-    <div class="card"><span class="big-ic">🔖</span><span class="was">우리가 만든 5칸 도장판</span><span class="now">도장판은 학교가 나눠 줘요</span><p>전교생이 학교 도장판을 들고 와요. 우리는 <b>우리 동아리 도장을 찍어 주기만</b> 하면 돼요. 도장판은 안 뽑아요.</p></div>
-    <div class="card"><span class="big-ic">📋</span><span class="was">도장 개수로 몇 번 왔는지 확인</span><span class="now">학번 체크판에 색깔펜으로</span><p>누가 몇 번 왔는지는 <b>우리 학번 체크판</b>에 남겨요. 1·2·3학년 한 장씩.</p></div>
-  </div>
-  <p class="note">⚠️ 그래서 <b>앞문 선물(간식·키캡)을 주는 기준</b>이 다시 정해져야 해요 → <a href="#s-decide">정해야 할 것</a>에 적어 뒀어요.</p>
-</div>
-</section>
-
-<!-- 2. 하루 순서 -->
-<section class="slide" id="s-day" data-t="하루 순서">
-<div class="in">
-  <span class="chap">2 · 하루 순서</span>
-  <h2>하루는 <em>세 덩어리</em>예요</h2>
-  <p class="lead">4교시에 다 같이 준비하고, 5교시·6교시에 나눠서 운영해요.</p>
-  <div class="tl">
-    <div class="blk" style="background:var(--teal)"><small>4교시 · 11:55 ~ 12:40</small><b>다 같이 준비</b><span>컴퓨터 24대 · 전광판 · 사진관 · 문 앞 책상 · 리허설 한 바퀴</span></div>
-    <div class="rest">쉬는 시간<br>12:40 ~ 12:50<br>제자리로</div>
-    <div class="blk" style="background:var(--pink)"><small>5교시 · 12:50 ~ 13:35</small><b>앞타임 운영</b><span>앞타임 6 ~ 7명 · 자리 지키미 4명 먼저 · 나머지는 걸어 다니기</span></div>
-    <div class="rest">쉬는 시간<br>13:35 ~ 13:45<br>교대</div>
-    <div class="blk" style="background:var(--amb)"><small>6교시 · 13:45 ~ 14:30</small><b>뒷타임 운영</b><span>뒷타임 11 ~ 12명 · 끝나면 다 같이 정리</span></div>
-  </div>
-  <p class="note g">💡 누가 앞타임·뒷타임이고 무슨 역할인지는 <a href="shift.html">타임·역할 기록</a>에 적어요.</p>
-  <a class="vid" href="https://claude.ai/artifact/3ZRNxYBmo5VUfFrGiY9zpE" target="_blank" rel="noopener">🎬 영상 ② <small>5:39 ~ 6:01 하루 순서</small></a>
-</div>
-</section>
-
-<!-- 3. 관람객 한 명의 여행 -->
-<section class="slide" id="s-journey" data-t="관람객 한 명 따라가기">
-<div class="in">
-  <span class="chap">3 · 관람객 한 명 따라가기</span>
-  <h2>들어와서 나갈 때까지 <em>4 ~ 5분</em></h2>
-  <p class="lead">관람객 한 명이 겪는 순서예요. 우리 역할은 모두 이 길 위에 있어요.</p>
-  <ol class="journey">
-    <li class="where"><span class="e">🚪</span><b>뒷문</b><small>학번을 말하면 체크판에 표시 + 학교 도장판에 도장</small></li>
-    <li><span class="e">🪑</span><b>빈자리</b><small>아무 빈자리에 앉아요. 도우미가 손으로 알려 줘요</small></li>
-    <li><span class="e">⌨️</span><b>입장</b><small>학번 · 이름 · <b>TV의 입장 코드</b> 4자리</small></li>
-    <li><span class="e">🎮</span><b>게임 한 판</b><small>마음에 드는 게임 골라서 끝까지</small></li>
-    <li><span class="e">⭐</span><b>별점</b><small>별점은 꼭, 한 줄 평은 자유</small></li>
-    <li class="where"><span class="e">👋</span><b>앞문</b><small>"수고했어요!" → 컴퓨터는 저절로 처음 화면</small></li>
-  </ol>
-  <a class="vid" href="https://claude.ai/artifact/3ZRNxYBmo5VUfFrGiY9zpE" target="_blank" rel="noopener">🎬 영상 ② <small>1:59 ~ 3:06 실제 화면으로 따라가기</small></a>
-  <p class="note">영상 속 "도장판 보여 주면 간식·키캡" 부분은 바뀌기 전 내용이에요. 나머지 화면 순서는 그대로예요.</p>
-</div>
-</section>
-
-<!-- 4. 입장(로그인) -->
-<section class="slide" id="s-login" data-t="입장은 어떻게?">
-<div class="in">
-  <span class="chap">4 · 입장(로그인)은 어떻게?</span>
-  <h2>로그인은 <em>관람객이 직접</em> 해요</h2>
-  <p class="lead">좌석 관리가 없어서 우리가 대신 로그인해 줄 필요가 없어요. 컴퓨터마다 입장 화면만 켜 두면 돼요.</p>
-  <div class="flow">
-    <div class="mock" aria-label="입장 화면 예시">
-      <b>입장 화면 (모든 컴퓨터)</b>
-      <div class="f">학번 <b>10203</b></div>
-      <div class="f">이름 <b>김동아</b></div>
-      <div class="f">입장 코드 <b>4 8 1 7</b></div>
-      <div class="go">입장하기</div>
+<!-- ===== 한눈에 ===== -->
+<section data-tab="all" data-name="한눈에">
+  <div class="blk" data-slide>
+    <h2>오늘은 이 세 줄이 전부예요</h2>
+    <p class="lead">관람객 한 명이 들어와서 나갈 때까지 4 ~ 5분.</p>
+    <div class="three">
+      <div><span class="e">🚪</span><p style="margin:0"><b>뒷문으로 들어와요</b><span>학번 말하기 → 체크판에 표시 → 학교 도장판에 우리 도장</span></p></div>
+      <div><span class="e">🖥️</span><p style="margin:0"><b>아무 빈자리에 앉아요</b><span>학번 · 이름 · TV의 입장 코드 → 게임 한 판 → 별점</span></p></div>
+      <div><span class="e">👋</span><p style="margin:0"><b>앞문으로 나가요</b><span>컴퓨터는 저절로 처음 화면으로 돌아가요</span></p></div>
     </div>
-    <div class="arrow" aria-hidden="true">⟵</div>
-    <div class="tv" aria-label="메인 TV 예시"><small>메인 TV · 랭킹 전광판 위쪽</small><div class="code">4817</div><small>5분마다 새 숫자 · 바로 전 숫자도 1분 더 돼요</small></div>
+    <p class="note">🔖 <b>영상과 달라진 건 하나예요.</b> 도장판은 <b>학교가 전교생에게 나눠 줘요.</b> 우리는 그 도장판에 동아리 도장만 찍어 주고, 우리 도장판은 따로 만들지 않아요. 그래서 앞문 선물 기준은 다시 정하는 중이에요 (<a href="#plan" data-go="plan">기획자 탭</a>).</p>
   </div>
-  <div class="g3" style="margin-top:18px">
-    <div class="card"><h3>🔒 왜 입장 코드?</h3><p>코드는 <b>컴퓨터실 TV에만</b> 보여요. 집이나 복도에서 몰래 들어와 랭킹을 망치는 걸 막아요.</p></div>
-    <div class="card"><h3>🔁 끝나면 저절로</h3><p>별점을 남기면 "수고했어요" 뒤에 <b>처음 입장 화면</b>으로 돌아가요. 다음 사람이 바로 앉으면 돼요.</p></div>
-    <div class="card"><h3>⏱️ 그냥 가 버리면</h3><p>게임 밖 화면에서 <b>3분</b> 동안 아무것도 안 하면 "아직 계신가요?"가 뜨고, 10초 뒤 처음 화면으로 돌아가요. <b>게임을 켜 둔 채 가 버리면 그대로 남아요</b> → 도우미가 정리.</p></div>
+  <div class="blk" data-slide>
+    <h2>하루 순서</h2>
+    <div class="day">
+      <div style="background:var(--teal)"><small>4교시 · 11:55 ~ 12:40</small><b>다 같이 준비</b><span>컴퓨터 · 전광판 · 사진관 · 문 앞 책상 · 리허설</span></div>
+      <div style="background:var(--pink)"><small>5교시 · 12:50 ~ 13:35</small><b>앞타임 운영</b><span>자리 지키미 4명 먼저 · 나머지는 걸어 다니기</span></div>
+      <div style="background:var(--amb)"><small>6교시 · 13:45 ~ 14:30</small><b>뒷타임 운영</b><span>교대는 쉬는 시간(13:35 ~ 13:45) · 끝나면 다 같이 정리</span></div>
+    </div>
+    <p class="note g">누가 어느 타임 · 무슨 역할인지는 <a href="shift.html">타임·역할 기록</a>에서 확인해요. 그다음 <a href="#role" data-go="role">내 역할</a> 탭을 보면 돼요.</p>
   </div>
-  <p class="note">선생님은 학번 칸에 <b>선생님 번호</b>를 넣어요. 번호는 기획자가 따로 알려 줘요 (여기에는 안 적어요).</p>
-</div>
-</section>
-
-<!-- 5. 지도 -->
-<section class="slide" id="s-map" data-t="컴퓨터실 지도">
-<div class="in">
-  <span class="chap">5 · 컴퓨터실 지도</span>
-  <h2>뒷문으로 들어와서 <em>앞문으로</em> 나가요</h2>
-  <div class="maprow">
-    <div class="card mapbox"><svg viewBox="160 90 840 1060" role="img" aria-label="컴퓨터실 배치도: 앞쪽에 메인 TV, 세 줄 × 두 자리 × 네 칸 24자리, 왼쪽 줄 맨 뒤 25·26번 사진관, 가운데 뒤 인쇄 PC, 오른쪽 복도의 앞문(출구)과 뒷문(입구), 분홍 길은 통로">
+  <div class="blk" data-slide>
+    <h2>관람객은 이렇게 움직여요</h2>
+    <ol class="path">
+      <li>🚪 뒷문 <small>학번 · 도장</small></li><i>→</i>
+      <li>🪑 빈자리</li><i>→</i>
+      <li>⌨️ 입장 <small>학번 · 이름 · 코드</small></li><i>→</i>
+      <li>🎮 게임 한 판</li><i>→</i>
+      <li>⭐ 별점</li><i>→</i>
+      <li>👋 앞문</li>
+    </ol>
+    <div class="g3" style="margin-top:12px">
+      <div class="card"><h3>🔒 입장 코드</h3><p>숫자 4자리. <b>메인 TV에만</b> 보이고 5분마다 바뀌어요 (바로 전 코드도 1분 더 돼요). 집이나 복도에서는 못 들어와요.</p></div>
+      <div class="card"><h3>🔁 끝나면 저절로</h3><p>별점을 남기면 "수고했어요" 뒤에 처음 입장 화면으로 돌아가요. 게임 밖에서 3분 동안 가만히 있어도 돌아가요.</p></div>
+      <div class="card"><h3>⚠️ 게임 켜 둔 채 가면</h3><p>그 화면은 그대로 남아요. 도우미가 왼쪽 위 <b>나가기</b> → 오른쪽 위 <b>처음 화면으로</b>.</p></div>
+    </div>
+    <a class="vid" href="https://claude.ai/artifact/3ZRNxYBmo5VUfFrGiY9zpE" target="_blank" rel="noopener">🎬 영상 ② <small>1:59 ~ 3:06 실제 화면으로 따라가기</small></a>
+  </div>
+  <div class="blk" data-slide>
+    <h2>컴퓨터실 지도</h2>
+    <p class="lead">뒷문(입구) → 앞문(출구). 자리 번호는 없어요. 분홍 길이 통로예요.</p>
+    <div class="g2">
+      <div class="card mapbox"><svg viewBox="160 90 840 1060" role="img" aria-label="컴퓨터실 배치도: 앞쪽에 메인 TV, 세 줄 × 두 자리 × 네 칸 24자리, 왼쪽 줄 맨 뒤 25·26번 사진관, 가운데 뒤 인쇄 PC, 오른쪽 복도의 앞문(출구)과 뒷문(입구), 분홍 길은 통로">
       <defs><pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#f4f2f8"/><rect width="5" height="10" fill="#e9e6f1"/></pattern></defs>
       <rect x="812" y="60" width="178" height="1050" rx="0" fill="#f6f4fc" stroke="#d9d3f0" stroke-width="2" stroke-dasharray="8 6"/>
       <text x="938" y="720" text-anchor="middle" font-size="18" font-weight="800" fill="#b5afd3">복도</text>
@@ -425,290 +360,314 @@ footer{padding:20px 22px 120px;color:var(--sub);font-size:14px;text-align:center
       <text x="906" y="951" text-anchor="middle" font-size="16" font-weight="900" fill="#fff">뒷문 = 입구</text>
       <rect x="832" y="250" width="148" height="50" rx="10" fill="#1f1b3a"/>
       <text x="906" y="281" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">터치스크린</text>
-    </svg>
-      <p style="text-align:center;font-size:14px;margin-top:6px">분홍 길 = 통로 · 빗금 = 쓰지 않는 곳 · 자리 번호는 없어요</p>
-    </div>
-    <div class="who">
-      <div><b>🚪 뒷문 (입구) 바로 안쪽</b><span>뒷문 담당 · 학번 체크판 · 색깔펜 · 동아리 도장</span></div>
-      <div><b>👋 앞문 (출구) 바로 안쪽</b><span>앞문 담당 · 간식 · 키캡</span></div>
-      <div><b>📷 왼쪽 뒤 25 · 26번</b><span>사진관 촬영 PC 두 대 + 가운데 뒤 인쇄 PC · 프린터</span></div>
-      <div><b>🕹️ 왼쪽 맨 뒤 잡동사니 구역</b><span>플스 · 자리를 기다리는 사람만</span></div>
-      <div><b>📺 앞쪽 메인 TV</b><span>랭킹 전광판 + 입장 코드 (기획자 담당)</span></div>
-      <div><b>🖥️ 가운데 24자리</b><span>왼쪽 줄 · 가운데 줄 · 오른쪽 줄, 줄마다 8대</span></div>
-    </div>
-  </div>
-  <a class="vid" href="https://claude.ai/artifact/3ZRNxYBmo5VUfFrGiY9zpE" target="_blank" rel="noopener">🎬 영상 ② <small>1:08 ~ 1:59 컴퓨터실 구조 · 3:31 ~ 4:05 각자 서 있는 곳</small></a>
-</div>
-</section>
-
-<!-- 6. 역할 -->
-<section class="slide" id="s-roles" data-t="역할 다섯 가지">
-<div class="in">
-  <span class="chap">6 · 역할</span>
-  <h2><em>자리 지키미</em> 4자리는 절대 비우지 않아요</h2>
-  <p class="lead">📌 자리 지키미 = 한 자리를 계속 지켜요. 🚶 걸어 다니기 = 교실 안을 천천히 돌아다녀요. 타임마다 자리 지키미부터 채워요.</p>
-  <div class="g3">
-    <div class="card role"><span class="tag t">📌 뒷문</span><h3>학번 체크 + 도장</h3><ol><li>"학번 알려 주세요!"</li><li>학번 체크판에 색깔펜으로 한 줄</li><li>학교 도장판에 우리 도장 꾹</li><li>"아무 빈자리에 앉으세요!"</li></ol><span class="say">💬 학번 알려 주세요!</span></div>
-    <div class="card role"><span class="tag p">📌 앞문</span><h3>인사 + 선물</h3><ol><li>나가는 사람에게 인사</li><li>선물 주기 <b>(기준은 기획자 확정 뒤)</b></li><li>"또 와요!" 다시 오면 뒷문 줄로</li></ol><span class="say">💬 재밌었어요? 또 와요!</span></div>
-    <div class="card role"><span class="tag v">🚶 걸어 다니기</span><h3>컴퓨터실 도우미</h3><ol><li>들어온 사람에게 빈자리 알려 주기</li><li>게임이 켜진 채 빈자리 → <b>나가기 → 처음 화면으로</b></li><li>소리 안 나요 · 코드 틀려요 → 도와주기</li></ol><span class="say">💬 여기 빈자리 있어요!</span></div>
-    <div class="card role"><span class="tag t">📌 사진관</span><h3>네 컷 사진관</h3><ol><li>촬영 PC 옆에서 찍는 법 안내</li><li>인쇄되면 복도 빨랫줄에 걸기</li><li>인쇄 PC에서 "걸었어요"</li></ol><span class="say">💬 게임 하다가 복도에서 찾아가세요!</span></div>
-    <div class="card role"><span class="tag a">📌 플스</span><h3>기다리는 사람만</h3><ol><li>포털 자리가 꽉 찼을 때만</li><li>한 사람 3분, 길어도 4분</li><li>자리 나면 바로 컴퓨터로</li></ol><span class="say">💬 포털 게임 하고 오면 더 하게 해 줄게!</span></div>
-    <div class="card role" style="background:var(--viS)"><span class="tag v">📺 기획자</span><h3>전체 보기</h3><ol><li>메인 TV 전광판 · 입장 코드</li><li>문제 생긴 곳으로 달려가기</li><li>교대 시간 챙기기</li></ol><span class="say">💬 모르겠으면 기획자 부르기!</span></div>
-  </div>
-  <a class="vid" href="https://claude.ai/artifact/3ZRNxYBmo5VUfFrGiY9zpE" target="_blank" rel="noopener">🎬 영상 ② <small>3:06 ~ 5:15 역할 설명</small></a>
-  <a class="vid" href="https://claude.ai/artifact/3ZRNxYBmo5VUfFrGiY9zpE" target="_blank" rel="noopener">🎬 영상 ③ <small>사진관 전체 2분 41초</small></a>
-</div>
-</section>
-
-<!-- 7. 학번 체크판 -->
-<section class="slide" id="s-check" data-t="학번 체크판 쓰는 법">
-<div class="in">
-  <span class="chap">7 · 학번 체크판</span>
-  <h2>학번 다섯 자리를 <em>세 조각</em>으로 읽어요</h2>
-  <p class="lead">예) <b>2 03 07</b> = <b>2</b>학년 · <b>3</b>반 · <b>7</b>번. 학년마다 종이 한 장, 가로가 반, 세로가 번호예요.</p>
-  <div class="g2">
-    <div class="card">
-      <div class="ck-wrap">
-      <table class="ck" aria-label="2학년 체크판 일부 예시">
-        <thead><tr><th>2학년</th><th>1반</th><th>2반</th><th>3반</th><th>4반</th></tr></thead>
-        <tbody>
-          <tr><th>6번</th><td><small>20106</small></td><td><small>20206</small></td><td><small>20306</small></td><td><small>20406</small></td></tr>
-          <tr><th>7번</th><td><small>20107</small></td><td><small>20207</small></td><td class="hit"><span class="tally">||</span><span class="tally r">|</span></td><td><small>20407</small></td></tr>
-          <tr><th>8번</th><td><span class="tally">|</span></td><td><small>20208</small></td><td><small>20308</small></td><td><small>20408</small></td></tr>
-        </tbody>
-      </table>
+    </svg></div>
+      <div class="kv">
+        <div><b>뒷문 바로 안쪽</b>🚪 뒷문 담당 · 학번 체크판 · 색깔펜 · 동아리 도장</div>
+        <div><b>앞문 바로 안쪽</b>👋 앞문 담당 · 간식 · 키캡</div>
+        <div><b>왼쪽 뒤 25 · 26번</b>📷 사진관 촬영 PC (인쇄 PC · 프린터는 가운데 뒤)</div>
+        <div><b>왼쪽 맨 뒤</b>🕹️ 플스 · 자리를 기다리는 사람만</div>
+        <div><b>앞쪽 메인 TV</b>📺 랭킹 전광판 + 입장 코드</div>
+        <div><b>가운데 24자리</b>🖥️ 왼쪽 · 가운데 · 오른쪽 줄, 줄마다 8대</div>
       </div>
-      <p style="margin-top:10px">20307 친구: 5교시에 두 번(파랑), 6교시에 한 번(빨강) 왔어요.</p>
     </div>
-    <ol class="steps">
-      <li><div><b>학년 종이 고르기</b><span>맨 앞 숫자 = 학년. 1·2·3학년 종이 세 장을 클립보드에.</span></div></li>
-      <li><div><b>반 · 번호 칸 찾기</b><span>칸마다 학번이 옅게 적혀 있어요. 숫자 그대로 찾으면 돼요.</span></div></li>
-      <li><div><b>색깔펜으로 한 줄 ( | )</b><span>올 때마다 한 줄. 다섯 번째는 가로로 긋기. <b>5교시 파랑 · 6교시 빨강</b>처럼 색을 바꾸면 나중에 보기 좋아요.</span></div></li>
-      <li><div><b>26번 이상 · 선생님</b><span>뒷면 빈 곳에 학번(또는 '선생님')을 적고 표시해요.</span></div></li>
-    </ol>
+    <a class="vid" href="https://claude.ai/artifact/3ZRNxYBmo5VUfFrGiY9zpE" target="_blank" rel="noopener">🎬 영상 ② <small>1:08 ~ 1:59 컴퓨터실 구조</small></a>
   </div>
-  <p class="note">🖨️ 인쇄: 게임 포털 관리자 → <b>인쇄물</b> → <b>학번 체크판 (1·2·3학년)</b> → A4 · 배율 100%. 이 종이는 부원만 보고, 끝나면 기획자에게 돌려줘요.</p>
-</div>
 </section>
 
-<!-- 8. 4교시 준비 -->
-<section class="slide" id="s-prep" data-t="4교시 준비 (45분)">
-<div class="in">
-  <span class="chap">8 · 4교시 준비</span>
-  <h2>45분 동안 <em>다섯 팀</em>으로 나눠요</h2>
-  <div class="prep-t">
-    <div><b>11:55</b><span>모이기 5분 · 이 화면 띄우고 팀 나누기</span></div>
-    <div><b>12:00</b><span>팀별 준비 20분</span></div>
-    <div><b>12:20</b><span>점검 10분 · 컴퓨터 24대 ✓ · 사진관 시험 인쇄</span></div>
-    <div><b>12:30</b><span>리허설 한 바퀴 · 5교시 자리로</span></div>
+<!-- ===== 내 역할 ===== -->
+<section data-tab="role" data-name="내 역할">
+  <h2>내 역할을 눌러 보세요</h2>
+  <p class="lead">📌 자리 지키미(뒷문 · 앞문 · 사진관 · 플스) 4자리는 비면 안 돼요. 나머지는 🚶 걸어 다니는 도우미예요.</p>
+  <div class="roles" id="roles"></div>
+  <div id="rcards">
+    <div class="rcard" data-r="rear" data-slide><div class="rgrid">
+      <div><h3>🚪 뒷문 · 학번 체크 + 도장</h3><ol class="steps">
+        <li><div><b>"학번 알려 주세요!"</b><span>학번 = 학년 1자리 + 반 2자리 + 번호 2자리 (예: 20307)</span></div></li>
+        <li><div><b>학번 체크판에 색깔펜으로 한 줄</b><span>학년 종이 → 반 칸 → 번호 줄. <a href="#sheet" data-go="sheet">체크판 쓰는 법</a></span></div></li>
+        <li><div><b>학교 도장판에 우리 도장</b><span>몇 번 찍을지는 기획자가 정해 알려 줘요</span></div></li>
+        <li><div><b>"아무 빈자리에 앉으세요!"</b><span>자리가 꽉 찼으면 잠깐 기다리게 하거나 플스 · 사진관 안내</span></div></li>
+      </ol></div>
+      <div class="kv"><div><b>위치</b>뒷문 바로 안쪽 책상</div><div><b>가지고 있을 것</b>학번 체크판 3장 · 클립보드 · 색깔펜 2색 · 동아리 도장 · 인주</div><div><b>교대할 때</b>체크판 · 펜 · 도장을 다음 사람에게 그대로</div><div class="say">💬 학번 알려 주세요!</div></div>
+    </div></div>
+    <div class="rcard" data-r="front" data-slide><div class="rgrid">
+      <div><h3>👋 앞문 · 인사 + 선물</h3><ol class="steps">
+        <li><div><b>나가는 사람에게 인사</b><span>"재밌었어요?"</span></div></li>
+        <li><div><b>선물 주기</b><span>기준은 기획자가 정해서 알려 줘요 (도장판이 학교 것으로 바뀌어서 다시 정하는 중)</span></div></li>
+        <li><div><b>"또 와요!"</b><span>한 판 더 하고 싶으면 뒷문 줄로 다시</span></div></li>
+      </ol></div>
+      <div class="kv"><div><b>위치</b>앞문 바로 안쪽</div><div><b>가지고 있을 것</b>간식 · 키캡</div><div class="say">💬 재밌었어요? 또 와요!</div></div>
+    </div></div>
+    <div class="rcard" data-r="walk" data-slide><div class="rgrid">
+      <div><h3>🚶 걸어 다니는 도우미</h3><ol class="steps">
+        <li><div><b>빈자리 알려 주기</b><span>들어온 사람에게 손으로 "여기요!"</span></div></li>
+        <li><div><b>남은 화면 정리</b><span>게임이 켜진 채 빈자리 → 왼쪽 위 <b>나가기</b> → 오른쪽 위 <b>처음 화면으로</b></span></div></li>
+        <li><div><b>막힌 사람 돕기</b><span>코드 틀림 · 소리 안 남 → <a href="#faq" data-go="faq">이럴 땐?</a></span></div></li>
+        <li><div><b>공기처럼</b><span>앞쪽 · 뒤쪽 통로를 천천히. 필요할 때만 나서요</span></div></li>
+      </ol></div>
+      <div class="kv"><div><b>위치</b>교실 앞쪽 · 뒤쪽 통로</div><div class="say">💬 여기 빈자리 있어요!</div></div>
+    </div></div>
+    <div class="rcard" data-r="photo" data-slide><div class="rgrid">
+      <div><h3>📷 사진관</h3><ol class="steps">
+        <li><div><b>촬영 PC 옆에서 안내</b><span>학번 · 이름 넣고 → 10장 찍고 → 4장 고르기 → 보내기</span></div></li>
+        <li><div><b>인쇄되면 복도 빨랫줄에 걸기</b><span>스티커에는 찾기 번호만 있어요</span></div></li>
+        <li><div><b>인쇄 PC에서 "걸었어요"</b><span>찾으러 오면 찾기 번호로 찾아 줘요</span></div></li>
+      </ol></div>
+      <div class="kv"><div><b>위치</b>왼쪽 뒤 25 · 26번 촬영 PC와 인쇄 PC 사이</div><div><b>기억할 것</b>프린터는 1분에 1장 · AI 변환은 한 명에 20초쯤</div><div class="say">💬 게임 하다가 복도에서 찾아가세요!</div></div>
+    </div><a class="vid" href="https://claude.ai/artifact/3ZRNxYBmo5VUfFrGiY9zpE" target="_blank" rel="noopener">🎬 영상 ③ <small>사진관 전체 2분 41초</small></a></div>
+    <div class="rcard" data-r="ps" data-slide><div class="rgrid">
+      <div><h3>🕹️ 플스</h3><ol class="steps">
+        <li><div><b>자리를 기다리는 사람만</b><span>게임 포털 자리가 꽉 찼을 때</span></div></li>
+        <li><div><b>한 사람 3분, 길어도 4분</b><span>자리가 나면 바로 컴퓨터로 보내요</span></div></li>
+        <li><div><b>끝날 때 한마디</b><span>"포털 게임 하고 오면 더 하게 해 줄게!"</span></div></li>
+      </ol></div>
+      <div class="kv"><div><b>위치</b>왼쪽 맨 뒤 잡동사니 구역</div><div class="say">💬 포털 게임 하고 오면 더 하게 해 줄게!</div></div>
+    </div></div>
+    <div class="rcard" data-r="pc" data-slide><div class="rgrid">
+      <div><h3>🖥️ 컴퓨터 조장 (4교시)</h3><ol class="steps">
+        <li><div><b>내 줄 8대 맡기</b><span>왼쪽 · 가운데 · 오른쪽 줄 중 하나 + 1학년 1 ~ 2명</span></div></li>
+        <li><div><b>첫 대는 같이</b><span>1학년 앞에서 <a href="#pcset" data-go="pcset">세팅 6단계</a>를 한 번 보여 주기</span></div></li>
+        <li><div><b>나머지는 1학년이</b><span>조장은 옆에서 확인만</span></div></li>
+        <li><div><b>다 되면 체크</b><span><a href="#pcset" data-go="pcset">24대 체크</a>에서 그 자리 눌러 ✓</span></div></li>
+      </ol></div>
+      <div class="kv"><div><b>시간</b>12:00 ~ 12:20 세팅 · 12:20 점검</div><div><b>휴대폰으로</b>이 사이트 → 컴퓨터 세팅 탭</div><div class="say">💬 한 대에 1분이면 돼!</div></div>
+    </div></div>
   </div>
-  <div class="g3">
-    <div class="card team" style="--c:var(--vi)"><h3>🖥️ 컴퓨터 팀 × 3</h3><div class="ppl">조장(믿을 만한 부원) 1 + 1학년 1~2명 · 줄마다 한 조</div><ul><li>왼쪽 줄 · 가운데 줄 · 오른쪽 줄 8대씩</li><li>한 대에 1분: <a href="#s-pc">컴퓨터 세팅 6단계</a></li><li>다 되면 <a href="#s-pcs">24대 체크</a>에 ✓</li></ul></div>
-    <div class="card team" style="--c:var(--pink)"><h3>📺 기획자</h3><div class="ppl">나 혼자</div><ul><li>메인 TV 컴퓨터에 전광판 · 입장 코드</li><li>입장 코드가 TV에 보이는지</li><li>조장들이 막히면 도와주기</li></ul></div>
-    <div class="card team" style="--c:var(--teal)"><h3>📷 사진관 팀</h3><div class="ppl">사진관 담당 2명</div><ul><li>촬영 PC 25 · 26번 켜고 카메라 확인</li><li>인쇄 PC 로그인 · 프린터 연결</li><li>시험 인쇄 한 장</li></ul></div>
-    <div class="card team" style="--c:var(--amb)"><h3>🚪 문 팀</h3><div class="ppl">뒷문 1 + 앞문 1</div><ul><li>뒷문 책상: 체크판 3장 · 클립보드 · 색깔펜 2색 · 동아리 도장 · 인주</li><li>앞문 책상: 간식 · 키캡</li><li>큰 안내판 붙이기</li></ul></div>
-    <div class="card team" style="--c:#6b6590"><h3>🕹️ 플스 · 정리</h3><div class="ppl">1~2명</div><ul><li>플스 켜고 컨트롤러 충전 확인</li><li>통로 비우기 · 가방 한쪽으로</li><li>헤드셋 개수 세기</li></ul></div>
-    <div class="card" style="background:var(--grnS);border-color:#bfe8cd"><h3>🔁 리허설 (12:30)</h3><p>한 명이 관람객이 되어 <b>뒷문 → 자리 → 입장 → 게임 열기</b>까지 해 봐요. 게임은 끝까지 하지 말고 왼쪽 위 <b>나가기</b> → 오른쪽 위 <b>처음 화면으로</b>. (연습 기록이 랭킹에 안 남게)</p></div>
-  </div>
-  <a class="vid" href="https://claude.ai/artifact/3ZRNxYBmo5VUfFrGiY9zpE" target="_blank" rel="noopener">🎬 영상 ③ <small>2:23 ~ 2:41 사진관 담당 준비</small></a>
-</div>
+  <a class="vid" href="https://claude.ai/artifact/3ZRNxYBmo5VUfFrGiY9zpE" target="_blank" rel="noopener">🎬 영상 ② <small>3:06 ~ 5:15 역할 설명 (선물 부분만 바뀌기 전 내용)</small></a>
 </section>
 
-<!-- 9. 컴퓨터 세팅 6단계 -->
-<section class="slide" id="s-pc" data-t="컴퓨터 한 대 세팅 (6단계)">
-<div class="in">
-  <span class="chap">9 · 컴퓨터 세팅</span>
-  <h2>컴퓨터 한 대에 <em>1분</em>, 6단계</h2>
-  <p class="lead">조장은 첫 대를 1학년 앞에서 같이 해 보고, 나머지는 1학년이 하게 맡겨요.</p>
-  <ol class="steps">
-    <li><div><b>전원 켜고 윈도우 들어가기</b><span>학교 컴퓨터 로그인 방법은 선생님 안내대로.</span></div></li>
-    <li><div><b>크롬 열고 주소 입력</b><span class="url big">thfk-shell.github.io/project-showcase/2026/hybrid-game-portal</span><span>길면 <code>thfk-shell.github.io/project-showcase</code>까지만 치고 '하이브리드 게임 포털'을 눌러도 돼요.</span></div></li>
-    <li><div><b>입장 화면인지 확인</b><span>학번 · 이름 · 입장 코드 칸이 보이면 정답. 누군가 로그인돼 있으면 로그아웃해요.</span></div></li>
-    <li><div><b>F11 = 전체 화면</b><span>주소창이 사라져서 관람객이 다른 사이트로 못 가요.</span></div></li>
-    <li><div><b>헤드셋 꽂고 소리 확인</b><span>윈도우 소리를 절반쯤. 모든 게임에 소리가 있어요.</span></div></li>
-    <li><div><b>체크하기</b><span>다음 장 <a href="#s-pcs">24대 체크</a>에서 그 자리를 눌러 ✓.</span></div></li>
-  </ol>
-  <div class="g2" style="margin-top:14px">
-    <p class="note r" style="margin:0">❌ 입장 코드를 미리 넣어 두지 마세요. 5분마다 바뀌어서 틀려요.</p>
-    <p class="note r" style="margin:0">❌ 부원 학번으로 입장해 두지 마세요. 그 사람 이름으로 기록이 남아요.</p>
+<!-- ===== 4교시 준비 ===== -->
+<section data-tab="prep" data-name="4교시 준비">
+  <div class="blk" data-slide>
+    <h2>4교시 45분, 이렇게 나눠요</h2>
+    <div class="when">
+      <div style="--c:var(--vi)"><b>11:55</b><span>모이기 5분 · 팀 나누기</span></div>
+      <div style="--c:var(--teal)"><b>12:00</b><span>팀별 준비 20분</span></div>
+      <div style="--c:var(--amb)"><b>12:20</b><span>점검 10분 · 24대 ✓ · 시험 인쇄</span></div>
+      <div style="--c:var(--pink)"><b>12:30</b><span>리허설 한 바퀴 · 5교시 자리로</span></div>
+    </div>
+    <div class="g3">
+      <div class="card team" style="--c:var(--vi)"><h3>🖥️ 컴퓨터 팀 × 3</h3><div class="ppl">조장 1 + 1학년 1 ~ 2명 · 줄마다 한 팀</div><ul><li>왼쪽 · 가운데 · 오른쪽 줄 8대씩</li><li><a href="#pcset" data-go="pcset">세팅 6단계</a> · 다 되면 ✓</li></ul></div>
+      <div class="card team" style="--c:var(--pink)"><h3>📺 전광판</h3><div class="ppl">기획자</div><ul><li>메인 TV 컴퓨터에 랭킹 전광판</li><li>입장 코드가 TV에 크게 보이는지</li></ul></div>
+      <div class="card team" style="--c:var(--teal)"><h3>📷 사진관 팀</h3><div class="ppl">사진관 담당</div><ul><li>촬영 PC 25 · 26번 · 카메라</li><li>인쇄 PC 로그인 · 프린터 · 시험 인쇄</li></ul></div>
+      <div class="card team" style="--c:var(--amb)"><h3>🚪 문 팀</h3><div class="ppl">뒷문 · 앞문 담당</div><ul><li>뒷문: 체크판 3장 · 클립보드 · 색깔펜 · 도장 · 인주</li><li>앞문: 간식 · 키캡</li></ul></div>
+      <div class="card team" style="--c:#6b6590"><h3>🕹️ 플스 · 정리</h3><div class="ppl">남는 사람</div><ul><li>플스 · 컨트롤러 확인</li><li>통로 비우기 · 헤드셋 개수 세기</li></ul></div>
+      <div class="card team" style="--c:var(--grn)"><h3>🔁 리허설 (12:30)</h3><div class="ppl">한 명이 관람객 역할</div><ul><li>뒷문 → 자리 → 입장 → 게임 열기까지</li><li>끝까지 하지 말고 <b>나가기 → 처음 화면으로</b> (연습 기록이 랭킹에 안 남게)</li></ul></div>
+    </div>
+    <a class="vid" href="https://claude.ai/artifact/3ZRNxYBmo5VUfFrGiY9zpE" target="_blank" rel="noopener">🎬 영상 ③ <small>2:23 ~ 2:41 사진관 준비</small></a>
   </div>
-</div>
 </section>
 
-<!-- 10. 24대 체크 -->
-<section class="slide" id="s-pcs" data-t="24대 체크">
-<div class="in">
-  <span class="chap">10 · 24대 체크</span>
-  <h2>다 된 자리를 <em>눌러서 ✓</em></h2>
-  <p class="lead">앞에서 뒤로 1 ~ 4번째 칸, 줄마다 2자리예요. 체크는 이 기기에만 저장돼요 (조장 휴대폰으로 하면 편해요).</p>
-  <div class="pcs" id="pcs"></div>
-  <div class="pcsum"><span id="pcsum">0 / 26</span><button type="button" class="btn" id="pcclear">모두 지우기</button></div>
-</div>
-</section>
-
-<!-- 11. 기획자 메모 -->
-<section class="slide" id="s-me" data-t="기획자 메모: 내가 할 일">
-<div class="in">
-  <span class="chap me">📝 기획자 메모 · 나만 봐도 되는 장</span>
-  <h2>기획자가 <em>할 일</em>을 시간 순서로</h2>
-  <div class="g3">
-    <div class="card"><span class="tag a">12/29 (화) 전날</span><ul class="check" data-ck="me1">
-      <li><input type="checkbox" id="m11"><label for="m11">믿을 만한 부원 3명(컴퓨터 조장)에게 이 사이트로 설명<small>8 · 9 · 10장만 보여 주면 돼요</small></label></li>
-      <li><input type="checkbox" id="m12"><label for="m12">학번 체크판 3장 인쇄<small>관리자 → 인쇄물 · 도장판은 안 뽑아요 (학교가 줌)</small></label></li>
-      <li><input type="checkbox" id="m13"><label for="m13">동아리 도장 · 인주 · 색깔펜 2색 · 클립보드 챙기기</label></li>
-      <li><input type="checkbox" id="m14"><label for="m14">'정해야 할 것' 정하기<small>앞문 선물 기준이 제일 급해요</small></label></li>
-      <li><input type="checkbox" id="m15"><label for="m15">관리자 → 데이터 → '베타 기록 모두 초기화'<small>발표회 전날 밤에 (그 전엔 하지 않기)</small></label></li>
-    </ul></div>
-    <div class="card"><span class="tag p">12/30 (수) 아침 ~ 4교시</span><ul class="check" data-ck="me2">
-      <li><input type="checkbox" id="m21"><label for="m21">관리자 홈 → 발표회 단계 → <b>'발표회 당일'</b><small>모든 컴퓨터에 입장 화면이 켜져요</small></label></li>
-      <li><input type="checkbox" id="m22"><label for="m22">입장 코드 '5분마다 자동 바꾸기' 켜기</label></li>
-      <li><input type="checkbox" id="m23"><label for="m23">메인 TV 컴퓨터: 포털 → 개발자 로그인(관리자 계정) → 랭킹 → 전광판 → 전체 화면<small>위쪽에 입장 코드가 크게 보이면 성공</small></label></li>
-      <li><input type="checkbox" id="m24"><label for="m24">그 컴퓨터 절전 · 화면 꺼짐 '안 함'<small>화면이 꺼지면 코드가 안 보여요</small></label></li>
-      <li><input type="checkbox" id="m25"><label for="m25">리허설 뒤 랭킹에 연습 기록이 있으면 '랭킹 기록 모두 지우기'</label></li>
-    </ul></div>
-    <div class="card"><span class="tag t">운영 중 · 끝나고</span><ul class="check" data-ck="me3">
-      <li><input type="checkbox" id="m31"><label for="m31">5교시 시작 전 자리 지키미 4자리 찼는지</label></li>
-      <li><input type="checkbox" id="m32"><label for="m32">13:35 교대: 뒷문 체크판 · 도장 넘겨주기</label></li>
-      <li><input type="checkbox" id="m33"><label for="m33">14:30 끝: 랭킹 CSV 내려받기<small>관리자 → 랭킹 · 랭킹 선물 줄 학생 찾기</small></label></li>
-      <li><input type="checkbox" id="m34"><label for="m34">사진관 인쇄 PC에서 남은 사진 모두 지우기</label></li>
-      <li><input type="checkbox" id="m35"><label for="m35">발표회 단계 → '모두에게 공개'<small>집에서도 플레이할 수 있게</small></label></li>
-    </ul></div>
+<!-- ===== 컴퓨터 세팅 ===== -->
+<section data-tab="pcset" data-name="컴퓨터 세팅">
+  <div class="blk" data-slide>
+    <h2>컴퓨터 한 대 = 1분, 6단계</h2>
+    <div class="g2">
+      <ol class="steps">
+        <li><div><b>전원 켜고 윈도우 들어가기</b><span>학교 컴퓨터 로그인 방법은 선생님 안내대로</span></div></li>
+        <li><div><b>크롬 열고 주소 입력</b><span class="url">thfk-shell.github.io/project-showcase/2026/hybrid-game-portal</span><span>길면 <b>thfk-shell.github.io/project-showcase</b>까지 치고 '하이브리드 게임 포털' 누르기</span></div></li>
+        <li><div><b>입장 화면인지 확인</b><span>학번 · 이름 · 입장 코드 칸이 보이면 정답</span></div></li>
+      </ol>
+      <ol class="steps" style="counter-reset:s 3">
+        <li><div><b>F11 = 전체 화면</b><span>주소창이 사라져서 다른 사이트로 못 가요</span></div></li>
+        <li><div><b>헤드셋 꽂고 소리 확인</b><span>윈도우 소리 절반쯤</span></div></li>
+        <li><div><b>아래 24대 체크에서 ✓</b><span>조장 휴대폰으로 누르면 편해요</span></div></li>
+      </ol>
+    </div>
+    <div class="g2" style="margin-top:10px">
+      <p class="note r" style="margin:0">❌ 입장 코드를 미리 넣어 두지 않기 (5분마다 바뀌어요)</p>
+      <p class="note r" style="margin:0">❌ 부원 학번으로 입장해 두지 않기 (그 사람 기록으로 남아요)</p>
+    </div>
   </div>
-  <p class="note">💡 TV 컴퓨터가 말썽이면: 관리자 홈 → 입장 코드 → <b>크게 띄우기</b>로 아무 노트북에서나 코드를 띄울 수 있어요. 서브TV가 메인 TV와 같은 화면이 아니면, 관리자 계정은 메인 TV 한 곳에만 띄워요.</p>
-</div>
-</section>
-
-<!-- 12. 정해야 할 것 -->
-<section class="slide" id="s-decide" data-t="정해야 할 것">
-<div class="in">
-  <span class="chap q">❓ 정해야 할 것 · 기획자 확정 전</span>
-  <h2>아직 <em>정해지지 않은</em> 것</h2>
-  <p class="lead">정해지면 기획자가 이 장을 고쳐요. 그 전까지는 초록 칸(추천)대로 생각해 두세요.</p>
-  <div class="g2">
-    <div class="card dec"><h3>① 앞문 선물은 무엇을 보고 줄까?</h3><p>학교 도장판에는 우리 도장이 한 칸뿐이라, 예전처럼 '도장 개수'로 셀 수 없어요.</p>
-      <div class="opt"><div class="rec"><b>추천: 나갈 때 간식 1개</b>게임 한 판 + 별점 하고 나가면 누구나. 키캡은 체크판에 <b>다섯 번째 줄</b>이 그어질 때 뒷문에서 바로 줘요.</div><div><b>또는: 선물 없이 도장만</b>간식·키캡은 랭킹 선물로만.</div></div></div>
-    <div class="card dec"><h3>② 학교 도장판에는 몇 번 찍을까?</h3><p>학교 도장판의 규칙(동아리마다 한 칸인지)을 선생님께 확인해야 해요.</p>
-      <div class="opt"><div class="rec"><b>추천: 처음 왔을 때 한 번</b>이미 우리 도장이 있으면 체크판에만 표시.</div><div><b>또는: 올 때마다</b>칸이 남아 있으면 찍어 주기.</div></div></div>
-    <div class="card dec"><h3>③ 누가 컴퓨터 조장?</h3><p>믿을 만한 부원 3명 (왼쪽 · 가운데 · 오른쪽 줄). 1학년은 조마다 1~2명. <a href="shift.html">타임·역할 기록</a>에 적어 주세요.</p></div>
-    <div class="card dec"><h3>④ 메인 TV에는 어떤 컴퓨터를?</h3><p>메인 TV에 연결된 컴퓨터(또는 노트북)와 서브TV가 같은 화면인지, 4교시 전에 한 번 확인해요.</p></div>
+  <div class="blk">
+    <h2>24대 체크 <small style="font-size:15px;color:var(--sub);font-weight:700">앞 1 → 뒤 4 · 줄마다 2자리 · 이 기기에만 저장</small></h2>
+    <div class="pcs" id="pcs"></div>
+    <div class="pcsum"><span id="pcsum">0 / 26</span><button type="button" class="btn" id="pcclear">모두 지우기</button></div>
   </div>
-</div>
 </section>
 
-<!-- 13. 이럴 땐? -->
-<section class="slide" id="s-faq" data-t="이럴 땐?">
-<div class="in">
-  <span class="chap">13 · 이럴 땐?</span>
-  <h2>막히면 <em>여기부터</em></h2>
-  <div class="g2">
+<!-- ===== 학번 체크판 ===== -->
+<section data-tab="sheet" data-name="학번 체크판">
+  <div class="blk" data-slide>
+    <h2>학번 다섯 자리 = 학년 · 반 · 번호</h2>
+    <p class="lead">예) <b>2 03 07</b> → 2학년 종이 · 3반 칸 · 7번 줄. 칸마다 학번이 옅게 적혀 있어서 숫자 그대로 찾으면 돼요.</p>
+    <div class="g2">
+      <div class="card scroll">
+        <table class="ck" aria-label="2학년 체크판 일부 예시">
+          <thead><tr><th>2학년</th><th>1반</th><th>2반</th><th>3반</th><th>4반</th></tr></thead>
+          <tbody>
+            <tr><th>6번</th><td><small>20106</small></td><td><small>20206</small></td><td><small>20306</small></td><td><small>20406</small></td></tr>
+            <tr><th>7번</th><td><small>20107</small></td><td><small>20207</small></td><td class="hit"><span class="t">||</span><span class="t r">|</span></td><td><small>20407</small></td></tr>
+            <tr><th>8번</th><td><span class="t">|</span></td><td><small>20208</small></td><td><small>20308</small></td><td><small>20408</small></td></tr>
+          </tbody>
+        </table>
+        <p style="margin-top:8px;font-size:14.5px">예시: 20307은 5교시에 2번(파랑), 6교시에 1번(빨강) 왔어요.</p>
+      </div>
+      <ol class="steps">
+        <li><div><b>올 때마다 색깔펜으로 한 줄 ( | )</b><span>다섯 번째는 가로로 긋기</span></div></li>
+        <li><div><b>5교시 · 6교시 색 바꾸기 (선택)</b><span>나중에 언제 많이 왔는지 보여요</span></div></li>
+        <li><div><b>26번 이상 · 선생님</b><span>뒷면 빈 곳에 학번(또는 '선생님') 적고 표시</span></div></li>
+        <li><div><b>부원만 보기</b><span>끝나면 기획자에게 돌려줘요</span></div></li>
+      </ol>
+    </div>
+    <p class="note">🖨️ 인쇄: 게임 포털 관리자 → 인쇄물 → 학번 체크판 (1·2·3학년) · A4 · 배율 100%</p>
+  </div>
+</section>
+
+<!-- ===== 이럴 땐 ===== -->
+<section data-tab="faq" data-name="이럴 땐?">
+  <h2>막히면 여기부터</h2>
+  <div class="g2" style="align-items:start">
     <div>
-      <details><summary>"입장 코드가 틀렸대요"</summary><p>TV의 숫자를 다시 보고 넣어요. 코드는 5분마다 바뀌고 바로 전 코드는 1분 더 돼요. 계속 안 되면 기획자에게.</p></details>
-      <details><summary>TV에 입장 코드가 안 보여요</summary><p>TV 컴퓨터가 잠들었거나 로그아웃된 거예요. 기획자가 다시 전광판을 띄우거나, 관리자 홈 → 입장 코드 → '크게 띄우기'.</p></details>
-      <details><summary>빈자리에 다른 사람 화면이 남아 있어요</summary><p>별점을 남겼거나 게임 밖에서 3분이 지나면 저절로 처음 화면이 돼요. <b>게임이 켜진 채</b>면 그대로 남으니까, 왼쪽 위 '나가기' → 오른쪽 위 '처음 화면으로'.</p></details>
-      <details><summary>소리가 안 나요</summary><p>헤드셋이 꽂혀 있는지, 윈도우 소리가 꺼져 있지 않은지 봐요. 게임 화면을 한 번 눌러야 소리가 나는 게임도 있어요.</p></details>
+      <details><summary>"입장 코드가 틀렸대요"</summary><p>TV 숫자를 다시 보고 넣어요. 5분마다 바뀌고 바로 전 코드는 1분 더 돼요. 계속 안 되면 기획자에게.</p></details>
+      <details><summary>TV에 입장 코드가 안 보여요</summary><p>TV 컴퓨터가 잠들었거나 로그아웃된 거예요. 기획자를 불러요.</p></details>
+      <details><summary>빈자리에 다른 사람 화면이 남아 있어요</summary><p>게임이 켜진 채면 왼쪽 위 '나가기' → 오른쪽 위 '처음 화면으로'.</p></details>
+      <details><summary>소리가 안 나요</summary><p>헤드셋이 꽂혔는지, 윈도우 소리가 꺼졌는지 봐요. 게임 화면을 한 번 눌러야 소리가 나는 게임도 있어요.</p></details>
     </div>
     <div>
-      <details><summary>친구 학번으로 들어갔대요</summary><p>오른쪽 위 '처음 화면으로'를 누르고 자기 학번으로 다시 입장하게 해 주세요. 랭킹 선물은 학번으로 찾아요.</p></details>
-      <details><summary>자리가 꽉 찼어요</summary><p>뒷문에서 잠깐 기다리게 하고, 원하면 플스(3분)나 사진관으로 안내해요. 자리가 나면 바로 채워요.</p></details>
+      <details><summary>친구 학번으로 들어갔대요</summary><p>오른쪽 위 '처음 화면으로'를 누르고 자기 학번으로 다시 입장해요.</p></details>
+      <details><summary>자리가 꽉 찼어요</summary><p>뒷문에서 잠깐 기다리게 하고, 원하면 플스(3분)나 사진관으로 안내해요.</p></details>
       <details><summary>사진관에서 "전송이 안 됐어요"</summary><p>인쇄 PC가 켜져 있고 인터넷이 되는지 확인하고 '한 번 더 보내기'. 같은 사진이 두 번 인쇄되지는 않아요.</p></details>
       <details><summary>그래도 모르겠어요</summary><p>기획자나 옆 부원을 불러요. 재미로 하는 발표회니까 너무 걱정하지 말아요!</p></details>
     </div>
   </div>
-</div>
-</section>
-
-<!-- 14. 바로가기 -->
-<section class="slide" id="s-links" data-t="바로가기 · 영상">
-<div class="in">
-  <span class="chap">14 · 바로가기</span>
-  <h2>자주 여는 곳</h2>
+  <h2 style="margin-top:22px">바로가기</h2>
   <div class="links">
-    <a href="../hybrid-game-portal/" target="_blank" rel="noopener"><span class="ic">🎮</span><span><b>하이브리드 게임 포털</b><small>관람객 24자리 · 관리자</small></span></a>
-    <a href="https://claude.ai/artifact/3ZRNxYBmo5VUfFrGiY9zpE" target="_blank" rel="noopener"><span class="ic">🎬</span><span><b>공지 · 영상 다시보기</b><small>영상 ①②③ · 대본 (시간 누르면 거기부터)</small></span></a>
-    <a href="shift.html"><span class="ic">🗓️</span><span><b>타임 · 역할 기록</b><small>내 타임과 역할 · 학교 계정</small></span></a>
-    <a href="../hybrid-photo-booth/" target="_blank" rel="noopener"><span class="ic">📷</span><span><b>사진관 · 촬영 PC</b><small>25 · 26번 자리</small></span></a>
-    <a href="../hybrid-photo-booth/print.html" target="_blank" rel="noopener"><span class="ic">🖨️</span><span><b>사진관 · 인쇄 PC</b><small>관리자 계정 · 프린터</small></span></a>
-    <a href="../game-portal/" target="_blank" rel="noopener"><span class="ic">📋</span><span><b>주제 선정 게시판</b><small>게임 주제 · 진행 상태</small></span></a>
+    <a href="../hybrid-game-portal/" target="_blank" rel="noopener"><span class="e">🎮</span><span><b>게임 포털</b><small>관람객 24자리 · 관리자</small></span></a>
+    <a href="https://claude.ai/artifact/3ZRNxYBmo5VUfFrGiY9zpE" target="_blank" rel="noopener"><span class="e">🎬</span><span><b>공지 · 영상</b><small>대본 시간 누르면 거기부터</small></span></a>
+    <a href="shift.html"><span class="e">🗓️</span><span><b>타임 · 역할 기록</b><small>학교 계정</small></span></a>
+    <a href="../hybrid-photo-booth/" target="_blank" rel="noopener"><span class="e">📷</span><span><b>사진관 촬영 PC</b><small>25 · 26번</small></span></a>
+    <a href="../hybrid-photo-booth/print.html" target="_blank" rel="noopener"><span class="e">🖨️</span><span><b>사진관 인쇄 PC</b><small>관리자 계정</small></span></a>
+    <a href="../game-portal/" target="_blank" rel="noopener"><span class="e">📋</span><span><b>주제 선정 게시판</b><small>게임 주제</small></span></a>
   </div>
-  <p class="note g">🎬 영상 대본에서 시간을 누르면 그 부분부터 재생돼요. 영상 ②의 '도장판 다섯 칸 · 앞문에서 도장 개수 보고 선물' 부분만 바뀌기 전 내용이에요.</p>
-</div>
 </section>
 
-<footer>숭신고 하이브리드 동아리 · 2026 발표회 운영 안내 · 개인 이름 · 학번 · 연락처는 이 페이지에 적지 않아요 (화면 속 학번 · 이름은 예시).</footer>
+<!-- ===== 기획자 ===== -->
+<section data-tab="plan" data-name="기획자">
+  <div class="blk">
+    <h2>📝 기획자 메모</h2>
+    <p class="lead">기획자가 할 일을 시간 순서로. 체크는 이 기기에만 저장돼요.</p>
+    <div class="g3">
+      <div class="card"><span class="tag">12/29 (화) 전날</span><ul class="check">
+        <li><input type="checkbox" id="m11"><label for="m11">컴퓨터 조장 3명에게 설명<small>내 역할 → 컴퓨터 조장 · 컴퓨터 세팅 탭</small></label></li>
+        <li><input type="checkbox" id="m12"><label for="m12">학번 체크판 3장 인쇄<small>도장판은 안 뽑아요 (학교가 줌)</small></label></li>
+        <li><input type="checkbox" id="m13"><label for="m13">동아리 도장 · 인주 · 색깔펜 · 클립보드</label></li>
+        <li><input type="checkbox" id="m14"><label for="m14">아래 '정해야 할 것' 정하기</label></li>
+        <li><input type="checkbox" id="m15"><label for="m15">관리자 → 데이터 → '베타 기록 모두 초기화'<small>전날 밤에</small></label></li>
+      </ul></div>
+      <div class="card"><span class="tag">12/30 아침 ~ 4교시</span><ul class="check">
+        <li><input type="checkbox" id="m21"><label for="m21">관리자 홈 → 발표회 단계 → '발표회 당일'<small>모든 컴퓨터에 입장 화면이 켜져요</small></label></li>
+        <li><input type="checkbox" id="m22"><label for="m22">입장 코드 '5분마다 자동 바꾸기' 켜기</label></li>
+        <li><input type="checkbox" id="m23"><label for="m23">메인 TV 컴퓨터: 포털 → 개발자 로그인(관리자) → 랭킹 → 전광판 → 전체 화면<small>위쪽에 입장 코드가 보이면 성공</small></label></li>
+        <li><input type="checkbox" id="m24"><label for="m24">그 컴퓨터 절전 · 화면 꺼짐 '안 함'</label></li>
+        <li><input type="checkbox" id="m25"><label for="m25">리허설 기록이 랭킹에 있으면 지우기</label></li>
+      </ul></div>
+      <div class="card"><span class="tag">운영 중 · 끝나고</span><ul class="check">
+        <li><input type="checkbox" id="m31"><label for="m31">5교시 전 자리 지키미 4자리 확인</label></li>
+        <li><input type="checkbox" id="m32"><label for="m32">13:35 교대: 체크판 · 도장 넘기기</label></li>
+        <li><input type="checkbox" id="m33"><label for="m33">14:30 랭킹 CSV 내려받기</label></li>
+        <li><input type="checkbox" id="m34"><label for="m34">사진관 남은 사진 지우기</label></li>
+        <li><input type="checkbox" id="m35"><label for="m35">발표회 단계 → '모두에게 공개'</label></li>
+      </ul></div>
+    </div>
+    <p class="note">💡 TV 컴퓨터가 말썽이면: 관리자 홈 → 입장 코드 → '크게 띄우기'로 아무 노트북에서나 코드를 띄울 수 있어요. 관리자 계정 전광판은 한 곳에만 띄워요.</p>
+  </div>
+  <div class="blk">
+    <h2>❓ 정해야 할 것</h2>
+    <div class="g2">
+      <div class="card dec"><h3>① 앞문 선물 기준</h3><p>학교 도장판이라 '도장 개수'로 셀 수 없어요.</p><div class="opt"><div class="rec"><b>추천</b>나갈 때 누구나 간식 1개 · 키캡은 체크판 다섯 번째 줄 때 뒷문에서</div><div><b>또는</b>도장만 · 간식은 랭킹 선물로만</div></div></div>
+      <div class="card dec"><h3>② 학교 도장판에 몇 번?</h3><p>학교 도장판 규칙을 선생님께 확인.</p><div class="opt"><div class="rec"><b>추천</b>처음 한 번 · 다시 오면 체크판에만</div><div><b>또는</b>올 때마다 칸이 남아 있으면</div></div></div>
+      <div class="card dec"><h3>③ 컴퓨터 조장 3명</h3><p>왼쪽 · 가운데 · 오른쪽 줄. <a href="shift.html">타임·역할 기록</a>에 적기.</p></div>
+      <div class="card dec"><h3>④ 메인 TV 컴퓨터</h3><p>어떤 컴퓨터를 연결할지, 서브TV가 같은 화면인지 확인.</p></div>
+    </div>
+  </div>
+</section>
+</main>
+<footer>숭신고 하이브리드 동아리 · 2026 발표회 운영 안내 · 화면 속 학번 · 이름은 예시예요.</footer>
 
-<nav class="nav" aria-label="장 넘기기">
-  <button type="button" id="prev" aria-label="이전 장">◀</button>
-  <button type="button" id="tocbtn" class="where" aria-expanded="false" aria-controls="toc"><span id="where">표지</span><small id="cnt"></small></button>
-  <button type="button" id="next" aria-label="다음 장">▶</button>
-  <button type="button" id="pres" aria-label="발표 모드 (전체 화면)" title="발표 모드">⛶</button>
-</nav>
-<div class="toc" id="toc" hidden></div>
+<div id="show" aria-hidden="true"><div id="stage"></div>
+  <div class="sbar"><button type="button" id="sp" aria-label="이전">◀</button><span id="sn"></span><button type="button" id="sx">▶</button><button type="button" id="sq">닫기</button></div>
+</div>
 
 <script>
 (function () {
-  var S = [].slice.call(document.querySelectorAll('.slide')), cur = 0;
-  var where = document.getElementById('where'), cnt = document.getElementById('cnt'), prog = document.getElementById('prog');
-  var toc = document.getElementById('toc'), tocbtn = document.getElementById('tocbtn');
-  toc.innerHTML = S.map(function (s, i) { return '<a href="#' + s.id + '"><span>' + s.dataset.t + '</span><small>' + (i + 1) + '</small></a>'; }).join('');
-  function paint() {
-    where.textContent = S[cur].dataset.t; cnt.textContent = (cur + 1) + ' / ' + S.length;
-    prog.style.width = ((cur + 1) / S.length * 100) + '%';
-    [].forEach.call(toc.querySelectorAll('a'), function (a, i) { a.classList.toggle('cur', i === cur); });
+  var $ = function (s, r) { return (r || document).querySelector(s); }, $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
+  var secs = $$('section[data-tab]'), tabs = $('#tabs');
+  tabs.innerHTML = secs.map(function (s) { return '<button type="button" class="tab" role="tab" data-t="' + s.dataset.tab + '">' + s.dataset.name + '</button>'; }).join('');
+  function show(t, noScroll) {
+    if (!secs.some(function (s) { return s.dataset.tab === t; })) t = 'all';
+    secs.forEach(function (s) { s.classList.toggle('on', s.dataset.tab === t); });
+    $$('.tab').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.t === t); });
+    var b = $('.tab[data-t="' + t + '"]'); if (b) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (location.hash.slice(1).split('&')[0] !== t) history.replaceState(null, '', '#' + t + (R ? '&' + R : ''));
+    if (!noScroll) scrollTo(0, 0);
   }
-  function go(i) { cur = Math.max(0, Math.min(S.length - 1, i)); S[cur].scrollIntoView(); paint(); }
-  function nearest() {
-    var best = 0, bd = 1e9;
-    S.forEach(function (s, i) { var d = Math.abs(s.getBoundingClientRect().top); if (d < bd) { bd = d; best = i; } });
-    return best;
-  }
-  var t; addEventListener('scroll', function () { clearTimeout(t); t = setTimeout(function () { cur = nearest(); paint(); }, 60); }, { passive: true });
-  document.getElementById('prev').onclick = function () { go(nearest() - 1); };
-  document.getElementById('next').onclick = function () { go(nearest() + 1); };
-  tocbtn.onclick = function () { var o = toc.hidden; toc.hidden = !o; tocbtn.setAttribute('aria-expanded', o); };
-  toc.addEventListener('click', function () { toc.hidden = true; tocbtn.setAttribute('aria-expanded', 'false'); });
-  document.getElementById('pres').onclick = function () {
-    var on = !document.body.classList.contains('present');
-    document.body.classList.toggle('present', on);
-    if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {});
-    if (!on && document.fullscreenElement) document.exitFullscreen();
-    setTimeout(function () { go(cur); }, 200);
-  };
-  document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement) document.body.classList.remove('present'); });
-  addEventListener('keydown', function (e) {
-    if (e.target.closest && e.target.closest('input,textarea,select,summary,button')) { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; }
-    if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)) { e.preventDefault(); go(nearest() + 1); }
-    else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)) { e.preventDefault(); go(nearest() - 1); }
-    else if (e.key === 'Escape') { toc.hidden = true; }
-  });
-  paint();
+  tabs.addEventListener('click', function (e) { var b = e.target.closest('.tab'); if (b) show(b.dataset.t); });
+  document.addEventListener('click', function (e) { var a = e.target.closest('[data-go]'); if (a) { e.preventDefault(); show(a.dataset.go); } });
 
-  // 24대 체크 (+ 사진관 25·26)
+  // 내 역할: 고르면 그 카드만. 고른 역할은 기억해 둔다
+  var RL = [['rear', '🚪', '뒷문', '학번 · 도장'], ['front', '👋', '앞문', '인사 · 선물'], ['walk', '🚶', '도우미', '걸어 다니기'], ['photo', '📷', '사진관', '25 · 26번'], ['ps', '🕹️', '플스', '기다리는 사람'], ['pc', '🖥️', '컴퓨터 조장', '4교시 준비']];
+  var R = '';
+  try { R = localStorage.getItem('cdg-role') || ''; } catch (e) {}
+  var hr = (location.hash.match(/&(\w+)/) || [])[1]; if (hr) R = hr;
+  $('#roles').innerHTML = RL.map(function (r) { return '<button type="button" class="rbtn" data-role="' + r[0] + '" aria-pressed="false"><span class="e">' + r[1] + '</span><span><b>' + r[2] + '</b><small>' + r[3] + '</small></span></button>'; }).join('');
+  function role(r) {
+    R = r; try { localStorage.setItem('cdg-role', r); } catch (e) {}
+    $$('.rbtn').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.role === r); });
+    $$('.rcard').forEach(function (c) { c.classList.toggle('on', c.dataset.r === r); });
+    history.replaceState(null, '', '#role&' + r);
+  }
+  $('#roles').addEventListener('click', function (e) { var b = e.target.closest('[data-role]'); if (b) role(b.dataset.role); });
+  if (R) { $$('.rbtn').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.role === R); }); $$('.rcard').forEach(function (c) { c.classList.toggle('on', c.dataset.r === R); }); }
+  else { $('.rcard[data-r="rear"]').classList.add('on'); $('.rbtn[data-role="rear"]').setAttribute('aria-pressed', 'true'); }
+  show(location.hash.slice(1).split('&')[0] || 'all', true);
+  addEventListener('hashchange', function () { show(location.hash.slice(1).split('&')[0], true); });
+
+  // 발표 모드: 지금 탭의 [data-slide]를 한 장씩, 화면에 맞게 줄여서
+  var box = $('#show'), stage = $('#stage'), list = [], at = 0;
+  function fit() {
+    stage.style.transform = 'translate(-50%,-50%) scale(1)';
+    var w = stage.offsetWidth, h = stage.offsetHeight, k = Math.min((innerWidth - 40) / w, (innerHeight - 90) / h, 1.6);
+    stage.style.transform = 'translate(-50%,-50%) translateY(-24px) scale(' + k + ')';
+  }
+  function paint() { stage.innerHTML = ''; stage.appendChild(list[at].cloneNode(true)); var c = stage.firstChild; c.classList.add('on'); c.style.display = 'block'; $('#sn').textContent = (at + 1) + ' / ' + list.length; fit(); }
+  function open() {
+    var cur = $('section.on');
+    list = $$('[data-slide]', cur).filter(function (n) { return !n.classList.contains('rcard') || n.classList.contains('on'); });
+    if (cur.dataset.tab === 'role') list = $$('.rcard', cur);
+    if (!list.length) list = [cur];
+    at = cur.dataset.tab === 'role' ? Math.max(0, list.indexOf($('.rcard.on'))) : 0;
+    box.classList.add('on'); box.setAttribute('aria-hidden', 'false'); paint();
+    if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {});
+  }
+  function close() { box.classList.remove('on'); box.setAttribute('aria-hidden', 'true'); if (document.fullscreenElement) document.exitFullscreen(); }
+  function step(d) { if (!list.length) return; at = Math.max(0, Math.min(list.length - 1, at + d)); paint(); }
+  $('#present').onclick = open; $('#sq').onclick = close; $('#sp').onclick = function () { step(-1); }; $('#sx').onclick = function () { step(1); };
+  addEventListener('resize', function () { if (box.classList.contains('on')) fit(); });
+  document.addEventListener('fullscreenchange', function () { if (box.classList.contains('on')) setTimeout(fit, 50); });
+  addEventListener('keydown', function (e) {
+    if (!box.classList.contains('on')) return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); step(1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); step(-1); }
+    else if (e.key === 'Escape') close();
+  });
+
+  // 24대 체크 + 사진관
   var KEY = 'cdg-pcs-v2', on = {};
   try { on = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
-  var cols = [['왼쪽 줄', 'L'], ['가운데 줄', 'M'], ['오른쪽 줄', 'R']];
-  var box = document.getElementById('pcs');
-  box.innerHTML = cols.map(function (c) {
+  var pcs = $('#pcs');
+  pcs.innerHTML = [['왼쪽 줄', 'L'], ['가운데 줄', 'M'], ['오른쪽 줄', 'R']].map(function (c) {
     var b = ''; for (var r = 1; r <= 4; r++) for (var k = 1; k <= 2; k++) { var id = c[1] + r + k; b += '<button type="button" class="pc" data-pc="' + id + '" aria-pressed="' + !!on[id] + '" aria-label="' + c[0] + ' ' + r + '번째 칸 ' + k + '번 자리">' + r + '-' + k + '</button>'; }
-    return '<div class="col"><b>' + c[0] + ' <small style="color:var(--sub);font-weight:600">앞 1 → 뒤 4</small></b><div class="grid">' + b + '</div></div>';
-  }).join('') + '<div class="col" style="grid-column:1/-1"><b>📷 사진관</b><div class="grid" style="grid-template-columns:repeat(2,minmax(0,160px))">' +
-    ['P25', 'P26'].map(function (id) { return '<button type="button" class="pc" data-pc="' + id + '" aria-pressed="' + !!on[id] + '">' + id.slice(1) + '번 촬영</button>'; }).join('') + '</div></div>';
-  function sum() { var n = Object.keys(on).filter(function (k) { return on[k]; }).length; document.getElementById('pcsum').textContent = n + ' / 26 완료' + (n === 26 ? ' 🎉' : ''); }
-  box.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-pc]'); if (!b) return;
-    var id = b.dataset.pc; on[id] = !on[id]; b.setAttribute('aria-pressed', on[id]);
-    try { localStorage.setItem(KEY, JSON.stringify(on)); } catch (e2) {} sum();
-  });
-  document.getElementById('pcclear').onclick = function () {
-    if (!confirm('24대 체크를 모두 지울까요?')) return;
-    on = {}; try { localStorage.removeItem(KEY); } catch (e) {}
-    [].forEach.call(box.querySelectorAll('[data-pc]'), function (b) { b.setAttribute('aria-pressed', 'false'); }); sum();
-  };
+    return '<div class="col"><b>' + c[0] + '</b><div class="grid">' + b + '</div></div>';
+  }).join('') + '<div class="col"><b>📷 사진관</b><div class="grid">' + ['P25', 'P26'].map(function (id) { return '<button type="button" class="pc" data-pc="' + id + '" aria-pressed="' + !!on[id] + '">' + id.slice(1) + '번</button>'; }).join('') + '</div></div>';
+  function sum() { var n = Object.keys(on).filter(function (k) { return on[k]; }).length; $('#pcsum').textContent = n + ' / 26 완료' + (n === 26 ? ' 🎉' : ''); }
+  pcs.addEventListener('click', function (e) { var b = e.target.closest('[data-pc]'); if (!b) return; var id = b.dataset.pc; on[id] = !on[id]; b.setAttribute('aria-pressed', on[id]); try { localStorage.setItem(KEY, JSON.stringify(on)); } catch (e2) {} sum(); });
+  $('#pcclear').onclick = function () { if (!confirm('체크를 모두 지울까요?')) return; on = {}; try { localStorage.removeItem(KEY); } catch (e) {} $$('[data-pc]', pcs).forEach(function (b) { b.setAttribute('aria-pressed', 'false'); }); sum(); };
   sum();
 
-  // 기획자 체크 목록
+  // 기획자 체크
   var CK = 'cdg-me-v1', ck = {};
   try { ck = JSON.parse(localStorage.getItem(CK) || '{}'); } catch (e) {}
-  [].forEach.call(document.querySelectorAll('.check input'), function (i) {
+  $$('.check input').forEach(function (i) {
     i.checked = !!ck[i.id]; i.closest('li').classList.toggle('done', i.checked);
     i.addEventListener('change', function () { ck[i.id] = i.checked; i.closest('li').classList.toggle('done', i.checked); try { localStorage.setItem(CK, JSON.stringify(ck)); } catch (e) {} });
   });
