@@ -2417,7 +2417,7 @@ img, video, iframe { max-width: 100%; }
 .sf-g { border: .7mm solid #e2507a; border-radius: 4mm; padding: 4mm 5mm; font-size: 4.8mm; line-height: 1.45; font-weight: 600; }
 .sf-g b { display: block; font-size: 6.2mm; font-weight: 900; color: #c2255c; margin-bottom: 1mm; }
 .sf-g.q { border-color: #bdb7d3; } .sf-g.q b { color: #1c1932; }
-.td { height: 297mm; box-sizing: border-box; padding: 10mm 13mm; display: flex; flex-direction: column; gap: 3.6mm; justify-content: space-between; color: #1c1932; word-break: keep-all; }
+.td { height: 297mm; box-sizing: border-box; padding: 9mm 13mm; display: flex; flex-direction: column; gap: 3.6mm; justify-content: space-between; color: #1c1932; word-break: keep-all; }
 .td-n { font-size: 7mm; font-weight: 900; color: #5b3fe0; }
 .td-s { border: .5mm solid #cfc8ea; border-radius: 4mm; padding: 3.4mm 5mm 3.6mm; }
 .td-s h3 { margin: 0 0 2.4mm; display: flex; align-items: center; gap: 3mm; font-size: 6mm; line-height: 1.1; font-weight: 900; letter-spacing: -.03em; }
@@ -2431,6 +2431,13 @@ img, video, iframe { max-width: 100%; }
 .td-p { margin: 0 0 2.4mm; font-size: 4.4mm; font-weight: 700; color: #4a4563; }
 .td-pc { display: grid; gap: 1.8mm; } .td-pc div { display: grid; grid-template-columns: 24mm repeat(8, 8mm); gap: 4mm; align-items: center; } .td-pc b { font-size: 4.7mm; font-weight: 800; }
 .td-pc i { width: 7mm; height: 7mm; box-sizing: border-box; border: .6mm solid #1c1932; border-radius: 1.2mm; }
-.td.p1 { justify-content: flex-start; gap: 6mm; }
-.p1 .td-s { padding: 5mm 6mm 5.4mm; } .p1 .td-s h3 { font-size: 7.2mm; margin-bottom: 4mm; } .p1 .td-s h3 em { font-size: 5.8mm; }
-.p1 .td-s ul { gap: 4mm 5mm; } .p1 .td-s li { grid-template-columns: 7mm 1fr; } .p1 .td-s li > i { width: 7mm; height: 7mm; } .p1 .td-s li b { font-size: 5.5mm; } .p1 .td-s li small { font-size: 4.5mm; }
+.td.p1 { gap: 4mm; }
+.p1 .td-s { padding: 4.4mm 5.6mm 4.8mm; } .p1 .td-s h3 { font-size: 7mm; margin-bottom: 3.4mm; } .p1 .td-s h3 em { font-size: 5.8mm; }
+.p1 .td-s ul { gap: 3.4mm 5mm; } .p1 .td-s li { grid-template-columns: 7mm 1fr; } .p1 .td-s li > i { width: 7mm; height: 7mm; } .p1 .td-s li b { font-size: 5.2mm; } .p1 .td-s li small { font-size: 4.2mm; }
+.tm-t { width: 100%; border-collapse: collapse; table-layout: fixed; } .tm-t th, .tm-t td { border: .4mm solid #8b86a3; }
+.tm-t thead th { padding: 3mm 1mm; background: var(--c); color: #fff; text-align: center; } .tm-t thead th:first-child { background: none; border: 0; width: 45mm; }
+.tm-t thead b { display: block; font-size: 6.6mm; font-weight: 900; line-height: 1.2; } .tm-t thead span { display: block; font-size: 4.6mm; font-weight: 700; } .tm-t thead em { display: block; margin-top: 1mm; font-style: normal; font-size: 5mm; font-weight: 800; }
+.tm-t tbody th { padding: 0 3mm; height: 25mm; text-align: left; background: #f6f4fc; } .tm-t tbody th b { display: block; font-size: 6.4mm; font-weight: 900; } .tm-t tbody th small { font-size: 4mm; font-weight: 600; color: #4a4563; } .tm-t .n2 th { height: 38mm; }
+.sf:not(.tm) { gap: 4.6mm; padding-block: 10mm; } .sf:not(.tm) .sf-t th, .sf:not(.tm) .sf-t td { padding-block: 2.5mm; } .sf:not(.tm) .sf-g { padding: 3.2mm 5mm; }
+.td.p2 { gap: 2.6mm; } .p2 .td-s { padding: 2.7mm 5mm 2.8mm; } .p2 .td-s h3 { margin-bottom: 2mm; } .p2 .td-s ul { gap: 2mm 5mm; }
+.sf-t, .tm-t { line-height: 1.3; } .sf-t th small, .sf-t td b, .sf-t td small, .tm-t small { line-height: 1.3; }

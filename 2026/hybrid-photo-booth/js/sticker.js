@@ -12,14 +12,14 @@ export const EVENT_DATE = "2026.12.30";
 
 const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
 
-/* 같은 찍기 번호(no)면 같은 반짝이 무늬가 나오게 */
+/* 같은 seed면 같은 반짝이 무늬가 나오게 (미리보기와 인쇄가 같도록) */
 function rng(seed) { let s = 0; for (const c of String(seed)) s = (s * 31 + c.charCodeAt(0)) >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
 export async function fontsReady() {
   try { await Promise.all([document.fonts.load('800 40px "Pretendard Variable"'), document.fonts.load('600 20px "Pretendard Variable"')]); } catch (e) {}
 }
 
-export function compose(frames, { no = "", paper = PAPERS[0], dpi = 300, ai = true, mono = !!paper.mono } = {}) {
+export function compose(frames, { seed = "", paper = PAPERS[0], dpi = 300, ai = true, mono = !!paper.mono } = {}) {
   const W = Math.round(paper.w / 25.4 * dpi), H = Math.round(paper.h / 25.4 * dpi);
   const c = document.createElement("canvas"); c.width = W; c.height = H;
   const g = c.getContext("2d");
@@ -32,7 +32,7 @@ export function compose(frames, { no = "", paper = PAPERS[0], dpi = 300, ai = tr
   bg.addColorStop(0, "#5b3cf5"); bg.addColorStop(.55, "#8a4dff"); bg.addColorStop(1, "#e2507a");
   g.fillStyle = mono ? "#fff" : bg; g.fillRect(0, 0, W, H);
   if (mono) { g.strokeStyle = "#000"; g.lineWidth = 1.2 * u; g.setLineDash([2.4 * u, 1.6 * u]); g.strokeRect(2.2 * u, 2.2 * u, W - 4.4 * u, H - 4.4 * u); g.setLineDash([]); }
-  const R = rng(no || "hgp");
+  const R = rng(seed || "hgp");
   for (let i = 0; i < (mono ? 0 : 46); i++) {
     const x = R() * W, y = R() * H, s = (0.5 + R() * 1.6) * u;
     g.globalAlpha = 0.08 + R() * 0.16; g.fillStyle = "#fff";
@@ -81,18 +81,12 @@ export function compose(frames, { no = "", paper = PAPERS[0], dpi = 300, ai = tr
     g.fillStyle = "#fff"; g.textAlign = "center"; g.fillText(t, cx + 2.4 * u + tw / 2, cy + 2.4 * u + tw / 2 + .2 * u); g.textAlign = "left";
   });
 
-  // 바닥: 동아리 이름 + 찾기 번호
+  // 바닥: 동아리 이름 (번호·이름은 넣지 않는다. 내 얼굴을 보고 찾아간다)
   const fy = H - m - footH * (strip ? 0.7 : 0.45);
   g.fillStyle = INK; g.font = F(700, 3.3 * u); g.globalAlpha = .92;
   g.fillText(strip ? "숭신고 하이브리드" : "숭신고 하이브리드 동아리 발표회", gx, fy - 2 * u);
   g.font = F(600, 2.7 * u); g.globalAlpha = .75;
   g.fillText((ai ? "AI 그림체 네 컷" : "네 컷 스티커") + (wide ? "" : " · " + EVENT_DATE), gx, fy + 2.4 * u);
   g.globalAlpha = 1;
-  if (no) {
-    g.font = F(900, 6 * u); const nw = g.measureText(no).width + 5 * u, nh = 9 * u;
-    const nx = strip ? gx : gx + gw - nw, ny = strip ? fy + 10 * u : fy;
-    g.fillStyle = mono ? "#000" : "#fff"; rr(g, nx, ny - nh / 2, nw, nh, nh / 2); g.fill();
-    g.fillStyle = mono ? "#fff" : "#1c1932"; g.textAlign = "center"; g.fillText(no, nx + nw / 2, ny + .3 * u); g.textAlign = "left";
-  }
   return c;
 }

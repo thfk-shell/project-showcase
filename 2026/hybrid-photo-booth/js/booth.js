@@ -1,18 +1,18 @@
 /* 촬영 PC (뒤쪽 25·26번 컴퓨터) — 키오스크 한 화면
-   시작(학번·이름) → 4초마다 10장 자동 촬영 → 4장 고르기 → 인쇄 PC로 보내기 → 5초 안에 받음 표시 확인 → 완료 */
+   시작(학번·이름) → 4초마다 8장 자동 촬영 → 4장 고르기 → 인쇄 PC로 보내기 → 5초 안에 받음 표시 확인 → 완료 */
 import { $, $$, esc, icon, LOGO, wait, timeout } from "./ui.js";
 import { openStore, newId, DEMO } from "./store.js";
 import { compose, fontsReady, PAPERS } from "./sticker.js";
 
 const Q0 = new URLSearchParams(location.search);
-const SHOTS = 10, EVERY = Q0.has("fast") ? 700 : 4000, PICK = 4, ACK_MS = 5000, PICK_SEC = 90, DONE_SEC = 30;
-const POSES = ["브이! 손가락 두 개", "손가락 하트", "볼 콕 찌르기", "깜짝 놀란 표정", "꽃받침", "윙크 한 번", "멋진 척 팔짱", "친구랑 어깨동무", "머리 위로 큰 하트", "마지막! 활짝 웃기"];
+const SHOTS = 8, EVERY = Q0.has("fast") ? 700 : 4000, PICK = 4, ACK_MS = 5000, LIMIT_SEC = 300, DONE_SEC = 30;
+const POSES = ["브이! 손가락 두 개", "손가락 하트", "볼 콕 찌르기", "깜짝 놀란 표정", "꽃받침", "윙크 한 번", "머리 위로 큰 하트", "마지막! 활짝 웃기"];
 const Q = new URLSearchParams(location.search);
 const LS = { get: (k, d = "") => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
 const cfg = () => ({ st: LS.get("hgp-booth-st", ""), key: LS.get("hgp-booth-key", "") });
 
 const store = openStore();
-const S = { sid: "", name: "", shots: [], pick: [], ai: true, id: "", no: "", retake: 1, timers: new Set(), stream: null };
+const S = { sid: "", name: "", shots: [], pick: [], ai: true, id: "", t0: 0, retake: 1, timers: new Set(), stream: null };
 const later = (fn, ms) => { const t = setTimeout(() => { S.timers.delete(t); fn(); }, ms); S.timers.add(t); return t; };
 const clearTimers = () => { S.timers.forEach((t) => { clearTimeout(t); clearInterval(t); }); S.timers.clear(); };
 
@@ -29,10 +29,10 @@ document.body.innerHTML = `
       <span class="eyebrow">${icon("sparkle")}발표회 기념 · 무료</span>
       <h1>네 컷 찍고<br><em>AI 스티커</em>로 받아 가요</h1>
       <ol class="steps4">
-        <li>${icon("camera")}<b>10번 찰칵</b>4초마다 자동으로 찍어요</li>
+        <li>${icon("camera")}<b>총 8번 찰칵</b>4초마다 자동 · 제한 시간 5분</li>
         <li>${icon("grid")}<b>4장 고르기</b>마음에 드는 4장만</li>
         <li>${icon("sparkle")}<b>AI 변환·인쇄</b>그림처럼 바꿔서 스티커로</li>
-        <li>${icon("pin")}<b>복도에서 찾기</b>빨랫줄에 걸어 둘게요</li>
+        <li>${icon("pin")}<b>복도에서 찾기</b>빨랫줄에서 내 얼굴 찾기</li>
       </ol>
       <form id="login" class="login" autocomplete="off" novalidate>
         <label class="field"><span>학번 <small>예) 10203</small></span>
@@ -42,7 +42,7 @@ document.body.innerHTML = `
         <button class="btn primary go-big pulse" id="go" type="submit">${icon("camera")}촬영 시작</button>
       </form>
       <p class="err" id="lerr" role="alert"></p>
-      <p class="fine">학번·이름은 사진을 찾아 줄 때만 써요. 스티커에는 찾기 번호만 인쇄되고, 사진은 인쇄가 끝나면 지워요.</p>
+      <p class="fine">학번·이름은 스티커에 나오지 않아요. 사진은 복도에 걸고 나면 컴퓨터에서 지워요.</p>
     </div>
     <div class="cam" id="cam1"></div>
   </section>
@@ -85,8 +85,7 @@ document.body.innerHTML = `
       <div class="ok-badge">${icon("check")}</div>
       <h2 id="done-h">사진이 무사히 전송되었습니다.</h2>
       <p id="done-p"></p>
-      <div class="pickup"><small>내 찾기 번호</small><b class="num" id="done-no"></b></div>
-      <div class="where">${icon("pin")}<span>스티커는 <b>복도 빨랫줄</b>에 찾기 번호 순서로 걸어 둘게요. 나중에 찾아가세요!<br><small>출력이 안 되어 있으면 조금 뒤에 다시 와 주세요.</small></span></div>
+      <div class="where">${icon("pin")}<span>스티커는 <b>컴퓨터실 밖 복도 빨랫줄</b>에 널어 둘게요. 내 얼굴을 찾아서 가져가세요!<br><small>아직 없으면 조금 뒤에 다시 와 주세요.</small></span></div>
       <div class="choice">
         <button class="btn primary" id="to-portal" type="button">${icon("gamepad")}게임 포털 구경하기</button>
         <button class="btn" id="bye" type="button">${icon("out")}나가기</button>
@@ -201,11 +200,11 @@ $("#login").addEventListener("submit", (e) => {
   if (!sidOk(sid)) { $("#lerr").textContent = "학번 5자리를 확인해 주세요. 예) 1학년 2반 3번 → 10203 (선생님은 00000)"; $("#sid").focus(); return; }
   if (!/^[가-힣a-zA-Z]{2,10}$/.test(name)) { $("#lerr").textContent = "이름을 한글(또는 영어)로 2글자 이상 적어 주세요."; $("#name").focus(); return; }
   if (!cfg().st) { openSetup(); return; }
-  S.sid = sid; S.name = name; S.retake = 1;
+  S.sid = sid; S.name = name; S.retake = 1; S.t0 = Date.now();
   shoot();
 });
 
-/* ---------- 2. 촬영: 4초마다 10장 ---------- */
+/* ---------- 2. 촬영: 4초마다 8장 ---------- */
 function ringSVG() { return `<svg class="ring" viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="42"/><circle class="fg" id="ring-fg" cx="50" cy="50" r="42" stroke-dasharray="264" stroke-dashoffset="264"/><text x="50" y="52" id="ring-t"></text></svg>`; }
 async function shoot() {
   clearTimers();
@@ -248,29 +247,29 @@ async function shoot() {
 }
 
 /* ---------- 3. 고르기 ---------- */
-let pickLeft = PICK_SEC;
+/* 제한 시간 5분: 촬영을 시작한 때부터 고르기까지 (다시 찍어도 이어서 센다) */
+const leftSec = () => Math.max(0, Math.ceil(LIMIT_SEC - (Date.now() - S.t0) / 1000));
+const mmss = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
 function pickScreen() {
   clearTimers();
   show("pick");
   $("#grid10").innerHTML = S.shots.map((u, i) => `<button class="pk" type="button" data-i="${i}" aria-pressed="false" aria-label="${i + 1}번 사진"><img src="${u}" alt=""><span class="n"></span><span class="idx num">${i + 1}</span></button>`).join("");
-  $("#retake").disabled = S.retake <= 0;
+  const drawRetake = () => { $("#retake").disabled = S.retake <= 0 || leftSec() < 60; };
+  drawRetake();
   $("#retake-n").textContent = S.retake > 0 ? "(1번 가능)" : "";
   S.ai = $('input[name="ai"]:checked').value === "1";
   renderPick();
-  pickLeft = PICK_SEC;
+  const tick = () => { const left = leftSec(), t = $("#pick-t"); $("span", t).textContent = left > 0 ? `남은 시간 ${mmss(left)}` : "자동으로 골랐어요"; t.classList.toggle("hurry", left <= 30); return left; };
+  tick();
   const iv = setInterval(() => {
     if (cur !== "pick") return clearInterval(iv);
-    pickLeft--;
-    const t = $("#pick-t"); $("span", t).textContent = pickLeft > 0 ? `${pickLeft}초` : "자동으로 골랐어요";
-    t.classList.toggle("hurry", pickLeft <= 15);
-    if (pickLeft <= 0) { clearInterval(iv); autoFill(); send(); }
+    const left = tick(); drawRetake();
+    if (left <= 0) { clearInterval(iv); autoFill(); send(); }
   }, 1000);
   S.timers.add(iv);
-  $("span", $("#pick-t")).textContent = `${pickLeft}초`;
-  $("#pick-t").classList.remove("hurry");
 }
 function autoFill() { // 시간이 다 되면 남은 칸을 골고루 채운다
-  const want = [0, 3, 6, 9].concat([1, 4, 7, 2, 5, 8]);
+  const want = [0, 2, 5, 7, 1, 3, 4, 6];
   for (const i of want) { if (S.pick.length >= PICK) break; if (!S.pick.includes(i) && S.shots[i]) S.pick.push(i); }
   renderPick();
 }
@@ -289,7 +288,7 @@ function renderPick() {
 }
 async function drawPreview() {
   const imgs = await Promise.all([0, 1, 2, 3].map((k) => S.pick[k] == null ? null : loadImg(S.shots[S.pick[k]])));
-  const c = compose(imgs, { no: S.no || nextNo(true), paper: PAPERS[0], dpi: 150, ai: S.ai });
+  const c = compose(imgs, { seed: S.name, paper: PAPERS[0], dpi: 150, ai: S.ai });
   const box = $("#prev"); box.innerHTML = ""; box.append(c);
 }
 const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
@@ -299,24 +298,17 @@ $("#grid10").addEventListener("click", (e) => {
   if (k >= 0) S.pick.splice(k, 1);
   else if (S.pick.length < PICK) S.pick.push(i);
   else { S.pick.shift(); S.pick.push(i); } // 4장이 찼으면 가장 먼저 고른 것을 빼고 넣기
-  pickLeft = Math.max(pickLeft, 30);
   renderPick();
 });
 $$('input[name="ai"]').forEach((r) => r.addEventListener("change", () => { S.ai = $('input[name="ai"]:checked').value === "1"; renderPick(); }));
 $("#retake").addEventListener("click", () => { if (S.retake <= 0) return; S.retake--; shoot(); });
 
 /* ---------- 4. 보내기 + 5초 확인 ---------- */
-function nextNo(peek = false) {
-  const st = cfg().st || "A";
-  const n = (+LS.get("hgp-booth-n-" + st, "0") || 0) + 1;
-  if (!peek) LS.set("hgp-booth-n-" + st, String(n));
-  return `${st}-${String(n).padStart(3, "0")}`;
-}
 let tries = 0, ackOff = () => {};
 async function send() {
   if (S.pick.length !== PICK) return;
   clearTimers(); ackOff(); ackOff = () => {};
-  if (!S.id) { S.id = newId(); S.no = nextNo(); tries = 0; }
+  if (!S.id) { S.id = newId(); tries = 0; }
   tries++;
   show("send");
   const t0 = Date.now(), id = S.id;
@@ -324,7 +316,7 @@ async function send() {
   try {
     await store.anon();
     const frames = S.pick.map((i) => S.shots[i].replace(/^data:image\/jpeg;base64,/, ""));
-    await timeout(store.send(id, { frames, ai: S.ai, no: S.no, st: cfg().st, sid: S.sid, name: S.name, key: cfg().key }), ACK_MS, "send");
+    await timeout(store.send(id, { frames, ai: S.ai, st: cfg().st, sid: S.sid, name: S.name, key: cfg().key }), ACK_MS, "send");
     // 서버에 올라간 뒤에 '받았어요' 표시를 지켜본다 (올라가기 전에는 읽을 문서가 없어서 규칙이 막는다)
     // 실패 화면으로 넘어가도 계속 지켜보다가, 늦게라도 받았다는 표시가 오면 완료 화면으로 바꾼다
     ackOff = store.watchShot(id, (d) => { if (d && d.got && !gotIt) { gotIt = true; wake && wake(); if (cur === "fail" && S.id === id) { ackOff(); done(); } } });
@@ -349,7 +341,6 @@ $("#fail-back").addEventListener("click", () => { ackOff(); ackOff = () => {}; s
 /* ---------- 5. 완료 ---------- */
 function done() {
   show("done");
-  $("#done-no").textContent = S.no;
   $("#done-p").innerHTML = S.ai
     ? "AI 변환 및 인쇄가 진행중입니다.<br>기다리는 동안 게임 포털을 이용해 보시는 건 어떠세요?"
     : "인쇄가 진행중입니다.<br>기다리는 동안 게임 포털을 이용해 보시는 건 어떠세요?";
@@ -371,7 +362,7 @@ $("#tp-ok").addEventListener("click", reset);
 function reset() {
   clearTimers(); ackOff(); ackOff = () => {};
   $("#toPortal").classList.remove("on");
-  Object.assign(S, { sid: "", name: "", shots: [], pick: [], id: "", no: "", retake: 1 });
+  Object.assign(S, { sid: "", name: "", shots: [], pick: [], id: "", t0: 0, retake: 1 });
   $("#sid").value = ""; $("#name").value = ""; $("#lerr").textContent = "";
   $('input[name="ai"][value="1"]').checked = true; S.ai = true;
   $("#grid10").innerHTML = ""; $("#prev").innerHTML = "";
@@ -394,12 +385,12 @@ function openSetup() {
   box.innerHTML = `<form class="card" id="setup-f">
     <h1>${icon("gear")} 사진관 설정 <small style="font-size:15px;color:var(--muted)">부원용 · 한 번만</small></h1>
     <p>이 컴퓨터가 몇 번 자리인지 고르고, 인쇄 PC 화면에 보이는 <b>사진관 코드</b>를 넣어 주세요.</p>
-    <div class="seg"><label><input type="radio" name="st" value="A" ${c.st !== "B" ? "checked" : ""}>25번 컴퓨터<small>찾기 번호 A-001부터</small></label>
-    <label><input type="radio" name="st" value="B" ${c.st === "B" ? "checked" : ""}>26번 컴퓨터<small>찾기 번호 B-001부터</small></label></div>
+    <div class="seg"><label><input type="radio" name="st" value="A" ${c.st !== "B" ? "checked" : ""}>25번 컴퓨터<small>왼쪽</small></label>
+    <label><input type="radio" name="st" value="B" ${c.st === "B" ? "checked" : ""}>26번 컴퓨터<small>오른쪽</small></label></div>
     <label class="field">사진관 코드 <small>인쇄 PC 오른쪽 '사진관 코드'의 숫자 4자리</small><input class="input num" id="key" inputmode="numeric" maxlength="4" value="${esc(c.key)}" placeholder="0000"></label>
     <p class="err" id="serr"></p>
     <div class="row" style="justify-content:flex-end"><button class="btn ghost" type="button" id="s-cancel">닫기</button><button class="btn primary" type="submit">${icon("check")}저장</button></div>
-    <p class="hint">다시 열기: 왼쪽 위 로고를 2초 동안 누르기 · 찾기 번호는 이 컴퓨터에 저장돼요 (지금 ${esc(nextNo(true))} 차례)</p>
+    <p class="hint">다시 열기: 왼쪽 위 로고를 2초 동안 누르기</p>
   </form>`;
   document.body.append(box);
   $("#key", box).focus();

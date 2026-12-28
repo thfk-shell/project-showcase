@@ -84,7 +84,7 @@ function shell() {
       </section>
       <section class="panel">
         <h2>${icon("search")}사진 찾아 주기</h2>
-        <input class="input" id="find" placeholder="이름 또는 찾기 번호" style="font-size:17px">
+        <input class="input" id="find" placeholder="이름" style="font-size:17px">
         <div id="found" class="hint"></div>
       </section>
       <section class="panel">
@@ -113,7 +113,7 @@ function shell() {
     if (!confirm("받은 사진(인쇄 전·인쇄 후 모두)을 서버와 이 화면에서 지울까요? 되돌릴 수 없어요.")) return;
     await store.removeAll(); JOBS.clear(); render();
   });
-  $("#wipe-log").addEventListener("click", () => { if (confirm("걸어 둔 기록(이름·찾기 번호)을 이 컴퓨터에서 지울까요?")) { LS.set(HUNG_K, "[]"); render(); } });
+  $("#wipe-log").addEventListener("click", () => { if (confirm("걸어 둔 기록(이름)을 이 컴퓨터에서 지울까요?")) { LS.set(HUNG_K, "[]"); render(); } });
   // 일 단추 (목록 안)
   $(".lanes").addEventListener("click", onJobClick);
   const clock = () => { const d = new Date(); $("#clock").textContent = d.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }); };
@@ -182,13 +182,13 @@ async function process(j) {
   } else j.ai = false;
   j.out = out;
   await fontsReady();
-  j.url = compose(out, { no: d.no, paper: paper(), ai: j.ai }).toDataURL("image/jpeg", 0.95);
+  j.url = compose(out, { seed: d.name, paper: paper(), ai: j.ai }).toDataURL("image/jpeg", 0.95);
   if (j.status === "ai") { j.status = "ready"; store.setState(d.id, "ready").catch(() => {}); }
   render();
   pumpPrint();
 }
 function recomposeAll() {
-  for (const j of JOBS.values()) if (j.out) j.url = compose(j.out, { no: j.doc.no, paper: paper(), ai: j.ai }).toDataURL("image/jpeg", 0.95);
+  for (const j of JOBS.values()) if (j.out) j.url = compose(j.out, { seed: j.doc.name, paper: paper(), ai: j.ai }).toDataURL("image/jpeg", 0.95);
   render();
 }
 
@@ -221,19 +221,19 @@ async function pumpPrint() {
 const order = (j) => { const a = j.doc.at; return a && a.toMillis ? a.toMillis() : +a || 0; };
 async function printJob(j) {
   if (printing) return;
-  printing = true; j.status = "printing"; prPill(j.doc.no); render();
+  printing = true; j.status = "printing"; prPill(who(j.doc)); render();
   try { await printUrl(j.url); } finally { printing = false; prPill(); }
   j.status = "printed"; j.printedAt = Date.now();
   store.setState(j.doc.id, "printed").catch(() => {});
   render();
 }
-function prPill(no) { const p = $("#p-pr"); if (!p) return; p.className = "pill " + (no ? "busy" : "ok"); $("span", p).textContent = no ? `${no} 인쇄 중` : "프린터 대기"; }
+function prPill(nm) { const p = $("#p-pr"); if (!p) return; p.className = "pill " + (nm ? "busy" : "ok"); $("span", p).textContent = nm ? `${nm} 인쇄 중` : "프린터 대기"; }
 async function testPrint() {
   const c = document.createElement("canvas"); c.width = c.height = 512;
   const g = c.getContext("2d"); const gr = g.createLinearGradient(0, 0, 512, 512); gr.addColorStop(0, "#ffd6e2"); gr.addColorStop(1, "#d9d0ff"); g.fillStyle = gr; g.fillRect(0, 0, 512, 512);
   g.fillStyle = "#6a4cf0"; g.font = '900 120px "Pretendard Variable", sans-serif'; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("TEST", 256, 256);
   await fontsReady();
-  await printUrl(compose([c, c, c, c], { no: "TEST", paper: paper(), ai: false }).toDataURL("image/jpeg", 0.95));
+  await printUrl(compose([c, c, c, c], { seed: "TEST", paper: paper(), ai: false }).toDataURL("image/jpeg", 0.95));
 }
 
 /* ---------- 단추 ---------- */
@@ -242,19 +242,20 @@ async function onJobClick(e) {
   const id = b.closest(".job").dataset.id, j = JOBS.get(id), act = b.dataset.act;
   if (act === "print" && j) await printJob(j);
   if (act === "hang" && j) {
-    const log = hung(); log.unshift({ no: j.doc.no, name: j.doc.name || "", at: Date.now() });
+    const log = hung(); log.unshift({ name: who(j.doc), at: Date.now() });
     LS.set(HUNG_K, JSON.stringify(log.slice(0, 500)));
     JOBS.delete(id); await store.remove(id).catch(() => {}); render();
   }
   if (act === "del" && confirm("이 사진을 인쇄하지 않고 지울까요?")) { JOBS.delete(id); await store.remove(id).catch(() => {}); render(); }
-  if (act === "orig" && j && j.src) { j.ai = false; j.out = j.src; j.url = compose(j.src, { no: j.doc.no, paper: paper(), ai: false }).toDataURL("image/jpeg", 0.95); j.note = "원본으로 바꿨어요"; render(); }
+  if (act === "orig" && j && j.src) { j.ai = false; j.out = j.src; j.url = compose(j.src, { seed: j.doc.name, paper: paper(), ai: false }).toDataURL("image/jpeg", 0.95); j.note = "원본으로 바꿨어요"; render(); }
 }
 
 /* ---------- 그리기 ---------- */
+const who = (d) => d.name || "이름 없음";
 const ago = (j) => { const t = order(j); if (!t) return ""; const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? `${s}초 전` : `${Math.floor(s / 60)}분 전`; };
 function card(j) {
-  const d = j.doc, nm = d.name ? esc(d.name) : "";
-  const thumbs = j.url ? `<img class="final" src="${j.url}" alt="${esc(d.no)} 스티커 미리보기">` : `<div class="thumbs">${(d.frames || []).map((b) => `<img src="data:image/jpeg;base64,${b}" alt="">`).join("")}</div>`;
+  const d = j.doc;
+  const thumbs = j.url ? `<img class="final" src="${j.url}" alt="${esc(who(d))} 스티커 미리보기">` : `<div class="thumbs">${(d.frames || []).map((b) => `<img src="data:image/jpeg;base64,${b}" alt="">`).join("")}</div>`;
   const bar = j.status === "ai" ? `<div class="bar"><i style="width:${Math.round((j.prog || 0) * 100)}%"></i></div><div class="note">${d.ai === false || !OPT.ai ? "원본으로 만드는 중" : `AI 변환 중 ${Math.round((j.prog || 0) * 4)}/4`}</div>` : "";
   const acts = {
     ai: `<button class="btn danger" data-act="del">${icon("trash")}지우기</button>`,
@@ -263,7 +264,7 @@ function card(j) {
     printed: `<button class="btn mint" data-act="hang">${icon("pin")}걸었어요</button><button class="btn" data-act="print">${icon("refresh")}다시 인쇄</button>`
   }[j.status] || "";
   return `<article class="job ${j.status === "printed" ? "hang" : ""}" data-id="${esc(d.id)}">
-    <div class="job-h"><b class="num">${esc(d.no || "?")}</b><span>${nm}</span><small>${(d.tries || 1) > 1 ? `다시 보냄 ${d.tries}번 · ` : ""}${ago(j)}</small></div>
+    <div class="job-h"><b>${esc(who(d))}</b><span>${d.st === "B" ? "26번" : "25번"}</span><small>${(d.tries || 1) > 1 ? `다시 보냄 ${d.tries}번 · ` : ""}${ago(j)}</small></div>
     ${thumbs}${bar}${j.note ? `<div class="note">${esc(j.note)}</div>` : ""}
     <div class="acts">${acts}</div></article>`;
 }
@@ -282,7 +283,7 @@ function render() {
     }
     const log = hung();
     $("#l-hung .c").textContent = log.length;
-    $("#l-hung .list").innerHTML = log.length ? log.slice(0, 40).map((h) => `<article class="job"><div class="job-h"><b class="num">${esc(h.no)}</b><span>${esc(h.name)}</span><small>${new Date(h.at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}</small></div></article>`).join("") : `<p class="empty">아직 걸어 둔 스티커가 없어요</p>`;
+    $("#l-hung .list").innerHTML = log.length ? log.slice(0, 40).map((h) => `<article class="job"><div class="job-h"><b>${esc(h.name)}</b><span></span><small>${new Date(h.at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}</small></div></article>`).join("") : `<p class="empty">아직 걸어 둔 스티커가 없어요</p>`;
     const waitN = lanes.ai.length + lanes.ready.length;
     $("#n-wait").textContent = waitN;
     $("#n-eta").textContent = `${Math.max(1, Math.ceil((waitN + 1) * SEC_PER_PRINT / 60))}분`;
@@ -293,10 +294,10 @@ function render() {
 function find() {
   const q = ($("#find") && $("#find").value.trim().toUpperCase()) || "";
   const box = $("#found"); if (!box) return;
-  if (!q) { box.textContent = "학생이 사진을 찾으면 이름이나 찾기 번호를 넣어 보세요."; return; }
+  if (!q) { box.textContent = "학생이 사진을 찾으면 이름을 넣어 보세요."; return; }
   const hit = [];
-  for (const j of JOBS.values()) if ((j.doc.name || "").toUpperCase().includes(q) || (j.doc.no || "").includes(q)) hit.push(`${j.doc.no} ${j.doc.name || ""} · ${{ ai: "AI 변환 중", ready: "인쇄 차례", printing: "인쇄 중", printed: "인쇄함 (아직 안 걸었어요)" }[j.status]}`);
-  for (const h of hung()) if ((h.name || "").toUpperCase().includes(q) || (h.no || "").includes(q)) hit.push(`${h.no} ${h.name} · 복도에 걸었어요`);
+  for (const j of JOBS.values()) if ((j.doc.name || "").toUpperCase().includes(q)) hit.push(`${who(j.doc)} · ${{ ai: "AI 변환 중", ready: "인쇄 차례", printing: "인쇄 중", printed: "인쇄함 (아직 안 걸었어요)" }[j.status]}`);
+  for (const h of hung()) if ((h.name || "").toUpperCase().includes(q)) hit.push(`${h.name} · 복도에 걸었어요`);
   box.innerHTML = hit.length ? hit.slice(0, 8).map((t) => `<div>• ${esc(t)}</div>`).join("") : "찾지 못했어요. 아직 안 보냈거나 지워졌을 수 있어요.";
 }
 

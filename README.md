@@ -106,7 +106,7 @@ AI는 산을 내려가는 공처럼 배운다. 기울기·학습률·미분가�
 ### 하이브리드 동아리 발표회: 운영 도구 (부원용)
 
 - [주제 선정 게시판](https://thfk-shell.github.io/project-showcase/2026/game-portal/) — 부원들이 학교 계정으로 로그인해 자기 게임 주제를 적는 운영 도구. 이름·학번은 페이지 소스에 없고, 접근 권한이 있는 Firebase 데이터베이스에서만 불러옵니다.
-- [하이브리드 네 컷 사진관](https://thfk-shell.github.io/project-showcase/2026/hybrid-photo-booth/) — 촬영 PC에서 4초마다 10장을 찍고 4장을 골라 보내면, 인쇄 PC(관리자 전용)가 받아 AI 그림체로 바꾸고 스티커로 인쇄합니다. AI 변환은 인쇄 PC 브라우저 안에서만 실행됩니다 (onnxruntime-web, AnimeGANv2 face_paint_512_v2 모델). 사진은 인쇄가 끝나 '걸었어요'를 누르면 서버에서 지워집니다.
+- [하이브리드 네 컷 사진관](https://thfk-shell.github.io/project-showcase/2026/hybrid-photo-booth/) — 촬영 PC에서 4초마다 8장을 찍고 4장을 골라 보내면, 인쇄 PC(관리자 전용)가 받아 AI 그림체로 바꾸고 스티커로 인쇄합니다. AI 변환은 인쇄 PC 브라우저 안에서만 실행됩니다 (onnxruntime-web, AnimeGANv2 face_paint_512_v2 모델). 사진은 인쇄가 끝나 '걸었어요'를 누르면 서버에서 지워집니다.
 - [발표회 운영 안내](https://thfk-shell.github.io/project-showcase/2026/club-day-guide/) — 부원용 역할·배치·준비 점검표. 타임·역할 기록은 학교 계정으로 로그인한 부원만 볼 수 있습니다.
 - 사용한 외부 코드: onnxruntime-web 1.31.1 (MIT, `vendor/ort/LICENSE`), AnimeGANv2 PyTorch 변환 모델 (MIT, `models/LICENSE-animegan2-pytorch.txt`).
 

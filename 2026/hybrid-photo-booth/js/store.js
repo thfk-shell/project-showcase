@@ -1,7 +1,7 @@
 /* 사진관 저장소: 진짜(Firebase) / 연습(?demo=1, 같은 브라우저의 탭끼리 BroadcastChannel로 주고받음)
    - 촬영 PC: 익명 로그인 → booth_shots/{id} 만들기 → 인쇄 PC가 받았다는 표시(got)를 기다림
    - 인쇄 PC: 관리자 계정 → 새 사진을 받자마자 got 표시 → AI 변환·인쇄 → 걸고 나면 지움
-   사진(얼굴)은 인쇄가 끝나면 지운다. 학번·이름은 받지 않는다 (찾기 번호만) */
+   사진(얼굴)은 인쇄가 끝나면 지운다. 학번·이름은 인쇄 PC에서 사진을 찾아 줄 때만 쓰고 스티커에는 넣지 않는다 */
 export const FIREBASE_CONFIG = {
   apiKey: "AIzaSyDYmxDbV_gnjuF41plOT4C2rFoviNsJhQI",
   authDomain: "hybrid-club-2026.firebaseapp.com",

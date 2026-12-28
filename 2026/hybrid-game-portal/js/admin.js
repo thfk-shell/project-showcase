@@ -31,7 +31,7 @@ const TAB_HINT = {
   ads: "공개된 게임의 대표 이미지를 한눈에 봐요. 홈 홍보판은 여기서 '보이는 중'인 이미지 중에서 무작위로 골라 보여 줘요.",
   reviews: "최근 한줄평이에요. 심한 말은 '숨기기'로 가릴 수 있어요.",
   live: "발표회 날 쓰는 랭킹을 켜고, 랭킹 기록을 관리해요.",
-  print: "학번 체크판, 안내판, 할 일 체크목록을 A4로 인쇄해요. 도장판은 학교에서 나눠 줘서 뽑지 않아요.",
+  print: "학번 체크판, 안내판, 인원 배치표, 할 일 체크목록을 A4로 인쇄해요. 도장판은 학교에서 나눠 줘서 뽑지 않아요.",
   data: "발표회가 끝나면 선생님께 드릴 평가 데이터를 내려받아요."
 };
 const FP = (...a) => new firebase.firestore.FieldPath(...a);
@@ -69,6 +69,8 @@ function code4() { const a = new Uint32Array(1); crypto.getRandomValues(a); retu
    그 단계에서 스위치를 바꿨어도, 다른 단계에 갔다가 돌아오면 아래 값으로 돌아간다.
    (그대로 두는 것: 게임별 랭킹 끄기 · 문구 · 마감 시각 · 코드 · 홍보판) */
 const FEAT_BASE = { rankDup: false, devPlay: false, sfx: true, rewardTop: 3, rewardCap: 2, rankHide: false };
+/* 발표회 당일로 바꾸면 입장 코드도 5분마다 저절로 바뀌게 켠다 */
+const labRotOn = () => db.doc("portal/private").set({ labRotate: true, labNext: firebase.firestore.Timestamp.fromMillis(Date.now() + LAB_ROT.every) }, { merge: true });
 const PHASES = [
   { k: "prep", n: 1, t: "준비 중", when: "공개 전", ic: "wrench", cfg: { siteOpen: false, playMode: "dev", phase: "prep" }, feat: { ...FEAT_BASE, rankOn: false, seatOn: false, rvHide: false, autoPub: false }, see: ["모두에게 '서버 점검 중' 화면이 보여요", "관리자만 들어올 수 있어요"] },
   { k: "beta", n: 2, t: "공개 베타", when: "지금 ~ 12월 29일", ic: "megaphone", cfg: { siteOpen: true, playMode: "all", phase: "beta" }, feat: { ...FEAT_BASE, rankOn: true, seatOn: false, rvHide: false, autoPub: true }, see: ["입장 화면 없이 누구나(다른 학교·외부인도) 플레이해요", "별점·짧은 평가·한줄평·랭킹 모두 열려 있어요"] },
@@ -177,11 +179,12 @@ async function opsTab(box) {
   top.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-phase]"); if (!b) return;
     const P = PHASES.find((p) => p.k === b.dataset.phase), same = P.k === phaseOf(cur);
-    const warn = P.k === "prep" ? "방문자는 아무도 들어올 수 없게 돼요." : P.k === "day" ? "방문자는 입장 코드가 있어야 플레이할 수 있어요. 입장 코드를 컴퓨터실 화면에 띄워 주세요." : P.k === "open" ? "누구나 입장 없이 플레이하고 별점을 남길 수 있어요." : P.k === "beta" ? "입장 화면 없이 누구나(다른 학교·외부인도) 플레이하고 별점·한줄평·랭킹을 남길 수 있어요." : "누구나 구경할 수 있고, 플레이는 개발자만 할 수 있어요.";
+    const warn = P.k === "prep" ? "방문자는 아무도 들어올 수 없게 돼요." : P.k === "day" ? "방문자는 입장 코드가 있어야 플레이할 수 있어요. 코드는 5분마다 저절로 바뀌니 메인 TV에 랭킹 전광판을 띄워 주세요." : P.k === "open" ? "누구나 입장 없이 플레이하고 별점을 남길 수 있어요." : P.k === "beta" ? "입장 화면 없이 누구나(다른 학교·외부인도) 플레이하고 별점·한줄평·랭킹을 남길 수 있어요." : "누구나 구경할 수 있고, 플레이는 개발자만 할 수 있어요.";
     const list = `<ul class="preset-list">${presetLines(P.feat).map((l) => `<li>${esc(l)}</li>`).join("")}</ul><p class="mini-hint">그대로 두는 것: 게임별 랭킹 끄기 · 문구 · 마감 시각 · 코드 · 홍보판</p>`;
     if (!(await confirmBox(same ? `'${P.t}' 기본 설정으로 되돌릴까요?` : `'${P.t}' 단계로 바꿀까요?`, (same ? "이 단계에서 바꾼 스위치가 모두 아래 값으로 돌아가요." : esc(warn) + " 스위치도 이 단계의 기본값으로 한 번에 맞춰져요.") + list, { ok: same ? "되돌리기" : "바꾸기", danger: P.k === "prep" && !same }))) return;
     busy(b, true, "바꾸는 중…");
     try {
+      if (P.k === "day") { await labRotOn(); priv.labRotate = true; const r = $("[data-rot]", box); if (r) r.checked = true; }
       try { await ops.applyPhase(P.cfg, P.feat); }
       catch (err) {
         if (!(err && err.code === "permission-denied")) throw err;
@@ -791,7 +794,7 @@ async function live(box) {
       <p class="mini-hint">CSV는 발표회가 끝난 뒤 랭킹 선물을 줄 학생을 찾을 때 써요. 게임마다 한 사람당 최고 기록 하나로 10등까지 들어 있어요.</p></section>
     <details class="card panel guide"><summary>${icon("book")}발표회 날 쓰는 순서</summary>
       <ol>
-        <li><b>전날까지:</b> 데이터 탭에서 '베타 기록 모두 초기화'를 하고, 관리자 홈에서 발표회 단계를 '발표회 당일'로 바꿔요(입장 화면이 다시 켜져요). '인쇄물' 탭에서 학번 체크판, 안내판, 부원용 한 장, 할 일 체크목록을 뽑아요(도장판은 학교에서 나눠 줘요).</li>
+        <li><b>전날까지:</b> 데이터 탭에서 '베타 기록 모두 초기화'를 하고, 관리자 홈에서 발표회 단계를 '발표회 당일'로 바꿔요(입장 화면이 다시 켜져요). '인쇄물' 탭에서 학번 체크판, 안내판, 인원 배치표, 부원용 한 장, 할 일 체크목록을 뽑아요(도장판은 학교에서 나눠 줘요).</li>
         <li><b>리허설 뒤:</b> '랭킹 기록 모두 지우기'로 연습 기록을 지워요.</li>
         <li><b>1교시 준비:</b> 컴퓨터 24대에 포털 입장 화면을 띄우고 F11, 이어폰·헤드셋을 꽂아요. TV는 관리자 계정 컴퓨터에서 '랭킹 전광판' → 전체 화면(입장 코드가 5분마다 바뀌어요).</li>
         <li><b>뒷문:</b> 인사하고 아무 빈자리로 보내요. 자리 번호는 정하지 않아요.</li>

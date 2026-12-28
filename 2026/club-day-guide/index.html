@@ -177,17 +177,18 @@ footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
       <div><span class="e">🖥️</span><p style="margin:0"><b>아무 빈자리에 앉아요</b><span>학번 · 이름 · TV의 입장 코드 → 게임 한 판 → 별점</span></p></div>
       <div><span class="e">👋</span><p style="margin:0"><b>앞문으로 나가요</b><span>체크판에 ✓ → 학교 도장판에 도장 → 1 · 3 · 5번째 방문이면 간식</span></p></div>
     </div>
-    <div class="note"><b>🎬 영상과 달라진 것 3가지</b>
-      <ul style="margin:4px 0 0;padding-left:20px;font-weight:600"><li><b>시간:</b> 4 · 5 · 6교시 → <b>1 · 2 · 3교시</b></li><li><b>도장판:</b> 우리가 만들던 5칸 도장판 → <b>학교가 나눠 주는 도장판</b>에 도장만 찍어요.</li><li><b>간식:</b> 웰컴 선물 · 키캡은 없어요. <b>1 · 3 · 5번째 방문</b>에만 간식을 줘요.</li></ul></div>
+    <div class="note"><b>🎬 영상과 달라진 것 5가지</b>
+      <ul style="margin:4px 0 0;padding-left:20px;font-weight:600"><li><b>시간:</b> 4 · 5 · 6교시 → <b>1 · 2 · 3교시</b></li><li><b>도장판:</b> 우리가 만들던 5칸 도장판 → <b>학교가 나눠 주는 도장판</b>에 도장만 찍어요.</li><li><b>간식:</b> 웰컴 선물 · 키캡은 없어요. <b>1 · 3 · 5번째 방문</b>에만 간식을 줘요.</li><li><b>타임:</b> 앞 · 뒤 2번 → <b>3팀이 30분쯤씩 3번</b></li><li><b>사진관:</b> 10번 · 찾기 번호 → <b>8번 · 번호 없음</b>. 빨랫줄에서 자기 얼굴을 찾아가요.</li></ul></div>
   </div>
   <div class="blk" data-slide>
     <h2>하루 순서</h2>
-    <div class="day">
+    <div class="day" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
       <div style="background:var(--teal)"><small>1교시 · 08:40 ~ 09:25</small><b>다 같이 준비</b><span>컴퓨터 · 전광판 · 사진관 · 문 앞 책상 · 리허설</span></div>
-      <div style="background:var(--pink)"><small>2교시 · 09:35 ~ 10:20</small><b>앞타임 운영</b><span>자리 지키미 4명 먼저 · 나머지는 걸어 다니기</span></div>
-      <div style="background:var(--amb)"><small>3교시 · 10:30 ~ 11:15</small><b>뒷타임 운영</b><span>교대는 10:20 ~ 10:30 쉬는 시간 · 끝나면 다 같이 정리</span></div>
+      <div style="background:#1779b8"><small>09:35 ~ 10:05</small><b>첫 타임 · 3팀</b><span>하늘색 6명</span></div>
+      <div style="background:var(--amb)"><small>10:05 ~ 10:40</small><b>둘째 타임 · 2팀</b><span>노란색 6명 · 쉬는 시간에도 그대로</span></div>
+      <div style="background:var(--pink)"><small>10:40 ~ 11:15</small><b>셋째 타임 · 1팀</b><span>빨간색 7명 · 끝나면 다 같이 정리</span></div>
     </div>
-    <p class="note g">누가 어느 타임 · 무슨 역할인지는 <a href="shift.html">타임·역할 기록</a>에서 확인해요. 그다음 <a href="#role" data-go="role">내 역할</a> 탭을 보면 돼요.</p>
+    <p class="note g">팀마다 <b>뒷문 1 · 앞문 2 · 사진관 1 · 플스 1 · 도우미 1~2명</b>. 누가 무슨 역할인지는 <a href="shift.html">타임·역할 기록</a>에서 확인해요. 그다음 <a href="#role" data-go="role">내 역할</a> 탭을 보면 돼요.</p>
   </div>
   <div class="blk" data-slide>
     <h2>관람객은 이렇게 움직여요</h2>
@@ -385,7 +386,7 @@ footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
 <!-- ===== 내 역할 ===== -->
 <section data-tab="role" data-name="내 역할">
   <h2>내 역할을 눌러 보세요</h2>
-  <p class="lead">📌 자리 지키미(뒷문 · 앞문 · 사진관 · 플스) 4자리는 비면 안 돼요. 나머지는 🚶 걸어 다니는 도우미예요.</p>
+  <p class="lead">📌 자리 지키미 5명(뒷문 1 · 앞문 2 · 사진관 1 · 플스 1)은 자리를 비우면 안 돼요. 나머지는 🚶 걸어 다니는 도우미예요.</p>
   <div class="roles" id="roles"></div>
   <p class="note g" id="rnone">👆 위에서 내 역할을 누르면 할 일이 여기에 나와요. 역할을 모르면 <a href="shift.html">타임·역할 기록</a>에서 확인해요.</p>
   <div id="rcards">
@@ -405,7 +406,7 @@ footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
         <li><div><b>학교 도장판에 우리 도장</b><span>한 판 하고 나올 때마다 한 번</span></div></li>
         <li><div><b>"간식" 칸이면 간식 1개</b><span>1 · 3 · 5번째예요. 학교 도장판에는 다른 동아리 도장도 있을 수 있으니 꼭 체크판으로 봐요</span></div></li>
       </ol></div>
-      <div class="kv"><div><b>위치</b>앞문 바로 안쪽 책상</div><div><b>가지고 있을 것</b>학번 체크판 6장 · 색깔펜 · 동아리 도장 · 인주 · 간식</div><div><b>바쁘면</b>도우미 한 명을 불러 간식을 맡겨요</div><div><b>교대할 때</b>모두 다음 사람에게 그대로</div><div class="say">💬 학번 알려 주세요!</div></div>
+      <div class="kv"><div><b>위치</b>앞문 바로 안쪽 책상</div><div><b>가지고 있을 것</b>학번 체크판 6장 · 색깔펜 · 동아리 도장 · 인주 · 간식</div><div><b>두 명이 나눠요</b>한 명은 체크 · 도장, 한 명은 간식</div><div><b>교대할 때</b>모두 다음 사람에게 그대로</div><div class="say">💬 학번 알려 주세요!</div></div>
     </div></div>
     <div class="rcard" data-r="walk" data-slide><div class="rgrid">
       <div><h3>🚶 걸어 다니는 도우미</h3><ol class="steps">
@@ -418,11 +419,11 @@ footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
     </div></div>
     <div class="rcard" data-r="photo" data-slide><div class="rgrid">
       <div><h3>📷 사진관</h3><ol class="steps">
-        <li><div><b>촬영 PC 옆에서 안내</b><span>학번 · 이름 넣고 → 10장 찍고 → 4장 고르기 → 보내기</span></div></li>
-        <li><div><b>인쇄되면 복도 빨랫줄에 걸기</b><span>스티커에는 찾기 번호만 있어요</span></div></li>
-        <li><div><b>인쇄 PC에서 "걸었어요"</b><span>찾으러 오면 찾기 번호로 찾아 줘요</span></div></li>
+        <li><div><b>촬영 PC 옆에서 안내</b><span>학번 · 이름 넣고 → 8번 찰칵 → 4장 고르기 → 보내기 (제한 시간 5분)</span></div></li>
+        <li><div><b>인쇄되면 복도 빨랫줄에 널기</b><span>나무집게로 한 장씩. 번호표는 없어요</span></div></li>
+        <li><div><b>인쇄 PC에서 "걸었어요"</b><span>사진 주인은 빨랫줄에서 자기 얼굴을 보고 직접 가져가요</span></div></li>
       </ol></div>
-      <div class="kv"><div><b>위치</b>왼쪽 뒤 25 · 26번 촬영 PC와 인쇄 PC 사이</div><div><b>기억할 것</b>프린터는 1분에 1장 · AI 변환은 한 명에 20초쯤</div><div class="say">💬 게임 하다가 복도에서 찾아가세요!</div></div>
+      <div class="kv"><div><b>위치</b>왼쪽 뒤 25 · 26번 촬영 PC와 인쇄 PC 사이</div><div><b>기억할 것</b>프린터는 1분에 1장 · AI 변환은 한 명에 20초쯤</div><div class="say">💬 복도 빨랫줄에서 내 얼굴 찾아가세요!</div></div>
     </div><a class="vid" href="https://claude.ai/artifact/3ZRNxYBmo5VUfFrGiY9zpE" target="_blank" rel="noopener">🎬 영상 ③ <small>사진관 전체 2분 41초</small></a></div>
     <div class="rcard" data-r="ps" data-slide><div class="rgrid">
       <div><h3>🕹️ 플스</h3><ol class="steps">
@@ -458,8 +459,8 @@ footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
     <div class="g3">
       <div class="card team" style="--c:var(--vi)"><h3>🖥️ 컴퓨터 팀 × 3</h3><div class="ppl">조장 1 + 1학년 1 ~ 2명 · 줄마다 한 팀</div><ul><li>왼쪽 · 가운데 · 오른쪽 줄 8대씩</li><li><a href="#pcset" data-go="pcset">세팅 6단계</a> · 다 되면 ✓</li></ul></div>
       <div class="card team" style="--c:var(--pink)"><h3>📺 전광판</h3><div class="ppl">기획자 · 가장 먼저</div><ul><li>포털 단계를 '발표회 당일'로 (그래야 입장 화면이 나와요)</li><li>메인 TV 컴퓨터에 랭킹 전광판</li><li>입장 코드가 TV에 크게 보이는지</li></ul></div>
-      <div class="card team" style="--c:var(--teal)"><h3>📷 사진관 팀</h3><div class="ppl">사진관 담당</div><ul><li>촬영 PC 25 · 26번 · 카메라</li><li>인쇄 PC 로그인 · 프린터 · 시험 인쇄</li></ul></div>
-      <div class="card team" style="--c:var(--amb)"><h3>🚪 문 팀</h3><div class="ppl">뒷문 · 앞문 담당</div><ul><li>뒷문 · 앞문 복도 쪽에 안내판 붙이기</li><li>앞문 책상: 체크판 6장 · 색깔펜 · 도장 · 인주 · 간식</li></ul></div>
+      <div class="card team" style="--c:var(--teal)"><h3>📷 사진관 팀</h3><div class="ppl">사진관 담당</div><ul><li>촬영 PC 25 · 26번 · 카메라</li><li>인쇄 PC 로그인 · 프린터 · 시험 인쇄</li><li>복도에 빨랫줄 걸고 나무집게 꽂아 두기</li></ul></div>
+      <div class="card team" style="--c:var(--amb)"><h3>🚪 문 팀</h3><div class="ppl">뒷문 · 앞문 담당</div><ul><li>뒷문 · 앞문 복도 쪽에 안내판 붙이기</li><li>앞문 책상: 체크판 6장 · 색깔펜 · 도장 · 간식</li></ul></div>
       <div class="card team" style="--c:#6b6590"><h3>🕹️ 플스 · 정리</h3><div class="ppl">남는 사람</div><ul><li>플스 · 컨트롤러 확인</li><li>통로 비우기 · 헤드셋 개수 세기</li></ul></div>
       <div class="card team" style="--c:var(--grn)"><h3>🔁 리허설 (09:15)</h3><div class="ppl">한 명이 관람객 역할</div><ul><li>뒷문 → 자리 → 입장 → 게임 → 별점 → 앞문</li><li>끝나면 <b>처음 화면으로</b>. 랭킹에 남은 연습 기록은 기획자가 지워요</li></ul></div>
     </div>
@@ -574,8 +575,8 @@ footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
         <li><input type="checkbox" id="m25"><label for="m25">리허설 기록이 랭킹에 있으면 지우기</label></li>
       </ul></div>
       <div class="card"><span class="tag">운영 중 · 끝나고</span><ul class="check">
-        <li><input type="checkbox" id="m31"><label for="m31">2교시 시작 전 자리 지키미 4자리 확인</label></li>
-        <li><input type="checkbox" id="m32"><label for="m32">2교시 끝 교대: 체크판 · 도장 · 간식 넘기기</label></li>
+        <li><input type="checkbox" id="m31"><label for="m31">09:35 전 첫 타임(3팀) 자리 지키미 5명 확인</label></li>
+        <li><input type="checkbox" id="m32"><label for="m32">교대 2번(10:05 · 10:40): 체크판 · 도장 · 간식 넘기기</label></li>
         <li><input type="checkbox" id="m33"><label for="m33">3교시 끝: 랭킹 CSV 내려받기</label></li>
         <li><input type="checkbox" id="m34"><label for="m34">사진관 남은 사진 지우기</label></li>
         <li><input type="checkbox" id="m35"><label for="m35">발표회 단계 → '모두에게 공개'</label></li>
