@@ -2369,3 +2369,20 @@ img, video, iframe { max-width: 100%; }
 .rank-how ul{margin:0 0 8px;padding-left:20px;display:grid;gap:4px;font-size:14px;line-height:1.5}
 .rank-how code{font-size:12.5px;background:#fff;padding:1px 5px;border-radius:5px}
 @media (max-width:520px){.vkinds{grid-template-columns:1fr}}
+
+/* 포털 새 소식 */
+.nw-card { margin: 0 0 22px; border-left: 4px solid var(--brand, #6a4cf0); }
+.nw-card .nw-head { display: flex; align-items: baseline; gap: 10px; justify-content: space-between; }
+.nw-card h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.nw-card .nw-t { margin: 6px 0 4px; font-weight: 700; }
+.nw-card ul { margin: 0 0 8px; padding-left: 20px; display: grid; gap: 4px; color: var(--ink-2); }
+.nw-date { color: var(--ink-3, #888); font-size: .86em; white-space: nowrap; }
+.nw-dot { width: 9px; height: 9px; border-radius: 50%; background: #e5484d; display: inline-block; margin-left: 2px; }
+.nw-all h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
+.nw-all .nw-sub { color: var(--ink-2); margin: 0 0 14px; }
+.nw-sec { padding: 12px 0; border-top: 1px solid var(--line, #e6e6ee); }
+.nw-sec h3 { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-size: 1.02rem; }
+.nw-sec h4 { margin: 8px 0 2px; font-size: .9rem; color: var(--ink-2); }
+.nw-sec ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.nw-new { font-size: .72rem; font-weight: 700; color: #fff; background: #e5484d; border-radius: 99px; padding: 1px 8px; }
+.np-news .np-ic { width: 40px; height: 40px; display: grid; place-items: center; font-size: 22px; flex: none; }

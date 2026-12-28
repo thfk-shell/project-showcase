@@ -8,6 +8,7 @@ OUT="${1:?출력 폴더}"; FONT="${2:?PretendardVariable.woff2 경로}"
 rm -rf "$OUT"; mkdir -p "$OUT/js" "$OUT/preview" "$OUT/fonts"
 cp "$HERE"/js/*.js "$OUT/js/"
 cp "$HERE/app.css" "$OUT/app.css"
+cp "$HERE/CHANGELOG.md" "$OUT/CHANGELOG.md"
 mkdir -p "$OUT/assets"; cp "$HERE"/assets/{qr.png,icon-192.png} "$OUT/assets/" 2>/dev/null || true
 cp "$HERE"/preview/{fakefb.js,seed.js,bar.js,bar.css} "$OUT/preview/"
 cp "$FONT" "$OUT/fonts/PretendardVariable.woff2"

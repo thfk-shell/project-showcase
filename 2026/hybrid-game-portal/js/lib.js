@@ -1076,3 +1076,47 @@ export function downloadCSV(name, rows) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
+
+/* ---------- 포털 새 소식: CHANGELOG.md를 그대로 읽어서 보여 준다 ---------- */
+let newsP = null;
+export function loadNews() {
+  if (!newsP) newsP = fetch("CHANGELOG.md", { cache: "no-cache" }).then((r) => (r.ok ? r.text() : "")).then(parseNews).catch(() => []);
+  return newsP;
+}
+export function parseNews(md) {
+  const out = []; let cur = null, grp = null;
+  for (const line of String(md || "").split("\n")) {
+    const h = line.match(/^## (.+?)\s*$/);
+    if (h) { const [date, ...t] = h[1].split(" · "); cur = { id: h[1], date: date.trim(), title: t.join(" · ").trim(), groups: [] }; out.push(cur); grp = null; continue; }
+    if (!cur) continue;
+    const g = line.match(/^\*\*(.+)\*\*\s*$/);
+    if (g) { grp = { name: g[1].trim(), items: [] }; cur.groups.push(grp); continue; }
+    const li = line.match(/^- (.+)$/);
+    if (li) { if (!grp) { grp = { name: "", items: [] }; cur.groups.push(grp); } grp.items.push(li[1].trim()); }
+  }
+  return out.filter((x) => x.groups.some((g) => g.items.length));
+}
+/* **굵게**, `코드`, [글자](주소) 만 처리 (나머지는 그대로 글자) */
+export function newsInline(t) {
+  return esc(t).replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`(.+?)`/g, "<code>$1</code>");
+}
+/* 개발자에게 먼저 보여 줄 줄: '개발자' 묶음 → '누구나' → 나머지 */
+export function newsLines(n) {
+  const rank = (g) => (g.name === "개발자" ? 0 : g.name === "누구나" ? 1 : 2);
+  return n.groups.slice().sort((a, b) => rank(a) - rank(b)).flatMap((g) => g.items);
+}
+const NEWS_KEY = "hgp-news-seen";
+export function newsSeen() { try { return localStorage.getItem(NEWS_KEY) || ""; } catch (e) { return ""; } }
+export function markNewsSeen(id) {
+  if (!id || newsSeen() === id) return;
+  try { localStorage.setItem(NEWS_KEY, id); } catch (e) {}
+  dispatchEvent(new CustomEvent("hgp-news-seen"));
+}
+export function newsHtml(list) {
+  return list.map((n, i) => `<section class="nw-sec"><h3><span class="nw-date num">${esc(n.date)}</span>${esc(n.title)}${i === 0 ? ' <span class="nw-new">최신</span>' : ""}</h3>
+    ${n.groups.filter((g) => g.items.length).map((g) => `${g.name ? `<h4>${esc(g.name)}</h4>` : ""}<ul>${g.items.map((x) => `<li>${newsInline(x)}</li>`).join("")}</ul>`).join("")}</section>`).join("");
+}
+export function openNews(list) {
+  openDialog(`<div class="nw-all"><h2>${icon("megaphone")}포털 수정 내역</h2><p class="nw-sub">게임을 올리는 개발자와 플레이하는 학생에게 영향이 있는 변경만 적어요. 최신 소식이 맨 위에 있어요.</p>${newsHtml(list)}</div>`, { cls: "lg", label: "포털 수정 내역" });
+  if (list[0]) markNewsSeen(list[0].id);
+}

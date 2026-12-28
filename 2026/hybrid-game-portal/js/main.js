@@ -4,7 +4,8 @@ import {
   avg, nf, nf1x, scoreText, runText, ruleSteps, ruleShort, scoreItem, rankOffFor, tiedTop, RANK_TIE_MSG, shuffle, reduced, coarse, toast, openDialog, confirmBox, busy, copyText,
   initFirebase, api, auth, mountGame, when, relTime, starRow, avatarHtml, swap, revealOnScroll, countUp, ms, verOf, verLog, hasUpdates, VER_KIND,
   ops, FEAT_DEFAULT, whoKey, mySeat, rankList, rankRows, STAMP, CONTROL, REVIEW_TAGS, TAG, hasBad, BAD_MSG, nickErr, stickySide,
-  EMU, emuDevLogin, devTag, cleanName, isDevTag, devBadge
+  EMU, emuDevLogin, devTag, cleanName, isDevTag, devBadge,
+  loadNews, newsLines, newsSeen, markNewsSeen, openNews,
 } from "./lib.js";
 import { rankerCut, RANK_LEN } from "./cine.js";
 import { SFX } from "./sfx.js";
@@ -1139,7 +1140,12 @@ function syncInbox() {
     if (S.onMyReviews) S.onMyReviews();
   }, () => {});
 }
-export function unreadCount() { return S.my.reviews.filter((r) => !S.my.read[r.id]).length; }
+export function unreadCount() { return S.my.reviews.filter((r) => !S.my.read[r.id]).length + (newsUnread() ? 1 : 0); }
+/* 포털 새 소식: 개발자에게만, 안 읽었을 때 알림 맨 위에 한 줄 */
+let NEWS = [];
+function newsUnread() { return signedDev() && NEWS[0] && newsSeen() !== NEWS[0].id; }
+loadNews().then((l) => { NEWS = l; paintBell(); });
+addEventListener("hgp-news-seen", () => paintBell());
 function paintBell() {
   const b = $(".bell"); if (!b) return;
   const n = unreadCount(), dot = $(".bell-dot", b);
@@ -1166,8 +1172,10 @@ function togglePanel(btn) {
   document.body.appendChild(p);
   const r = btn.getBoundingClientRect();
   p.style.top = r.bottom + 10 + "px";
-  p.style.right = Math.max(12, innerWidth - r.right - 8) + "px";
-  p.style.transformOrigin = `calc(100% - ${Math.max(12, innerWidth - r.right - 8) > 12 ? 22 : 30}px) 0`;
+  // 휴대폰에서 왼쪽으로 잘리지 않게: 창 너비(최대 400px)가 화면 안에 들어오도록 오른쪽 여백을 줄인다
+  const right = Math.max(12, Math.min(innerWidth - r.right - 8, innerWidth - Math.min(400, innerWidth - 24) - 12));
+  p.style.right = right + "px";
+  p.style.transformOrigin = `${Math.round(Math.min(innerWidth - right - 12, r.left + r.width / 2) - (innerWidth - right - Math.min(400, innerWidth - 24)))}px 0`;
   drawPanel(p);
   btn.setAttribute("aria-expanded", "true");
   requestAnimationFrame(() => p.classList.add("in"));
@@ -1180,16 +1188,17 @@ function togglePanel(btn) {
 }
 function closePanel() { const p = $(".np"); if (!p) return; p._off && p._off(); p.remove(); const b = $(".bell"); if (b) b.setAttribute("aria-expanded", "false"); }
 function drawPanel(p) {
-  const list = S.my.reviews.slice(0, 30), n = unreadCount();
+  const list = S.my.reviews.slice(0, 30), n = unreadCount(), nw = newsUnread() ? NEWS[0] : null;
   p.innerHTML = `<div class="np-head"><h2>알림</h2>${n ? `<span class="np-cnt num">${n}</span>` : ""}<span class="grow"></span>${n ? `<button class="linkbtn" data-allread>모두 읽음</button>` : ""}</div>
-    <ul class="np-list">${list.length ? list.map((r) => { const g = S.catalog[r.gid] || {}; const read = !!S.my.read[r.id];
+    <ul class="np-list">${nw ? `<li><a class="np-item np-news" href="#/studio" data-news-open><span class="np-ic" aria-hidden="true">📢</span><span class="np-txt"><span class="np-line"><b>포털 새 소식</b> · ${esc(nw.title)}</span><span class="np-quote">${esc(newsLines(nw)[0] ? newsLines(nw)[0].replace(/\*\*/g, "") : "")}</span><span class="np-time">${esc(nw.date)}</span></span><i class="np-dot" aria-label="안 읽음"></i></a></li>` : ""}${list.length ? list.map((r) => { const g = S.catalog[r.gid] || {}; const read = !!S.my.read[r.id];
       return `<li><a class="np-item${read ? " read" : ""}" href="#/g/${encodeURIComponent(r.gid)}/${encodeURIComponent(r.id)}" data-nid="${esc(r.id)}">
         <img src="${safeImg(g.icon)}" alt="" width="40" height="40"><span class="np-txt"><span class="np-line"><b>${esc(r.nick || "익명")}</b>님이 <b>${esc(g.title || "내 게임")}</b>에 ${starRow(r.stars, false)}<span class="sr">별 ${r.stars}개</span></span>
         ${r.text ? `<span class="np-quote">“${esc(r.text.length > 46 ? r.text.slice(0, 46) + "…" : r.text)}”</span>` : ""}<span class="np-time">${esc(relTime(r.at))}${r.reply ? " · 답글 달림" : ""}</span></span>${read ? "" : '<i class="np-dot" aria-label="안 읽음"></i>'}</a></li>`; }).join("")
       : `<li class="np-empty">${icon("bell")}<span>${S.my.gids.length ? "아직 알림이 없어요. 내 게임에 한줄평이 달리면 여기에 떠요." : "공개된 내 게임이 생기면, 한줄평 알림이 여기에 떠요."}</span></li>`}</ul>
     <a class="np-foot" href="#/studio/comments">${icon("message")}스튜디오에서 모든 한줄평 보기</a>`;
   p.onclick = (e) => {
-    if (e.target.closest("[data-allread]")) { markRead(S.my.reviews.map((r) => r.id)); return; }
+    if (e.target.closest("[data-news-open]")) { e.preventDefault(); closePanel(); openNews(NEWS); return; }
+    if (e.target.closest("[data-allread]")) { if (NEWS[0]) markNewsSeen(NEWS[0].id); markRead(S.my.reviews.map((r) => r.id)); paintBell(); return; }
     const it = e.target.closest("[data-nid]"); if (it) { markRead([it.dataset.nid]); closePanel(); }
     if (e.target.closest(".np-foot")) closePanel();
   };

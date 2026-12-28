@@ -3,7 +3,8 @@ import {
   $, $$, esc, safeImg, icon, LIMITS, MENU_URL, PLAY_TIMES, nf, when, relTime, starRow, avatarHtml, avg, ms, countUp,
   toast, openDialog, confirmBox, copyText, busy, db, auth, TS, media, readGameFile, scanHtml, mountGame, scoreText,
   scoreItem, ruleSteps, SCORE_UNITS, sigHash, catalogEntry, cardMedia, devHash, autoPubOn, AUTO_PUB_END, withVersion, verOf, nextVer, fixFull,
-  AV_PARTS, AV_RE, avKey, avParts, randomAvatar, hasBad, BAD_MSG, nickErr, stickySide, CONTROL, devTag, cleanName, devBadge
+  AV_PARTS, AV_RE, avKey, avParts, randomAvatar, hasBad, BAD_MSG, nickErr, stickySide, CONTROL, devTag, cleanName, devBadge,
+  loadNews, newsLines, newsInline, newsSeen, markNewsSeen, openNews,
 } from "./lib.js";
 
 const ADMIN_SN = "00000";
@@ -68,6 +69,18 @@ async function myProfile(c) {
   return p;
 }
 
+/* ---------- 포털 새 소식 (CHANGELOG.md) ---------- */
+async function newsCard(root) {
+  const list = await loadNews(); const box = root.querySelector("[data-news]");
+  if (!box || !list.length) return;
+  const n = list[0], lines = newsLines(n), unread = newsSeen() !== n.id;
+  box.innerHTML = `<div class="card panel nw-card${unread ? " unread" : ""}"><div class="nw-head"><h2>${icon("megaphone")}포털 새 소식${unread ? '<i class="nw-dot" aria-label="새 소식"></i>' : ""}</h2><span class="nw-date num">${esc(n.date)}</span></div>
+    <p class="nw-t">${esc(n.title)}</p><ul>${lines.slice(0, 4).map((x) => `<li>${newsInline(x)}</li>`).join("")}</ul>
+    <button type="button" class="linkbtn" data-news-all>${lines.length > 4 ? `${lines.length - 4}개 더 · ` : ""}전체 수정 내역 보기</button></div>`;
+  box.querySelector("[data-news-all]").addEventListener("click", () => openNews(list));
+  markNewsSeen(n.id); // 화면에 보였으면 읽은 것으로 (빨간 점은 이번 화면에서만 보임)
+}
+
 /* ---------- 내 게임 (현황판) ---------- */
 async function listView(c) {
   const p = await myProfile(c);
@@ -77,12 +90,14 @@ async function listView(c) {
     <a class="me-card card" href="#/studio/profile">${avatarHtml(p ? p.avatar : c.uid, { size: 64 })}<div><span class="me-k">내 프로필</span><b class="dev-name">${esc(c.myTag)}</b><span>${esc((p && p.bio) || "프로필 그림과 닉네임을 정하면 게임 카드와 '만든 사람들'에 보여요.")}</span></div><span class="btn sm soft">${icon("edit")}${p ? "꾸미기" : "만들기"}</span></a>
     <p class="note ${c.locked ? "warn" : ""}">${icon(c.locked ? "alert" : "clock")}<span>${esc(lockText(c))}</span></p>
     <p class="note">${icon("info")}<span><b>발표회 날(12월 30일)에는 개발자도 컴퓨터실 입장 화면에서 학번·이름·입장 코드를 넣고 들어가요.</b> 개발자 계정으로는 구경만 할 수 있고, 플레이 기록은 랭킹에 들어가지 않아요.</span></p>
+    <div data-news></div>
     <h2 class="st-h">${icon("pad")}내 게임</h2>
     <ul class="dash" data-list><li class="dash-card card skel" style="height:180px"></li></ul>
     <div class="cols" style="margin-top:26px">
       <div class="card panel"><h2>${icon("book")}처음이라면</h2><ol style="margin:0;padding-left:20px;display:grid;gap:6px;color:var(--ink-2)"><li><a href="${MENU_URL}" target="_blank" rel="noopener noreferrer">게임 형식 메뉴판</a>에서 프롬프트를 만들어 AI로 게임을 만들어요.</li><li>"새 게임 만들기"에서 아이콘, 대표 이미지, 게임 파일을 올려요.</li><li>"미리 해 보기"로 점수가 잘 기록되는지 확인해요.</li><li>${autoPub(c) ? '"공개하기"를 누르면 바로 올라가요 (12월 28일 월요일까지).' : '"검토 요청"을 누르면 기획자가 확인하고 공개해요.'}</li></ol></div>
       <div class="card panel"><h2>${icon("shield")}지켜 주세요</h2><ul style="margin:0;padding-left:20px;display:grid;gap:6px;color:var(--ink-2)"><li><b>게임에 소리(효과음·배경음)를 꼭 넣어요.</b> 발표회 날 컴퓨터실에는 이어폰·헤드셋이 있어요.</li><li>한 판은 1~3분, 길어도 5분. 편집기에서 '한 판 시간'을 꼭 골라요.</li><li>게임이 끝나면 sendScoreToClub(점수)를 한 번 불러요.</li><li>조작 방법(쓰는 키·마우스)을 편집기에 자세히 적어요.</li><li>이름·학번 같은 개인정보, 비속어는 게임·닉네임·답글에 넣지 않아요.</li></ul></div>
     </div>`);
+  newsCard(document);
   try {
     const qs = c.isAdmin ? await db.collection("portal_games").get() : await db.collection("portal_games").where("devSn", "==", c.mySn).get();
     let list = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
