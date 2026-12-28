@@ -28,10 +28,11 @@ b{font-weight:800}
 .tab[aria-selected=true]{background:var(--bg);color:var(--vi)}
 .tab{flex:none}
 .steps span b,.steps span a{display:inline}
-main{padding:18px 0 60px}
+main.wrap{padding-top:22px;padding-bottom:50px}
 section[data-tab]{display:none}
 section[data-tab].on{display:block}
-h2{font-size:clamp(22px,3vw,28px);line-height:1.2;margin:0 0 6px;font-weight:900}
+h2{font-size:clamp(22px,3vw,28px);line-height:1.2;margin:0 0 10px;font-weight:900}
+h2+.lead{margin-top:-4px}
 h3{font-size:18px;margin:0 0 4px;line-height:1.3}
 .lead{color:var(--sub);margin:0 0 14px}
 .blk{margin:0 0 26px}
@@ -45,6 +46,7 @@ h3{font-size:18px;margin:0 0 4px;line-height:1.3}
 .note.r{background:var(--redS);color:#9b1f24}
 .tag{display:inline-block;font-size:13px;font-weight:800;border-radius:99px;padding:2px 10px;background:var(--viS);color:var(--vi)}
 .vid{display:inline-flex;align-items:center;gap:6px;margin:10px 6px 0 0;padding:7px 12px;border-radius:10px;background:#1f1b3a;color:#fff;text-decoration:none;font-weight:800;font-size:14px}
+.vid{flex-wrap:wrap;row-gap:0;line-height:1.5}
 .vid small{font-weight:600;color:#cfc8ff}
 /* 한 줄 요약 */
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
@@ -59,19 +61,19 @@ h3{font-size:18px;margin:0 0 4px;line-height:1.3}
 .day b{font-size:20px;display:block}
 .day span{font-size:14.5px;opacity:.95}
 /* 순서 목록 */
-.steps{list-style:none;margin:0;padding:0;display:grid;gap:8px;counter-reset:s}
+.steps{align-content:start;list-style:none;margin:0;padding:0;display:grid;gap:8px;counter-reset:s}
 .steps li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;align-items:start;background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px 14px;counter-increment:s}
 .steps li:before{content:counter(s);width:30px;height:30px;border-radius:50%;background:var(--vi);color:#fff;display:grid;place-items:center;font-weight:900;font-size:15px}
 .steps b{display:block}
 .steps span{color:var(--sub);font-size:15px}
-.url{font-family:ui-monospace,Consolas,monospace;background:var(--viS);color:var(--vi);border-radius:8px;padding:6px 10px;font-weight:800;display:block;margin:4px 0;word-break:break-all;font-size:15px}
+.url{font-family:ui-monospace,Consolas,monospace;background:var(--viS);color:var(--vi);border-radius:8px;padding:6px 10px;font-weight:800;display:block;margin:4px 0;overflow-wrap:anywhere;word-break:keep-all;font-size:15px}
 /* 관람객 순서 (가로) */
 .path{display:flex;flex-wrap:wrap;gap:6px;align-items:center;list-style:none;margin:0;padding:0}
 .path li{background:#fff;border:2px solid var(--line);border-radius:14px;padding:8px 12px;font-weight:800;display:flex;gap:6px;align-items:center}
 .path li small{font-weight:600;color:var(--sub)}
 .path i{font-style:normal;color:var(--vi);font-weight:900}
 /* 역할 고르기 */
-.roles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 14px}
+.roles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:0 0 14px}
 .rbtn{font:inherit;text-align:left;border:2px solid var(--line);background:#fff;border-radius:16px;padding:10px 12px;cursor:pointer;display:flex;gap:10px;align-items:center;min-height:56px;color:var(--ink)}
 .rbtn .e{font-size:26px}
 .rbtn b{display:block;font-size:16px;line-height:1.2}
@@ -79,11 +81,13 @@ h3{font-size:18px;margin:0 0 4px;line-height:1.3}
 .rbtn[aria-pressed=true]{border-color:var(--vi);background:var(--viS)}
 .rcard{display:none}
 .rcard.on{display:block}
+.rgrid h3{margin-bottom:10px;font-size:20px}
 .rgrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px}
-.kv{display:grid;gap:8px}
+.kv{display:grid;gap:8px;align-content:start}
 .kv div{background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px 14px}
 .kv b{display:block;font-size:13px;color:var(--sub)}
-.say{background:var(--vi);color:#fff;border-radius:14px;padding:12px 16px;font-weight:800;font-size:18px}
+.kv .say{background:var(--vi);border-color:var(--vi);color:#fff;padding:12px 16px;font-weight:800;font-size:18px}
+.kv .say b{color:#d9d0ff}
 /* 지도 */
 .mapbox{padding:10px}
 .mapbox svg{display:block;width:100%;max-width:520px;margin:0 auto;height:auto}
@@ -105,6 +109,7 @@ h3{font-size:18px;margin:0 0 4px;line-height:1.3}
 .team ul{margin:6px 0 0;padding-left:18px;color:var(--sub);font-size:15px;display:grid;gap:2px}
 /* 24대 체크 */
 .pcs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pcs .booth{grid-column:1/-1}
 .pcs .col{background:#fff;border:2px solid var(--line);border-radius:16px;padding:10px}
 .pcs .col>b{display:block;margin-bottom:6px}
 .pcs .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
@@ -147,7 +152,9 @@ footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
 .sbar button{font:inherit;font-weight:900;border:0;border-radius:12px;background:#1f1b3a;color:#fff;min-width:48px;min-height:44px;padding:0 14px;cursor:pointer}
 .sbar span{align-self:center;font-weight:800;color:var(--sub);min-width:70px;text-align:center}
 @media (max-width:860px){.roles{grid-template-columns:repeat(2,minmax(0,1fr))}.rgrid,.g3{grid-template-columns:1fr}.when{grid-template-columns:repeat(2,minmax(0,1fr))}.links{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:640px){.three,.day,.g2,.opt,.pcs,.links{grid-template-columns:1fr}.pbtn span{display:none}}
+@media (max-width:860px){.pbtn{display:none}}
+@media (max-width:720px){.tabs{padding-bottom:8px}.tabs .wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;overflow:visible}.tab{padding:0 2px;border-radius:10px;font-size:14px;min-height:40px;background:#ffffff1a;color:#fff}.tab[aria-selected=true]{background:#fff}.roles{grid-template-columns:repeat(3,minmax(0,1fr))}.rbtn{flex-direction:column;text-align:center;gap:2px;padding:8px 4px}.rbtn b{font-size:15px}}
+@media (max-width:640px){.three,.day,.g2,.opt,.pcs,.links{grid-template-columns:1fr}}
 @media print{.tabs,.pbtn,#show{display:none}section[data-tab]{display:block}}
 </style>
 </head>
@@ -163,14 +170,15 @@ footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
 <!-- ===== 한눈에 ===== -->
 <section data-tab="all" data-name="한눈에">
   <div class="blk" data-slide>
-    <h2>오늘은 이 세 줄이 전부예요</h2>
-    <p class="lead">관람객 한 명이 들어와서 나갈 때까지 4 ~ 5분.</p>
+    <h2>발표회 날, 이 세 가지만 기억해요</h2>
+    <p class="lead">관람객 한 명이 들어와서 나갈 때까지 4 ~ 5분쯤 걸려요.</p>
     <div class="three">
       <div><span class="e">🚪</span><p style="margin:0"><b>뒷문으로 들어와요</b><span>학번 말하기 → 체크판에 표시 → 학교 도장판에 우리 도장</span></p></div>
       <div><span class="e">🖥️</span><p style="margin:0"><b>아무 빈자리에 앉아요</b><span>학번 · 이름 · TV의 입장 코드 → 게임 한 판 → 별점</span></p></div>
       <div><span class="e">👋</span><p style="margin:0"><b>앞문으로 나가요</b><span>컴퓨터는 저절로 처음 화면으로 돌아가요</span></p></div>
     </div>
-    <p class="note">🔖 <b>영상과 달라진 건 하나예요.</b> 도장판은 <b>학교가 전교생에게 나눠 줘요.</b> 우리는 그 도장판에 동아리 도장만 찍어 주고, 우리 도장판은 따로 만들지 않아요. 그래서 앞문 선물 기준은 다시 정하는 중이에요 (<a href="#plan" data-go="plan">기획자 탭</a>).</p>
+    <div class="note"><b>🎬 영상과 달라진 것 2가지</b>
+      <ul style="margin:4px 0 0;padding-left:20px;font-weight:600"><li><b>시간:</b> 4 · 5 · 6교시 → <b>1 · 2 · 3교시</b></li><li><b>도장판:</b> 우리가 만들던 5칸 도장판 → <b>학교가 나눠 주는 도장판</b>에 도장만 찍어요. 칸 수로 주던 선물은 없어졌어요.</li></ul></div>
   </div>
   <div class="blk" data-slide>
     <h2>하루 순서</h2>
@@ -180,7 +188,6 @@ footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
       <div style="background:var(--amb)"><small>3교시</small><b>뒷타임 운영</b><span>교대는 2교시 끝 쉬는 시간 · 끝나면 다 같이 정리</span></div>
     </div>
     <p class="note g">누가 어느 타임 · 무슨 역할인지는 <a href="shift.html">타임·역할 기록</a>에서 확인해요. 그다음 <a href="#role" data-go="role">내 역할</a> 탭을 보면 돼요.</p>
-    <p class="note">📅 일정이 <b>1 · 2 · 3교시</b>로 바뀌었어요. 영상 ②에 나오는 4 · 5 · 6교시는 바뀌기 전 일정이에요.</p>
   </div>
   <div class="blk" data-slide>
     <h2>관람객은 이렇게 움직여요</h2>
@@ -193,7 +200,7 @@ footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
       <li>👋 앞문</li>
     </ol>
     <div class="g3" style="margin-top:12px">
-      <div class="card"><h3>🔒 입장 코드</h3><p>숫자 4자리. <b>메인 TV에만</b> 보이고 5분마다 바뀌어요 (바로 전 코드도 1분 더 돼요). 집이나 복도에서는 못 들어와요.</p></div>
+      <div class="card"><h3>🔒 입장 코드</h3><p>숫자 4자리. <b>메인 TV에만</b> 보이고 5분마다 바뀌어요 (바로 전 코드도 1분 더 돼요). 코드를 모르면 들어올 수 없어요.</p></div>
       <div class="card"><h3>🔁 끝나면 저절로</h3><p>별점을 남기면 "수고했어요" 뒤에 처음 입장 화면으로 돌아가요. 게임 밖에서 3분 동안 가만히 있어도 돌아가요.</p></div>
       <div class="card"><h3>⚠️ 게임 켜 둔 채 가면</h3><p>그 화면은 그대로 남아요. 도우미가 왼쪽 위 <b>나가기</b> → 오른쪽 위 <b>처음 화면으로</b>.</p></div>
     </div>
@@ -364,7 +371,7 @@ footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
     </svg></div>
       <div class="kv">
         <div><b>뒷문 바로 안쪽</b>🚪 뒷문 담당 · 학번 체크판 · 색깔펜 · 동아리 도장</div>
-        <div><b>앞문 바로 안쪽</b>👋 앞문 담당 · 간식 · 키캡</div>
+        <div><b>앞문 바로 안쪽</b>👋 앞문 담당 · 인사 · 나가는 길</div>
         <div><b>왼쪽 뒤 25 · 26번</b>📷 사진관 촬영 PC (인쇄 PC · 프린터는 가운데 뒤)</div>
         <div><b>왼쪽 맨 뒤</b>🕹️ 플스 · 자리를 기다리는 사람만</div>
         <div><b>앞쪽 메인 TV</b>📺 랭킹 전광판 + 입장 코드</div>
@@ -380,6 +387,7 @@ footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
   <h2>내 역할을 눌러 보세요</h2>
   <p class="lead">📌 자리 지키미(뒷문 · 앞문 · 사진관 · 플스) 4자리는 비면 안 돼요. 나머지는 🚶 걸어 다니는 도우미예요.</p>
   <div class="roles" id="roles"></div>
+  <p class="note g" id="rnone">👆 위에서 내 역할을 누르면 할 일이 여기에 나와요. 역할을 모르면 <a href="shift.html">타임·역할 기록</a>에서 확인해요.</p>
   <div id="rcards">
     <div class="rcard" data-r="rear" data-slide><div class="rgrid">
       <div><h3>🚪 뒷문 · 학번 체크 + 도장</h3><ol class="steps">
@@ -391,12 +399,13 @@ footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
       <div class="kv"><div><b>위치</b>뒷문 바로 안쪽 책상</div><div><b>가지고 있을 것</b>학번 체크판 3장 · 클립보드 · 색깔펜 2색 · 동아리 도장 · 인주</div><div><b>교대할 때</b>체크판 · 펜 · 도장을 다음 사람에게 그대로</div><div class="say">💬 학번 알려 주세요!</div></div>
     </div></div>
     <div class="rcard" data-r="front" data-slide><div class="rgrid">
-      <div><h3>👋 앞문 · 인사 + 선물</h3><ol class="steps">
+      <div><h3>👋 앞문 · 인사 + 나가는 길</h3><ol class="steps">
         <li><div><b>나가는 사람에게 인사</b><span>"재밌었어요?"</span></div></li>
-        <li><div><b>선물 주기</b><span>기준은 기획자가 정해서 알려 줘요 (도장판이 학교 것으로 바뀌어서 다시 정하는 중)</span></div></li>
+        <li><div><b>헤드셋 제자리 확인</b><span>목에 걸고 나가는 사람이 없는지 봐요</span></div></li>
+        <li><div><b>선물은 기획자가 말한 대로만</b><span>기준을 아직 정하는 중이에요. 못 들었으면 먼저 물어보기</span></div></li>
         <li><div><b>"또 와요!"</b><span>한 판 더 하고 싶으면 뒷문 줄로 다시</span></div></li>
       </ol></div>
-      <div class="kv"><div><b>위치</b>앞문 바로 안쪽</div><div><b>가지고 있을 것</b>간식 · 키캡</div><div class="say">💬 재밌었어요? 또 와요!</div></div>
+      <div class="kv"><div><b>위치</b>앞문 바로 안쪽</div><div><b>가지고 있을 것</b>기획자가 맡긴 선물 (있으면)</div><div class="say">💬 재밌었어요? 또 와요!</div></div>
     </div></div>
     <div class="rcard" data-r="walk" data-slide><div class="rgrid">
       <div><h3>🚶 걸어 다니는 도우미</h3><ol class="steps">
@@ -430,7 +439,7 @@ footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
         <li><div><b>나머지는 1학년이</b><span>조장은 옆에서 확인만</span></div></li>
         <li><div><b>다 되면 체크</b><span><a href="#pcset" data-go="pcset">24대 체크</a>에서 그 자리 눌러 ✓</span></div></li>
       </ol></div>
-      <div class="kv"><div><b>시간</b>1교시 시작 5분 뒤부터 20분 세팅 → 점검</div><div><b>휴대폰으로</b>이 사이트 → 컴퓨터 세팅 탭</div><div class="say">💬 한 대에 1분이면 돼!</div></div>
+      <div class="kv"><div><b>시간</b>1교시 시작 5분 뒤부터 20분 세팅 → 점검</div><div><b>휴대폰으로</b>이 사이트 → 컴퓨터 세팅 탭</div><div class="say">💬 첫 대는 내가 보여 줄게!</div></div>
     </div></div>
   </div>
   <a class="vid" href="https://claude.ai/artifact/3ZRNxYBmo5VUfFrGiY9zpE" target="_blank" rel="noopener">🎬 영상 ② <small>3:06 ~ 5:15 역할 설명 (선물 부분만 바뀌기 전 내용)</small></a>
@@ -448,11 +457,11 @@ footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
     </div>
     <div class="g3">
       <div class="card team" style="--c:var(--vi)"><h3>🖥️ 컴퓨터 팀 × 3</h3><div class="ppl">조장 1 + 1학년 1 ~ 2명 · 줄마다 한 팀</div><ul><li>왼쪽 · 가운데 · 오른쪽 줄 8대씩</li><li><a href="#pcset" data-go="pcset">세팅 6단계</a> · 다 되면 ✓</li></ul></div>
-      <div class="card team" style="--c:var(--pink)"><h3>📺 전광판</h3><div class="ppl">기획자</div><ul><li>메인 TV 컴퓨터에 랭킹 전광판</li><li>입장 코드가 TV에 크게 보이는지</li></ul></div>
+      <div class="card team" style="--c:var(--pink)"><h3>📺 전광판</h3><div class="ppl">기획자 · 가장 먼저</div><ul><li>포털 단계를 '발표회 당일'로 (그래야 입장 화면이 나와요)</li><li>메인 TV 컴퓨터에 랭킹 전광판</li><li>입장 코드가 TV에 크게 보이는지</li></ul></div>
       <div class="card team" style="--c:var(--teal)"><h3>📷 사진관 팀</h3><div class="ppl">사진관 담당</div><ul><li>촬영 PC 25 · 26번 · 카메라</li><li>인쇄 PC 로그인 · 프린터 · 시험 인쇄</li></ul></div>
-      <div class="card team" style="--c:var(--amb)"><h3>🚪 문 팀</h3><div class="ppl">뒷문 · 앞문 담당</div><ul><li>뒷문: 체크판 3장 · 클립보드 · 색깔펜 · 도장 · 인주</li><li>앞문: 간식 · 키캡</li></ul></div>
+      <div class="card team" style="--c:var(--amb)"><h3>🚪 문 팀</h3><div class="ppl">뒷문 · 앞문 담당</div><ul><li>뒷문: 체크판 3장 · 클립보드 · 색깔펜 · 도장 · 인주</li><li>앞문: 안내판 붙이기 · 선물이 있으면 놓기</li></ul></div>
       <div class="card team" style="--c:#6b6590"><h3>🕹️ 플스 · 정리</h3><div class="ppl">남는 사람</div><ul><li>플스 · 컨트롤러 확인</li><li>통로 비우기 · 헤드셋 개수 세기</li></ul></div>
-      <div class="card team" style="--c:var(--grn)"><h3>🔁 리허설 (+35분)</h3><div class="ppl">한 명이 관람객 역할</div><ul><li>뒷문 → 자리 → 입장 → 게임 열기까지</li><li>끝까지 하지 말고 <b>나가기 → 처음 화면으로</b> (연습 기록이 랭킹에 안 남게)</li></ul></div>
+      <div class="card team" style="--c:var(--grn)"><h3>🔁 리허설 (+35분)</h3><div class="ppl">한 명이 관람객 역할</div><ul><li>뒷문 → 자리 → 입장 → 게임 → 별점 → 앞문</li><li>끝나면 <b>처음 화면으로</b>. 랭킹에 남은 연습 기록은 기획자가 지워요</li></ul></div>
     </div>
     <a class="vid" href="https://claude.ai/artifact/3ZRNxYBmo5VUfFrGiY9zpE" target="_blank" rel="noopener">🎬 영상 ③ <small>2:23 ~ 2:41 사진관 준비</small></a>
   </div>
@@ -461,15 +470,16 @@ footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
 <!-- ===== 컴퓨터 세팅 ===== -->
 <section data-tab="pcset" data-name="컴퓨터 세팅">
   <div class="blk" data-slide>
-    <h2>컴퓨터 한 대 = 1분, 6단계</h2>
+    <h2>컴퓨터 한 대, 6단계</h2>
+    <p class="lead">세팅하기 전에 기획자가 포털을 <b>'발표회 당일'</b>로 바꿔 놓아야 입장 화면이 나와요.</p>
     <div class="g2">
       <ol class="steps">
         <li><div><b>전원 켜고 윈도우 들어가기</b><span>학교 컴퓨터 로그인 방법은 선생님 안내대로</span></div></li>
-        <li><div><b>크롬 열고 주소 입력</b><span class="url">thfk-shell.github.io/project-showcase/2026/hybrid-game-portal</span><span>길면 <b>thfk-shell.github.io/project-showcase</b>까지 치고 '하이브리드 게임 포털' 누르기</span></div></li>
-        <li><div><b>입장 화면인지 확인</b><span>학번 · 이름 · 입장 코드 칸이 보이면 정답</span></div></li>
+        <li><div><b>크롬 열고 주소 입력</b><span class="url">thfk-shell.github.io<wbr>/project-showcase<wbr>/2026<wbr>/hybrid-game-portal</span><span>길면 <b>thfk-shell.github.io/project-showcase</b>까지 치고 '하이브리드 게임 포털' 누르기</span></div></li>
+        <li><div><b>입장 화면인지 확인</b><span>학번 · 이름 · 입장 코드 칸이 보이면 정답. 게임 목록이 바로 보이면 기획자에게 말하고 새로고침(F5)</span></div></li>
       </ol>
       <ol class="steps" style="counter-reset:s 3">
-        <li><div><b>F11 = 전체 화면</b><span>주소창이 사라져서 다른 사이트로 못 가요</span></div></li>
+        <li><div><b>F11 = 전체 화면</b><span>주소창이 숨어서 화면이 넓어져요. 다시 누르면 돌아와요</span></div></li>
         <li><div><b>헤드셋 꽂고 소리 확인</b><span>윈도우 소리 절반쯤</span></div></li>
         <li><div><b>아래 24대 체크에서 ✓</b><span>조장 휴대폰으로 누르면 편해요</span></div></li>
       </ol>
@@ -550,13 +560,14 @@ footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
     <div class="g3">
       <div class="card"><span class="tag">12/29 (화) 전날</span><ul class="check">
         <li><input type="checkbox" id="m11"><label for="m11">컴퓨터 조장 3명에게 설명<small>내 역할 → 컴퓨터 조장 · 컴퓨터 세팅 탭</small></label></li>
-        <li><input type="checkbox" id="m12"><label for="m12">학번 체크판 3장 인쇄<small>도장판은 안 뽑아요 (학교가 줌)</small></label></li>
+        <li><input type="checkbox" id="m16"><label for="m16">낮 12시: 게임 마감 → 올라온 게임 한 번씩 켜 보기</label></li>
+        <li><input type="checkbox" id="m12"><label for="m12">학번 체크판 3장 · 문 안내판 4장 인쇄<small>관리자 → 인쇄물. 도장판은 안 뽑아요 (학교가 줌)</small></label></li>
         <li><input type="checkbox" id="m13"><label for="m13">동아리 도장 · 인주 · 색깔펜 · 클립보드</label></li>
         <li><input type="checkbox" id="m14"><label for="m14">아래 '정해야 할 것' 정하기</label></li>
         <li><input type="checkbox" id="m15"><label for="m15">관리자 → 데이터 → '베타 기록 모두 초기화'<small>전날 밤에</small></label></li>
       </ul></div>
       <div class="card"><span class="tag">12/30 아침 ~ 1교시</span><ul class="check">
-        <li><input type="checkbox" id="m21"><label for="m21">관리자 홈 → 발표회 단계 → '발표회 당일'<small>모든 컴퓨터에 입장 화면이 켜져요</small></label></li>
+        <li><input type="checkbox" id="m21"><label for="m21">제일 먼저! 관리자 홈 → 발표회 단계 → '발표회 당일'<small>이걸 해야 컴퓨터마다 입장 화면이 나와요</small></label></li>
         <li><input type="checkbox" id="m22"><label for="m22">입장 코드 '5분마다 자동 바꾸기' 켜기</label></li>
         <li><input type="checkbox" id="m23"><label for="m23">메인 TV 컴퓨터: 포털 → 개발자 로그인(관리자) → 랭킹 → 전광판 → 전체 화면<small>위쪽에 입장 코드가 보이면 성공</small></label></li>
         <li><input type="checkbox" id="m24"><label for="m24">그 컴퓨터 절전 · 화면 꺼짐 '안 함'</label></li>
@@ -575,9 +586,9 @@ footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
   <div class="blk">
     <h2>❓ 정해야 할 것</h2>
     <div class="g2">
-      <div class="card dec"><h3>① 앞문 선물 기준</h3><p>학교 도장판이라 '도장 개수'로 셀 수 없어요.</p><div class="opt"><div class="rec"><b>추천</b>나갈 때 누구나 간식 1개 · 키캡은 체크판 다섯 번째 줄 때 뒷문에서</div><div><b>또는</b>도장만 · 간식은 랭킹 선물로만</div></div></div>
+      <div class="card dec"><h3>① 앞문 선물 기준</h3><p>학교 도장판이라 '도장 개수'로 셀 수 없어요.</p><div class="opt"><div class="rec"><b>추천</b>나갈 때 누구나 간식 1개 · 키캡은 체크판이 다섯 번째인 사람에게 뒷문에서</div><div><b>또는</b>도장만 · 간식은 랭킹 선물로만</div></div></div>
       <div class="card dec"><h3>② 학교 도장판에 몇 번?</h3><p>학교 도장판 규칙을 선생님께 확인.</p><div class="opt"><div class="rec"><b>추천</b>처음 한 번 · 다시 오면 체크판에만</div><div><b>또는</b>올 때마다 칸이 남아 있으면</div></div></div>
-      <div class="card dec"><h3>③ 컴퓨터 조장 3명</h3><p>왼쪽 · 가운데 · 오른쪽 줄. <a href="shift.html">타임·역할 기록</a>에 적기.</p></div>
+      <div class="card dec"><h3>③ 컴퓨터 조장 3명</h3><p>왼쪽 · 가운데 · 오른쪽 줄. 타임·역할 기록에는 이 칸이 없으니 직접 말해 주기.</p></div>
       <div class="card dec"><h3>④ 메인 TV 컴퓨터</h3><p>어떤 컴퓨터를 연결할지, 서브TV가 같은 화면인지 확인.</p></div>
     </div>
   </div>
@@ -606,7 +617,7 @@ footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
   document.addEventListener('click', function (e) { var a = e.target.closest('[data-go]'); if (a) { e.preventDefault(); show(a.dataset.go); } });
 
   // 내 역할: 고르면 그 카드만. 고른 역할은 기억해 둔다
-  var RL = [['rear', '🚪', '뒷문', '학번 · 도장'], ['front', '👋', '앞문', '인사 · 선물'], ['walk', '🚶', '도우미', '걸어 다니기'], ['photo', '📷', '사진관', '25 · 26번'], ['ps', '🕹️', '플스', '기다리는 사람'], ['pc', '🖥️', '컴퓨터 조장', '1교시 준비']];
+  var RL = [['rear', '🚪', '뒷문', '학번 · 도장'], ['front', '👋', '앞문', '인사 · 안내'], ['walk', '🚶', '도우미', '걸어 다니기'], ['photo', '📷', '사진관', '25 · 26번'], ['ps', '🕹️', '플스', '기다리는 사람'], ['pc', '🖥️', '컴퓨터 조장', '1교시 준비']];
   var R = '';
   try { R = localStorage.getItem('cdg-role') || ''; } catch (e) {}
   var hr = (location.hash.match(/&(\w+)/) || [])[1]; if (hr) R = hr;
@@ -615,11 +626,13 @@ footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
     R = r; try { localStorage.setItem('cdg-role', r); } catch (e) {}
     $$('.rbtn').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.role === r); });
     $$('.rcard').forEach(function (c) { c.classList.toggle('on', c.dataset.r === r); });
+    $('#rnone').hidden = true;
     history.replaceState(null, '', '#role&' + r);
   }
   $('#roles').addEventListener('click', function (e) { var b = e.target.closest('[data-role]'); if (b) role(b.dataset.role); });
+  if (!RL.some(function (x) { return x[0] === R; })) R = '';
+  $('#rnone').hidden = !!R;
   if (R) { $$('.rbtn').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.role === R); }); $$('.rcard').forEach(function (c) { c.classList.toggle('on', c.dataset.r === R); }); }
-  else { $('.rcard[data-r="rear"]').classList.add('on'); $('.rbtn[data-role="rear"]').setAttribute('aria-pressed', 'true'); }
   show(location.hash.slice(1).split('&')[0] || 'all', true);
   addEventListener('hashchange', function () { show(location.hash.slice(1).split('&')[0], true); });
 
@@ -636,7 +649,7 @@ footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
     list = $$('[data-slide]', cur).filter(function (n) { return !n.classList.contains('rcard') || n.classList.contains('on'); });
     if (cur.dataset.tab === 'role') list = $$('.rcard', cur);
     if (!list.length) list = [cur];
-    at = cur.dataset.tab === 'role' ? Math.max(0, list.indexOf($('.rcard.on'))) : 0;
+    at = cur.dataset.tab === 'role' ? Math.max(0, list.indexOf($('#rcards .rcard.on'))) : 0;
     box.classList.add('on'); box.setAttribute('aria-hidden', 'false'); paint();
     if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {});
   }
@@ -659,7 +672,7 @@ footer{color:var(--sub);font-size:13px;text-align:center;padding:10px 16px 40px}
   pcs.innerHTML = [['왼쪽 줄', 'L'], ['가운데 줄', 'M'], ['오른쪽 줄', 'R']].map(function (c) {
     var b = ''; for (var r = 1; r <= 4; r++) for (var k = 1; k <= 2; k++) { var id = c[1] + r + k; b += '<button type="button" class="pc" data-pc="' + id + '" aria-pressed="' + !!on[id] + '" aria-label="' + c[0] + ' ' + r + '번째 칸 ' + k + '번 자리">' + r + '-' + k + '</button>'; }
     return '<div class="col"><b>' + c[0] + '</b><div class="grid">' + b + '</div></div>';
-  }).join('') + '<div class="col"><b>📷 사진관</b><div class="grid">' + ['P25', 'P26'].map(function (id) { return '<button type="button" class="pc" data-pc="' + id + '" aria-pressed="' + !!on[id] + '">' + id.slice(1) + '번</button>'; }).join('') + '</div></div>';
+  }).join('') + '<div class="col booth"><b>📷 사진관 촬영 PC</b><div class="grid">' + ['P25', 'P26'].map(function (id) { return '<button type="button" class="pc" data-pc="' + id + '" aria-pressed="' + !!on[id] + '">' + id.slice(1) + '번</button>'; }).join('') + '</div></div>';
   function sum() { var n = Object.keys(on).filter(function (k) { return on[k]; }).length; $('#pcsum').textContent = n + ' / 26 완료' + (n === 26 ? ' 🎉' : ''); }
   pcs.addEventListener('click', function (e) { var b = e.target.closest('[data-pc]'); if (!b) return; var id = b.dataset.pc; on[id] = !on[id]; b.setAttribute('aria-pressed', on[id]); try { localStorage.setItem(KEY, JSON.stringify(on)); } catch (e2) {} sum(); });
   $('#pcclear').onclick = function () { if (!confirm('체크를 모두 지울까요?')) return; on = {}; try { localStorage.removeItem(KEY); } catch (e) {} $$('[data-pc]', pcs).forEach(function (b) { b.setAttribute('aria-pressed', 'false'); }); sum(); };

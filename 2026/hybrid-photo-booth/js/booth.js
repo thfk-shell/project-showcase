@@ -35,7 +35,7 @@ document.body.innerHTML = `
         <li>${icon("pin")}<b>복도에서 찾기</b>빨랫줄에 걸어 둘게요</li>
       </ol>
       <form id="login" class="login" autocomplete="off" novalidate>
-        <label class="field"><span>학번 <small>예) 1학년 2반 3번 → 10203</small></span>
+        <label class="field"><span>학번 <small>예) 10203</small></span>
           <input class="input num" id="sid" inputmode="numeric" maxlength="5" placeholder="5자리 숫자" aria-describedby="lerr"></label>
         <label class="field"><span>이름</span>
           <input class="input" id="name" maxlength="10" placeholder="이름" aria-describedby="lerr"></label>

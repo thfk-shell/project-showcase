@@ -52,7 +52,7 @@ function lockText(c) {
   const f = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", weekday: "short", hour: "numeric", minute: "2-digit" }).format(c.lockAt);
   if (c.locked) return `수정 기간이 끝났어요 (${f}). 꼭 고쳐야 하면 기획자에게 이유와 파일을 보내 주세요.`;
   // 11차: 학생에게는 '12월 29일(화) 낮 12시까지 내기, 그 뒤엔 수정·업로드 안 됨'만 알려 준다 (검토 요청은 기획자 확인용)
-  return Date.now() < AUTO_PUB_END ? "제출 마감은 12월 29일(화) 낮 12시까지예요. 마감이 지나면 '공개하기'가 '검토 요청'으로 바뀌고, 그 뒤로는 자유롭게 올리거나 고칠 수 없어요." : "12월 29일(화) 낮 12시 제출 마감이 지났어요. 이제는 수정이나 업로드가 안 된다고 생각해 주세요.";
+  return Date.now() < AUTO_PUB_END ? "제출 마감은 12월 29일(화) 낮 12시까지예요. 마감이 지나면 올리거나 고칠 수 없으니 그 전에 '공개하기'까지 눌러 주세요." : "12월 29일(화) 낮 12시 제출 마감이 지났어요. 이제는 수정이나 업로드가 안 된다고 생각해 주세요.";
 }
 function statusBadge(g) {
   const live = !!g.publishedAt;

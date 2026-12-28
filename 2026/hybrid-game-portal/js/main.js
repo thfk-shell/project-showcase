@@ -1,9 +1,9 @@
 /* 게임 포털 본체: 시작 · 길 안내(해시 주소) · 입장 · 홈 · 게임 상세 · 개발자 프로필 · 알림 · 플레이 · 별점 */
 import {
-  $, $$, esc, safeImg, icon, LOGO_MARK, AD_SECONDS, IDLE_MS, LIMITS, DEFAULT_RULES, MENU_URL, PLAY_TIME,
+  $, $$, esc, safeImg, icon, LOGO_MARK, AD_SECONDS, IDLE_MS, LIMITS, DEFAULT_RULES, oldStampLine, MENU_URL, PLAY_TIME,
   avg, nf, nf1x, scoreText, runText, ruleSteps, ruleShort, scoreItem, rankOffFor, tiedTop, RANK_TIE_MSG, shuffle, reduced, coarse, toast, openDialog, confirmBox, busy, copyText,
   initFirebase, api, auth, mountGame, when, relTime, starRow, avatarHtml, swap, revealOnScroll, countUp, ms, verOf, verLog, hasUpdates, VER_KIND,
-  ops, FEAT_DEFAULT, whoKey, mySeat, rankList, rankRows, STAMP, CONTROL, REVIEW_TAGS, TAG, hasBad, BAD_MSG, nickErr, stickySide,
+  ops, FEAT_DEFAULT, whoKey, mySeat, rankList, rankRows, CONTROL, REVIEW_TAGS, TAG, hasBad, BAD_MSG, nickErr, stickySide,
   EMU, emuDevLogin, devTag, cleanName, isDevTag, devBadge,
   loadNews, newsLines, newsSeen, markNewsSeen, openNews,
 } from "./lib.js";
@@ -788,7 +788,7 @@ function showNotice(force) {
   if (parse().a !== "" || $(".notice")) return;
   const m = mode();
   let n = null;
-  if (m === "lab" && (force || !signedDev())) n = { tone: "violet", ic: "book", k: "컴퓨터실 안내", h: "컴퓨터실 이용 규칙", lines: String((S.cfg && S.cfg.rulesText) || DEFAULT_RULES).split("\n").map((s) => s.trim()).filter(Boolean).slice(0, 5) };
+  if (m === "lab" && (force || !signedDev())) n = { tone: "violet", ic: "book", k: "컴퓨터실 안내", h: "컴퓨터실 이용 규칙", lines: String((S.cfg && S.cfg.rulesText) || DEFAULT_RULES).split("\n").map((s) => s.trim()).filter((s) => s && !oldStampLine(s)).slice(0, 5) };
   else if (m === "dev" && !isDev() && !isAdmin()) n = { tone: "yellow", ic: "megaphone", k: "발표회 안내", h: "지금은 구경만 할 수 있어요", lines: [(S.cfg && S.cfg.lockMessage) || "발표회 날 컴퓨터실에 와서 플레이해 주세요!"] };
   if (!n) return;
   const sig = n.h + "|" + n.lines.join("|");
@@ -1075,7 +1075,7 @@ async function tryPlay(g, gid, btn) {
   // 11차: 랭킹이 꺼진 게임(기획자가 껐거나 1·2·3등 동점으로 저절로 꺼짐)은 플레이 전에 한 번 묻는다
   if (S.feat.rankOn && m !== "dev") {
     if (!rankIsOff(gid)) { busy(btn, true); try { await Promise.race([checkAutoOff(gid), new Promise((r) => setTimeout(r, 1500))]); } catch (e) {} busy(btn, false); }
-    if (rankIsOff(gid) && !(await confirmBox("이 게임은 랭킹이 꺼져 있어요", "이 게임은 랭킹을 달성해도 랭킹 간식을 주지 않아요. 도장판을 채우면서 주는 간식과는 별개예요. 그래도 하시겠어요?", { ok: "그래도 할래요", cancel: "다른 게임 볼래요" }))) return;
+    if (rankIsOff(gid) && !(await confirmBox("이 게임은 랭킹이 꺼져 있어요", "1등을 해도 랭킹에 올라가지 않아요. 그래도 해 볼까요?", { ok: "그래도 할래요", cancel: "다른 게임 볼래요" }))) return;
   }
   if (coarse() && !(await confirmBox("컴퓨터에서 하는 게 좋아요", "이 게임들은 컴퓨터(키보드·마우스) 기준으로 만들어졌어요. 그래도 해 볼까요?", { ok: "그래도 할래요", cancel: "다음에 할게요" }))) return;
   const r = btn.getBoundingClientRect();
@@ -1502,18 +1502,18 @@ async function afterDone(sent) {
   lastRoute = ""; location.replace(gid ? "#/g/" + encodeURIComponent(gid) + (sent ? "/" + encodeURIComponent(pid) : "") : "#/"); route();
 }
 
-/* 체험 끝 안내 (10차): 앞문에서 도장판을 보여 주고 선물 받기 + 뒤쪽 사진관 안내. 확인은 2초 뒤에 눌리고, 8초 뒤에 저절로 닫힌다 */
+/* 체험 끝 안내 (10차): 앞문으로 나가기 + 뒤쪽 사진관 안내. 확인은 2초 뒤에 눌리고, 8초 뒤에 저절로 닫힌다 */
 const BYE = { lock: 2, life: 8 };
 function byeScreen(done, seat) {
   const g = done && done.gid ? gameById(done.gid) : null;
   const el = document.createElement("div");
   el.className = "bye"; el.setAttribute("role", "status"); el.style.setProperty("--lock", BYE.lock + "s");
   el.innerHTML = `<div class="bye-card card">
-    <div class="bye-art">${icon("stamp")}</div>
+    <div class="bye-art">${icon("door")}</div>
     <h2>${g ? "수고했어요!" : "다음에 또 와요!"}</h2>
-    ${g ? `<p class="bye-big">앞문으로 나가면서 <b>도장판</b>을 보여 주세요</p>
+    ${g ? `<p class="bye-big"><b>앞문</b>으로 나가 주세요</p>
       <p class="bye-g"><img src="${safeImg(g.icon)}" alt="" width="40" height="40"><span><b>${esc(g.title)}</b>${done.rank ? ` · <span class="chip c-rank">${icon("medal")}${done.rank}등</span>` : ""}</span></p>
-      <p class="bye-sub">도장판 ${Object.keys(STAMP.prizes).map((k) => k + "칸 " + STAMP.prizes[k]).join(" · ")}. 한 판 더 하고 싶으면 뒷문 줄에 다시 서 주세요.</p>` : `<p class="bye-sub">게임을 하고 싶으면 아무 빈자리에서 다시 입장해 주세요.</p>`}
+      <p class="bye-sub">헤드셋은 제자리에 놓아 주세요. 한 판 더 하고 싶으면 뒷문 줄에 다시 서 주세요.</p>` : `<p class="bye-sub">게임을 하고 싶으면 아무 빈자리에서 다시 입장해 주세요.</p>`}
     <p class="bye-photo">${icon("camera")}<span>뒤쪽 <b>25·26번 사진관</b>에서 네 컷 스티커 사진도 찍어 가세요!</span></p>
     <button class="btn primary big bye-ok" data-ok disabled aria-disabled="true"><span>확인</span><i class="bye-lock" aria-hidden="true"></i></button>
     <p class="bye-count" aria-live="off"><b class="num" data-left>${BYE.life}</b>초 뒤에 사라져요</p></div>`;

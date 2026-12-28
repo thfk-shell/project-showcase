@@ -2,7 +2,7 @@
    전광판: 한 화면에 게임 3개(세로 기둥). 1~3등은 위에 고정, 4등부터는 일정한 속도로 흘러간다
    (4등에서 1초 → 끝까지 → 0.5초 → 4등으로 돌아와 0.5초). 아래 띠(키캡·빈자리·안내 문구·만든 사람),
    새 1~3등·키캡 지급 때 축하 화면(팡파르·꽃가루·가운데 꽃잎) 차례대로 */
-import { $, $$, esc, safeImg, icon, LOGO_MARK, scoreText, runText, ruleShort, rankOffFor, tiedTop, RANK_TIE_MSG, ops, rankList, rankRows, reduced, toast, ms, STAMP, mountLabCode } from "./lib.js";
+import { oldStampLine, $, $$, esc, safeImg, icon, LOGO_MARK, scoreText, runText, ruleShort, rankOffFor, tiedTop, RANK_TIE_MSG, ops, rankList, rankRows, reduced, toast, ms, STAMP, mountLabCode } from "./lib.js";
 import { SFX } from "./sfx.js";
 import { rankerCut, RANK_LEN } from "./cine.js";
 
@@ -211,8 +211,7 @@ function renderTv(app, ctx, list, state, unsubs, hid) {
   const messages = () => {
     const out = [];
     const live = V.live;
-    (live && live.ticker ? live.ticker.split("\n").map((s) => s.trim()).filter(Boolean) : ["이어폰을 끼고 게임 한 판 → 별점과 짧은 평가 남기기 → 앞문에서 도장판 보여 주고 선물!", "뒤쪽 25·26번 사진관에서 네 컷 스티커 사진도 찍어 가세요"]).forEach((s) => out.push(s));
-    out.push(`도장판 선물: ${Object.entries(STAMP.prizes).map(([k, v]) => `${k}칸 ${v}`).join(" · ")}`);
+    (live && live.ticker ? live.ticker.split("\n").map((s) => s.trim()).filter((s) => s && !oldStampLine(s)) : ["이어폰을 끼고 게임 한 판 → 별점과 짧은 평가 남기기 → 앞문으로 나가기", "뒤쪽 25·26번 사진관에서 네 컷 스티커 사진도 찍어 가세요"]).forEach((s) => out.push(s));
     if (live && live.keycapTotal) out.push(live.keycapLeft ? `키캡 ${live.keycapLeft}개 남았어요` : STAMP.keycapNote);
     if (V.free != null) out.push(V.free ? `지금 빈자리 ${V.free}개` : "지금은 자리가 꽉 찼어요. 뒷문에서 조금만 기다려 주세요");
     const empty = list.filter((g) => state[g.id] && state[g.id].top && !state[g.id].top.length).map((g) => g.title);

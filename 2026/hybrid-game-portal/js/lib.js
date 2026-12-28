@@ -81,7 +81,9 @@ export function stickySide(el, gap = 16) {
 }
 export const BAD_MSG = "비속어와 욕설은 사용하면 안 돼요. 다른 말로 바꿔 주세요.";
 export const PLAY_TIME = Object.fromEntries(PLAY_TIMES);
-export const DEFAULT_RULES = "이어폰·헤드셋을 쓰고 게임을 하나 골라 한 판 플레이해요\n다 하면 별점과 짧은 평가를 꼭 남겨 주세요\n나갈 때 앞문에서 도장판을 보여 주세요\n도장 1·3번째는 간식, 5번째는 키캡이에요";
+/* 서버에 남아 있는 예전 이용 규칙에서 칸별 선물 줄은 보여 주지 않는다 (도장판이 학교 것으로 바뀜) */
+export const oldStampLine = (s) => /도장/.test(s) && /간식|키캡|선물/.test(s) && /\d\s*(칸|번째)/.test(s);
+export const DEFAULT_RULES = "이어폰·헤드셋을 쓰고 게임을 하나 골라 한 판 플레이해요\n다 하면 별점과 짧은 평가를 꼭 남겨 주세요\n나갈 때는 앞문으로 나가 주세요";
 
 /* ---------- 화면 도우미 ---------- */
 export const $ = (s, r = document) => r.querySelector(s);
@@ -846,7 +848,7 @@ export const ops = {
 
 /* ---------- 4차: 도장판 · 전광판 · 자리 추천 ---------- */
 export const APP_V = "8.0";
-/* 10차: 도장판 5칸. 뒷문에서 들어올 때마다 도장 하나(부원이 직접 찍음), 앞문에서 도장판을 보고 선물 */
+/* 예전 우리 도장판 5칸. 14차(12/29)부터 도장판은 학교가 나눠 주는 것을 쓴다 → 방문자 화면·전광판·인쇄물에서는 쓰지 않고, 꺼 둔 운영 화면(staff.js)에만 남아 있다 */
 export const STAMP = {
   cells: 5,
   prizes: { 1: "간식", 3: "간식", 5: "키캡" },
