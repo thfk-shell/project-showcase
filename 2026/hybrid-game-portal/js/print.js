@@ -90,7 +90,7 @@ function front() {
     return `<li class="sc${p ? " gift" : ""}${cap ? " cap" : ""}"><span class="sc-o"><b>${k}</b></span>${p ? `<small>${esc(p)}</small>` : "<small></small>"}</li>`;
   };
   return `<div class="pc stamp-front">
-    <header class="pc-h">${LOGO_MARK}<span><b>게임 포털 도장판</b><small>2026 숭신여고 하이브리드 동아리 발표회</small></span></header>
+    <header class="pc-h">${LOGO_MARK}<span><b>게임 포털 도장판</b><small>2026 숭신고 하이브리드 동아리 발표회</small></span></header>
     <ol class="sc-grid">${Array.from({ length: STAMP.cells }, (_, i) => cell(i + 1)).join("")}</ol>
     <ol class="sf-flow"><li>${icon("stamp")}<span><b>뒷문</b>도장 받기</span></li><li>${icon("pad")}<span><b>빈자리</b>게임 한 판</span></li><li>${icon("gift")}<span><b>앞문</b>보여 주고 선물</span></li></ol>
     <p class="pc-rule"><b>들어올 때마다 도장 하나!</b> 나갈 때 앞문에서 이 도장판을 보여 주세요.</p>

@@ -84,7 +84,7 @@ export function compose(frames, { no = "", paper = PAPERS[0], dpi = 300, ai = tr
   // 바닥: 동아리 이름 + 찾기 번호
   const fy = H - m - footH * (strip ? 0.7 : 0.45);
   g.fillStyle = INK; g.font = F(700, 3.3 * u); g.globalAlpha = .92;
-  g.fillText(strip ? "숭신여고 하이브리드" : "숭신여고 하이브리드 동아리 발표회", gx, fy - 2 * u);
+  g.fillText(strip ? "숭신고 하이브리드" : "숭신고 하이브리드 동아리 발표회", gx, fy - 2 * u);
   g.font = F(600, 2.7 * u); g.globalAlpha = .75;
   g.fillText((ai ? "AI 그림체 네 컷" : "네 컷 스티커") + (wide ? "" : " · " + EVENT_DATE), gx, fy + 2.4 * u);
   g.globalAlpha = 1;

@@ -219,7 +219,7 @@ function renderTv(app, ctx, list, state, unsubs, hid) {
     if (empty.length) out.push(`아직 1등이 없는 게임: ${empty.slice(0, 4).join(", ")}${empty.length > 4 ? " 등" : ""} — 지금 하면 바로 1등!`);
     const makers = [...new Set(list.map((g) => g.devName).filter(Boolean))];
     if (makers.length) out.push(`게임 만든 사람: ${makers.join(" · ")}`);
-    out.push("2026 숭신여자고등학교 하이브리드 동아리");
+    out.push("2026 숭신고등학교 하이브리드 동아리");
     return out.map(esc).join(`<i class="sep" aria-hidden="true">✦</i>`);
   };
   const setCrawl = (html) => {

@@ -222,7 +222,7 @@ function footer() {
     mode() === "lab" && browseOnly() && !S.user ? `<button class="linkbtn" data-act="gate">입장 화면</button>` : "",
     signedDev() ? `<a href="${MENU_URL}" target="_blank" rel="noopener noreferrer">게임 형식 메뉴판</a><a href="#/studio">개발자 스튜디오</a>` : ""
   ].join("");
-  return `<footer class="foot"><div class="wrap"><span>숭신여자고등학교 2026 하이브리드 동아리 · 게임 포털</span>${links ? `<span class="row-acts">${links}</span>` : ""}</div></footer>`;
+  return `<footer class="foot"><div class="wrap"><span>숭신고등학교 2026 하이브리드 동아리 · 게임 포털</span>${links ? `<span class="row-acts">${links}</span>` : ""}</div></footer>`;
 }
 function syncNav() {
   const r = parse(), cur = ["studio", "admin", "rank"].includes(r.a) ? r.a : "home";
