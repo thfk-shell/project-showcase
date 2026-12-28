@@ -603,7 +603,7 @@ export function emuDevLogin(email) {
 export const SEAT = { count: 24, cols: 6, wall: [1, 6, 7, 12, 13, 18, 19, 24], longMin: 10, doneMin: 5 };
 export const FEAT_DEFAULT = { rankOn: false, seatOn: false, rewardTop: 3, rewardCap: 2, rankDup: false, devPlay: false, sfx: true, rankOff: [], rvHide: false, autoPub: false, rankHide: false };
 /* 게임 제출 마감 (11차 변경): 2026-12-27(일) 24:00 = 12-28 00:00. 이때부터 '바로 공개'는 저절로 꺼지고 '검토 후 공개'가 된다 (보안 규칙도 같은 시각) */
-export const AUTO_PUB_END = Date.parse("2026-12-29T00:00:00+09:00"); // 12월 28일(월) 24:00까지 (13차에서 하루 늘림)
+export const AUTO_PUB_END = Date.parse("2026-12-29T12:00:00+09:00"); // 12월 29일(화) 낮 12시까지 (14차에서 반나절 늘림)
 export function autoPubOn(feat) { return !!(feat && feat.autoPub) && Date.now() < AUTO_PUB_END; }
 /* 7차: 게임별 랭킹 끄기 (같은 최고 점수가 너무 많을 때) */
 export function rankOffFor(feat, gid) { return !!(feat && Array.isArray(feat.rankOff) && feat.rankOff.includes(gid)); }

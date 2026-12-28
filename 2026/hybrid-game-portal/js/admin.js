@@ -78,7 +78,7 @@ const PHASES = [
 /* 단계마다 맞춰지는 스위치를 짧게 */
 const presetLines = (f) => [
   f.rankOn ? "랭킹 켬" : "랭킹 끔",
-  f.rvHide ? "별점·한줄평 숨김(2교시쯤 공개)" : "별점·한줄평 보임", f.autoPub ? "바로 공개 (12/28 월요일까지)" : "검토 후 공개",
+  f.rvHide ? "별점·한줄평 숨김(2교시쯤 공개)" : "별점·한줄평 보임", f.autoPub ? "바로 공개 (12/29 화요일 12시까지)" : "검토 후 공개",
   "개발자 계정 플레이 끔", "효과음 켬"
 ];
 const phaseOf = (c) => (!c.siteOpen ? "prep" : c.playMode === "lab" ? "day" : c.playMode === "all" ? (c.phase === "open" ? "open" : "beta") : "beta");
@@ -147,7 +147,7 @@ async function opsTab(box) {
         <label class="field"><span>컴퓨터실 이용 규칙 <small>'발표회 당일'에 화면 아래 알림창으로 떠요 · 한 줄에 하나씩, 최대 5줄</small></span><textarea class="textarea" name="rulesText" maxlength="${LIMITS.rulesText}" rows="4">${esc(cfg.rulesText || DEFAULT_RULES)}</textarea></label></fieldset>
       <fieldset class="set-sec" id="deadline"><legend>개발자 수정 마감 <span class="chip" data-dday>${esc(dday(lock))}</span></legend>
         <label class="field" style="max-width:320px"><span>이 시각부터 개발자는 게임을 고칠 수 없어요 (한국 시간)</span><input class="input" type="datetime-local" name="devLockAt" value="${toKstInput(lock)}"></label>
-        <p class="mini-hint">확정 일정: <b>12월 28일(월) 24:00</b> 게임 제출 마감. '바로 공개'는 이 칸과 상관없이 그 시각에 끝나요. 이 칸은 '검토 요청'까지 완전히 막는 시각이에요(기본 12월 30일 08:00). 그 사이 고친 게임은 <b>검토 후 공개</b>로 받아요.</p></fieldset>
+        <p class="mini-hint">확정 일정: <b>12월 29일(화) 12:00</b> 게임 제출 마감. '바로 공개'는 이 칸과 상관없이 그 시각에 끝나요. 이 칸은 '검토 요청'까지 완전히 막는 시각이에요(기본 12월 30일 08:00). 그 사이 고친 게임은 <b>검토 후 공개</b>로 받아요.</p></fieldset>
       <div class="savebar" data-savebar hidden><span>${icon("alert")}저장하지 않은 변경이 있어요</span><span class="grow"></span><button type="button" class="btn ghost" data-undo>되돌리기</button><button class="btn primary" type="submit">${icon("check")}저장</button></div>
     </form>
     <details class="card panel guide"><summary>${icon("book")}처음이라면: 관리자 화면 쓰는 순서</summary>
@@ -250,7 +250,7 @@ async function opsTab(box) {
     const F = { ...FEAT_DEFAULT, ...C.S.feat }, past = Date.now() >= AUTO_PUB_END, ap = autoPubOn(F), allHid = !!(F.rankHide && F.rvHide);
     const row = (k, t, hid, d) => `<div class="tg-row"><span class="tg-t"><b>${t}</b><span class="tg-st ${hid ? "off" : "on"}">${icon(hid ? "eyeoff" : "eye")}${hid ? "숨김" : "보이는 중"}</span><small>${d}</small></span><button type="button" class="btn sm${hid ? " primary" : ""}" data-tg="${k}" aria-label="${t} ${hid ? "보이기" : "숨기기"}">${icon(hid ? "eye" : "eyeoff")}${hid ? "보이기" : "숨기기"}</button></div>`;
     swBox.innerHTML = `<div class="tg-row"><span class="tg-t"><b>게임 공개 방식</b><span class="tg-st ${ap ? "on" : "off"}">${ap ? icon("bolt") + "바로 공개" : icon("check") + "검토 후 공개"}</span>
-        <small>${past ? "12월 28일(월) 제출 마감이 지나서 <b>검토 후 공개</b>로 바뀌었어요. 마감 뒤 수정은 관리자가 확인하고 공개해요." : "바로 공개: 개발자가 '공개하기'로 바로 공개하고 관리자에게 알림이 와요 (이전 공개본은 '검토' 탭에서 되돌려요). 검토 후 공개: 관리자가 확인하고 공개. <b>12월 28일(월) 24:00</b>에 저절로 검토 후 공개로 바뀌어요."}</small></span>
+        <small>${past ? "12월 29일(화) 12시 제출 마감이 지나서 <b>검토 후 공개</b>로 바뀌었어요. 마감 뒤 수정은 관리자가 확인하고 공개해요." : "바로 공개: 개발자가 '공개하기'로 바로 공개하고 관리자에게 알림이 와요 (이전 공개본은 '검토' 탭에서 되돌려요). 검토 후 공개: 관리자가 확인하고 공개. <b>12월 29일(화) 12:00</b>에 저절로 검토 후 공개로 바뀌어요."}</small></span>
         ${past ? "" : `<button type="button" class="btn sm" data-tg="autoPub">${ap ? "검토 후 공개로" : "바로 공개로"}</button>`}</div>
       ${row("rankHide", "랭킹", !!F.rankHide, `숨기면 랭킹 메뉴·게임 랭킹·전광판이 가려져요. 기록은 계속 쌓여요.${F.rankOn ? "" : " (지금은 랭킹 기능이 꺼져 있어요 · '랭킹·좌석' 탭)"}`)}
       ${row("rvHide", "별점·한줄평", !!F.rvHide, "숨겨도 평가는 계속 저장돼요. 보이면 그동안 쌓인 평가가 한꺼번에 보여요.")}
@@ -264,7 +264,7 @@ async function opsTab(box) {
     let part;
     if (k === "autoPub") {
       const on = !autoPubOn(F);
-      const msg = on ? ["바로 공개로 바꿀까요?", "개발자가 검토 없이 바로 공개할 수 있어요. 공개되면 '할 일'과 '검토' 탭에 알림이 떠요. 12월 28일(월) 24:00에 저절로 검토 후 공개로 돌아가요."] : ["검토 후 공개로 바꿀까요?", "이제부터 개발자는 '검토 요청'만 할 수 있어요. 이미 공개된 게임은 그대로예요."];
+      const msg = on ? ["바로 공개로 바꿀까요?", "개발자가 검토 없이 바로 공개할 수 있어요. 공개되면 '할 일'과 '검토' 탭에 알림이 떠요. 12월 29일(화) 12:00에 저절로 검토 후 공개로 돌아가요."] : ["검토 후 공개로 바꿀까요?", "이제부터 개발자는 '검토 요청'만 할 수 있어요. 이미 공개된 게임은 그대로예요."];
       if (!(await confirmBox(msg[0], msg[1], { ok: "바꾸기" }))) return;
       part = { autoPub: on };
     } else if (k === "all") { const hide = !(F.rankHide && F.rvHide); part = { rankHide: hide, rvHide: hide }; }

@@ -26,7 +26,8 @@ export function render(app, ctx) {
     return;
   }
   const isAdmin = kind === "admin", mySn = isAdmin ? ADMIN_SN : S.role.sn, uid = S.user.uid;
-  const lockAt = S.cfg && S.cfg.devLockAt && S.cfg.devLockAt.toDate ? S.cfg.devLockAt.toDate() : null;
+  const lockAt0 = S.cfg && S.cfg.devLockAt && S.cfg.devLockAt.toDate ? S.cfg.devLockAt.toDate() : null;
+  const lockAt = lockAt0 && lockAt0.getTime() < AUTO_PUB_END ? new Date(AUTO_PUB_END) : lockAt0;
   const locked = !isAdmin && (!lockAt || Date.now() >= lockAt.getTime());
   const closed = !isAdmin && !(S.cfg && S.cfg.siteOpen);
   // 12차: 개발자는 늘 학번_이름 (기획자 등록 이름 → 학교 구글 계정 이름)
@@ -50,8 +51,8 @@ function lockText(c) {
   if (!c.lockAt) return "수정 마감 시간이 아직 정해지지 않았어요. 관리자에게 알려 주세요.";
   const f = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", weekday: "short", hour: "numeric", minute: "2-digit" }).format(c.lockAt);
   if (c.locked) return `수정 기간이 끝났어요 (${f}). 꼭 고쳐야 하면 기획자에게 이유와 파일을 보내 주세요.`;
-  // 11차: 학생에게는 '12월 28일(월)까지 내기, 그 뒤엔 수정·업로드 안 됨'만 알려 준다 (검토 요청은 기획자 확인용)
-  return Date.now() < AUTO_PUB_END ? "제출 마감은 12월 28일(월)까지예요. 마감이 지나면 '공개하기'가 '검토 요청'으로 바뀌고, 그 뒤로는 자유롭게 올리거나 고칠 수 없어요." : "12월 28일(월) 제출 마감이 지났어요. 이제는 수정이나 업로드가 안 된다고 생각해 주세요.";
+  // 11차: 학생에게는 '12월 29일(화) 낮 12시까지 내기, 그 뒤엔 수정·업로드 안 됨'만 알려 준다 (검토 요청은 기획자 확인용)
+  return Date.now() < AUTO_PUB_END ? "제출 마감은 12월 29일(화) 낮 12시까지예요. 마감이 지나면 '공개하기'가 '검토 요청'으로 바뀌고, 그 뒤로는 자유롭게 올리거나 고칠 수 없어요." : "12월 29일(화) 낮 12시 제출 마감이 지났어요. 이제는 수정이나 업로드가 안 된다고 생각해 주세요.";
 }
 function statusBadge(g) {
   const live = !!g.publishedAt;
@@ -84,7 +85,7 @@ async function newsCard(root) {
 /* ---------- 내 게임 (현황판) ---------- */
 async function listView(c) {
   const p = await myProfile(c);
-  c.shell(`<div class="console-head"><div><h1>개발자 스튜디오</h1><p>${c.isAdmin ? "관리자 테스트 게임과 대신 올리는 게임을 관리해요." : (autoPub(c) ? "내 게임을 올리고, 받은 별점과 한줄평을 확인해요. 12월 28일(월)까지는 '공개하기'로 바로 올라가요." : "내 게임을 올리고, 받은 별점과 한줄평을 확인해요. 공개는 기획자가 확인한 뒤에 돼요.")}</p></div><span class="grow"></span>
+  c.shell(`<div class="console-head"><div><h1>개발자 스튜디오</h1><p>${c.isAdmin ? "관리자 테스트 게임과 대신 올리는 게임을 관리해요." : (autoPub(c) ? "내 게임을 올리고, 받은 별점과 한줄평을 확인해요. 12월 29일(화) 낮 12시까지는 '공개하기'로 바로 올라가요." : "내 게임을 올리고, 받은 별점과 한줄평을 확인해요. 공개는 기획자가 확인한 뒤에 돼요.")}</p></div><span class="grow"></span>
     ${c.locked ? "" : `<a class="btn primary" href="#/studio/new">${icon("plus")}새 게임 만들기</a>`}</div>
     ${tabs("list", c)}
     <a class="me-card card" href="#/studio/profile">${avatarHtml(p ? p.avatar : c.uid, { size: 64 })}<div><span class="me-k">내 프로필</span><b class="dev-name">${esc(c.myTag)}</b><span>${esc((p && p.bio) || "프로필 그림과 닉네임을 정하면 게임 카드와 '만든 사람들'에 보여요.")}</span></div><span class="btn sm soft">${icon("edit")}${p ? "꾸미기" : "만들기"}</span></a>
@@ -94,7 +95,7 @@ async function listView(c) {
     <h2 class="st-h">${icon("pad")}내 게임</h2>
     <ul class="dash" data-list><li class="dash-card card skel" style="height:180px"></li></ul>
     <div class="cols" style="margin-top:26px">
-      <div class="card panel"><h2>${icon("book")}처음이라면</h2><ol style="margin:0;padding-left:20px;display:grid;gap:6px;color:var(--ink-2)"><li><a href="${MENU_URL}" target="_blank" rel="noopener noreferrer">게임 형식 메뉴판</a>에서 프롬프트를 만들어 AI로 게임을 만들어요.</li><li>"새 게임 만들기"에서 아이콘, 대표 이미지, 게임 파일을 올려요.</li><li>"미리 해 보기"로 점수가 잘 기록되는지 확인해요.</li><li>${autoPub(c) ? '"공개하기"를 누르면 바로 올라가요 (12월 28일 월요일까지).' : '"검토 요청"을 누르면 기획자가 확인하고 공개해요.'}</li></ol></div>
+      <div class="card panel"><h2>${icon("book")}처음이라면</h2><ol style="margin:0;padding-left:20px;display:grid;gap:6px;color:var(--ink-2)"><li><a href="${MENU_URL}" target="_blank" rel="noopener noreferrer">게임 형식 메뉴판</a>에서 프롬프트를 만들어 AI로 게임을 만들어요.</li><li>"새 게임 만들기"에서 아이콘, 대표 이미지, 게임 파일을 올려요.</li><li>"미리 해 보기"로 점수가 잘 기록되는지 확인해요.</li><li>${autoPub(c) ? '"공개하기"를 누르면 바로 올라가요 (12월 29일 화요일 낮 12시까지).' : '"검토 요청"을 누르면 기획자가 확인하고 공개해요.'}</li></ol></div>
       <div class="card panel"><h2>${icon("shield")}지켜 주세요</h2><ul style="margin:0;padding-left:20px;display:grid;gap:6px;color:var(--ink-2)"><li><b>게임에 소리(효과음·배경음)를 꼭 넣어요.</b> 발표회 날 컴퓨터실에는 이어폰·헤드셋이 있어요.</li><li>한 판은 1~3분, 길어도 5분. 편집기에서 '한 판 시간'을 꼭 골라요.</li><li>게임이 끝나면 sendScoreToClub(점수)를 한 번 불러요.</li><li>조작 방법(쓰는 키·마우스)을 편집기에 자세히 적어요.</li><li>이름·학번 같은 개인정보, 비속어는 게임·닉네임·답글에 넣지 않아요.</li></ul></div>
     </div>`);
   newsCard(document);
@@ -332,7 +333,7 @@ async function editorView(c, gid) {
       <div class="card panel"><h2>${icon("check")}저장</h2><div data-check></div>
         ${!c.locked && c.S.catalog[E.gid] ? verBox(c.S.catalog[E.gid]) : ""}
         ${c.locked ? "" : `<button type="button" class="btn" data-save="draft">${icon("download")}임시 저장</button><button type="button" class="btn primary" data-save="review">${icon("upload")}${autoPub(c) ? "공개하기" : "검토 요청"}</button>`}
-        ${!c.locked && autoPub(c) ? `<p class="note">${icon("info")}<span>지금은 <b>바로 공개</b> 기간이에요(12월 28일 월요일까지). 누르면 기획자 검토 없이 바로 공개되고, 기획자에게 알림이 가요. 마감이 지나면 이 버튼이 '검토 요청'으로 바뀌어요.</span></p>` : ""}
+        ${!c.locked && autoPub(c) ? `<p class="note">${icon("info")}<span>지금은 <b>바로 공개</b> 기간이에요(12월 29일 화요일 낮 12시까지). 누르면 기획자 검토 없이 바로 공개되고, 기획자에게 알림이 가요. 마감이 지나면 이 버튼이 '검토 요청'으로 바뀌어요.</span></p>` : ""}
       </div>
     </aside>
   </form>`);
@@ -619,7 +620,7 @@ function readRule(f) {
 }
 
 /* 점수 신호 확인: 지금 파일 + 점수 규칙으로 끝까지 해서 점수가 제대로 왔는지 */
-// 바로 공개: 관리자가 켜 두었고 12월 28일(월) 24:00(제출 마감) 전일 때만
+// 바로 공개: 관리자가 켜 두었고 12월 29일(화) 12:00(제출 마감) 전일 때만
 const autoPub = (c) => autoPubOn(c.S.feat);
 async function refreshSig(f) {
   const want = E.html ? await sigHash(E.html, readRule(f)) : "";
