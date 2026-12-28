@@ -69,8 +69,8 @@ td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;font-s
   var TIMES = [{ id: "front", t: "앞타임", s: "2교시 09:35 ~ 10:20", goal: "6 ~ 7명" }, { id: "back", t: "뒷타임", s: "3교시 10:30 ~ 11:15", goal: "나머지 11 ~ 12명" }];
   // 목표 인원: [최소, 최대] (최대 0 = 제한 없음)
   var ROLES = [
-    { id: "rear", t: "뒷문", c: "#0fa391", i: "🔖", need: { front: [1, 1], back: [1, 1] }, d: "학번 확인 · 체크판 · 학교 도장판에 도장" },
-    { id: "front", t: "앞문", c: "#e2448d", i: "👋", need: { front: [1, 1], back: [1, 1] }, d: "인사 · 나가는 길 안내 · 교환권 받고 간식 주기" },
+    { id: "rear", t: "뒷문", c: "#0fa391", i: "🚪", need: { front: [1, 1], back: [1, 1] }, d: "인사 · 빈자리 안내 · 줄 세우기" },
+    { id: "front", t: "앞문", c: "#e2448d", i: "👋", need: { front: [1, 1], back: [1, 1] }, d: "학번 체크 · 학교 도장판에 도장 · 1·3·5번째면 간식" },
     { id: "photo", t: "사진관", c: "#6b4ef0", i: "📷", need: { front: [1, 1], back: [1, 2] }, d: "촬영 안내 · 인쇄 · 빨랫줄" },
     { id: "ps", t: "플스", c: "#2f8fe8", i: "🕹️", need: { front: [1, 1], back: [1, 1] }, d: "기다리는 사람만 · 3분" },
     { id: "help", t: "컴퓨터실 도우미", c: "#17a34a", i: "🚶", need: { front: [2, 3], back: [2, 0] }, d: "빈자리 안내 · 남은 화면 정리 · 막힌 사람 돕기" }

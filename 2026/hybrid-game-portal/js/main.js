@@ -1513,7 +1513,7 @@ function byeScreen(done, seat) {
     <h2>${g ? "수고했어요!" : "다음에 또 와요!"}</h2>
     ${g ? `<p class="bye-big"><b>앞문</b>으로 나가 주세요</p>
       <p class="bye-g"><img src="${safeImg(g.icon)}" alt="" width="40" height="40"><span><b>${esc(g.title)}</b>${done.rank ? ` · <span class="chip c-rank">${icon("medal")}${done.rank}등</span>` : ""}</span></p>
-      <p class="bye-sub"><b>간식 교환권</b>이 있으면 앞문에서 간식으로 바꿔 가세요!<br>헤드셋은 제자리에 놓아 주세요. 한 판 더 하고 싶으면 뒷문 줄에 다시 서 주세요.</p>` : `<p class="bye-sub">게임을 하고 싶으면 아무 빈자리에서 다시 입장해 주세요.</p>`}
+      <p class="bye-sub">학교 <b>도장판</b>에 도장을 받아 가세요. 1·3·5번째 방문이면 간식도 있어요!<br>헤드셋은 제자리에 놓아 주세요. 한 판 더 하고 싶으면 뒷문 줄에 다시 서 주세요.</p>` : `<p class="bye-sub">게임을 하고 싶으면 아무 빈자리에서 다시 입장해 주세요.</p>`}
     <p class="bye-photo">${icon("camera")}<span>뒤쪽 <b>25·26번 사진관</b>에서 네 컷 스티커 사진도 찍어 가세요!</span></p>
     <button class="btn primary big bye-ok" data-ok disabled aria-disabled="true"><span>확인</span><i class="bye-lock" aria-hidden="true"></i></button>
     <p class="bye-count" aria-live="off"><b class="num" data-left>${BYE.life}</b>초 뒤에 사라져요</p></div>`;
