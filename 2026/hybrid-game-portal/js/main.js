@@ -4,7 +4,7 @@ import {
   avg, nf, nf1x, scoreText, runText, ruleSteps, ruleShort, scoreItem, rankOffFor, tiedTop, RANK_TIE_MSG, shuffle, reduced, coarse, toast, openDialog, confirmBox, busy, copyText,
   initFirebase, api, auth, mountGame, when, relTime, starRow, avatarHtml, swap, revealOnScroll, countUp, ms, verOf, verLog, hasUpdates, VER_KIND,
   ops, FEAT_DEFAULT, whoKey, mySeat, rankList, rankRows, CONTROL, REVIEW_TAGS, TAG, hasBad, BAD_MSG, nickErr, stickySide,
-  EMU, emuDevLogin, devTag, cleanName, isDevTag, devBadge,
+  EMU, emuDevLogin, devTag, cleanName, teacherName, isDevTag, devBadge,
   loadNews, newsLines, newsSeen, markNewsSeen, openNews, db, AUTO_PUB_END, REVIEW_END,
 } from "./lib.js";
 import { rankerCut, RANK_LEN } from "./cine.js";
@@ -161,6 +161,8 @@ async function route(fromHash) {
   if (S.cfg === null) return showPrep();
   if (!S.cfg.siteOpen && !isAdmin()) return showMaint();
   if (!S.loaded) await loadPublic();
+  if (S.finishing) return; // 점수를 저장하는 중: 끝나면 별점 화면으로 간다
+  if (await dueGuard(r)) return;
   if (r.a === "play") return startPlayView(r.b);
   if (r.a === "after") return afterView(r.b);
   if (r.a === "rank") return mod("rank", r);
@@ -363,11 +365,11 @@ function gateView() {
   $("[data-browse]", f).addEventListener("click", () => { sessionStorage.setItem("ks-browse", "1"); lastRoute = ""; route(); });
   f.addEventListener("submit", async (e) => {
     e.preventDefault(); err.hidden = true;
-    const sn = f.sn.value.trim(), name = f.name.value.trim(), code = f.code.value.trim(), guest = /^0/.test(sn);
+    const sn = f.sn.value.trim(), guest0 = /^0/.test(sn), name = guest0 ? teacherName(f.name.value) : f.name.value.trim(), code = f.code.value.trim(), guest = /^0/.test(sn);
     const bad = (m, el) => { err.textContent = m; err.hidden = false; G.err = m; G.bad = el ? el.name : ""; $$(".input", f).forEach((x) => x.classList.toggle("bad", x === el)); if (el) { el.focus(); el.select && el.select(); } };
     if (!/^\d{5}$/.test(sn)) return bad("학번 5자리를 숫자로 넣어 주세요. (예: 10203)", f.sn);
     if (!guest && !/^[1-3]\d{4}$/.test(sn)) return bad("학번을 다시 확인해 주세요.", f.sn);
-    if (!guest && !name) return bad("이름을 넣어 주세요.", f.name);
+    if (!name) return bad(guest ? "선생님 성함을 두 글자 이상 넣어 주세요. (번호가 모두 같아서 성함으로 구분해요)" : "이름을 넣어 주세요.", f.name);
     if (!code) return bad("입장 코드를 넣어 주세요.", f.code);
     const btn = $("button[type=submit]", f); busy(btn, true, "입장하는 중…");
     S.entering = true;
@@ -391,10 +393,10 @@ function gateView() {
       try { await api.signOut(); } catch (_) {}
       S.user = null; S.role = { kind: "visitor" }; S.entering = false;
       const denied = ex && ex.code === "permission-denied";
-      G.sn = sn; G.name = name; G.bad = "code";
-      G.err = !denied ? "입장하지 못했어요. 인터넷 연결을 확인해 주세요." : guest ? "선생님 번호나 입장 코드가 맞지 않아요. TV 화면의 코드를 다시 확인해 주세요." : "입장 코드가 맞지 않아요. 코드가 방금 바뀌었을 수 있어요. TV 화면의 새 코드를 넣어 주세요.";
+      G.sn = sn; G.name = name; G.bad = guest ? "sn" : "code";
+      G.err = !denied ? "입장하지 못했어요. 인터넷 연결을 확인해 주세요." : guest ? "선생님 번호가 맞지 않아요. 안내하는 부원에게 번호를 다시 확인해 주세요." : "입장 코드가 맞지 않아요. 코드가 방금 바뀌었을 수 있어요. TV 화면의 새 코드를 넣어 주세요.";
       // 로그아웃하면서 입장 화면이 다시 그려질 수 있다: 학번·이름은 그대로 두고 코드 칸만 비운다
-      if (document.contains(f)) { busy(btn, false); f.code.value = ""; bad(G.err, f.code); } else gateView();
+      if (document.contains(f)) { busy(btn, false); f.code.value = ""; bad(G.err, guest ? f.sn : f.code); } else gateView();
     }
   });
 }
@@ -403,10 +405,28 @@ const portalIntro = () => portalFx();
 async function endSession() {
   disarmIdle();
   S.lastDone = null; S.last = null; // 별점 화면이 남지 않게 (다음 사람이 이어서 평가하지 못하게)
-  ["ks-entered", "ks-notice", "ks-who", "ks-seat-on", "ks-me", "ks-snh", "ks-dev"].forEach((k) => sessionStorage.removeItem(k));
+  ["ks-entered", "ks-notice", "ks-who", "ks-seat-on", "ks-me", "ks-snh", "ks-dev", DUE].forEach((k) => sessionStorage.removeItem(k));
   try { await api.signOut(); } catch (e) {}
   S.user = null; S.role = { kind: "visitor" };
   lastRoute = ""; location.hash = "#/"; route();
+}
+
+/* 15차: 게임을 시작하면 별점을 남길 때까지 '할 일'로 적어 둔다. 새로고침·뒤로 가기·주소 바꾸기로 별점을 건너뛰지 못하게 (이 창에만 저장) */
+const DUE = "ks-due";
+const setDue = (v) => { try { v ? sessionStorage.setItem(DUE, JSON.stringify(v)) : sessionStorage.removeItem(DUE); } catch (e) {} };
+function getDue() { try { return JSON.parse(sessionStorage.getItem(DUE) || "null"); } catch (e) { return null; } }
+/* 별점이 남아 있으면 별점 화면으로 돌려보낸다. 돌려보냈으면 true */
+async function dueGuard(r) {
+  const d = getDue(); if (!d) return false;
+  if (isAdmin() || !S.user || S.user.uid !== d.uid || !S.catalog[d.gid]) { setDue(null); return false; }
+  if (!S.last || S.last.pid !== d.pid) {
+    if (!d.ended) { try { await api.endPlay(d.pid, d.score, d.score2); } catch (e) { try { await api.endPlay(d.pid, null); d.score = null; } catch (_) {} } setDue({ ...d, ended: true }); }
+    S.lastDone = { gid: d.gid, rank: 0 };
+    S.last = { pid: d.pid, gid: d.gid, ver: d.ver, score: d.score, score2: d.score2, rankP: !d.ended && d.score != null ? recordRun(d.gid, d.pid, d.score, d.score2, d.ver) : null };
+  } else if (r.a !== "after") toast("별점을 남겨야 나갈 수 있어요", true);
+  if (r.a !== "after" || r.b !== d.pid) history.replaceState(null, "", "#/after/" + d.pid);
+  if (lastRoute === "after" && $("main.after", app)) return true; // 쓰던 내용은 그대로 둔다
+  afterView(d.pid); return true;
 }
 
 /* 컴퓨터실에서 한동안 아무 동작이 없으면 처음 화면으로 */
@@ -1082,12 +1102,14 @@ async function tryPlay(g, gid, btn) {
     await confirmBox("발표회 당일 입장은 컴퓨터실에서만 가능해요", "컴퓨터실에서 입장해 주세요. 지금은 게임 소개와 별점, 한줄평을 구경할 수 있어요.", { ok: "구경 계속하기", cancel: "" });
     return;
   }
-  // 11차: 랭킹이 꺼진 게임(기획자가 껐거나 1·2·3등 동점으로 저절로 꺼짐)은 플레이 전에 한 번 묻는다
+  // 15차: 시작 전에 꼭 한 번 묻는다 (시작하면 나가기가 없다). 랭킹이 꺼진 게임·휴대폰 안내도 이 창 하나에
+  const notes = [];
   if (S.feat.rankOn && m !== "dev") {
     if (!rankIsOff(gid)) { busy(btn, true); try { await Promise.race([checkAutoOff(gid), new Promise((r) => setTimeout(r, 1500))]); } catch (e) {} busy(btn, false); }
-    if (rankIsOff(gid) && !(await confirmBox("이 게임은 랭킹이 꺼져 있어요", "1등을 해도 랭킹에 올라가지 않아요. 그래도 해 볼까요?", { ok: "그래도 할래요", cancel: "다른 게임 볼래요" }))) return;
+    if (rankIsOff(gid)) notes.push("이 게임은 랭킹이 꺼져 있어서 1등을 해도 랭킹에 올라가지 않아요.");
   }
-  if (coarse() && !(await confirmBox("컴퓨터에서 하는 게 좋아요", "이 게임들은 컴퓨터(키보드·마우스) 기준으로 만들어졌어요. 그래도 해 볼까요?", { ok: "그래도 할래요", cancel: "다음에 할게요" }))) return;
+  if (coarse()) notes.push("컴퓨터(키보드·마우스)로 하는 게 좋아요.");
+  if (!(await confirmBox("이 게임을 플레이할까요?", `<p><b>${esc(g.title)}</b></p><ul class="play-ask"><li><b>시작하면 게임이 끝날 때까지 나갈 수 없어요.</b></li><li>끝나면 <b>별점</b>을 꼭 남겨 주세요.</li>${m === "lab" && entered() ? "<li>한 번 입장하면 <b>게임 하나</b>만 할 수 있어요.</li>" : ""}${notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`, { ok: "게임 입장하기", cancel: "다른 게임 볼래요" }))) return;
   const r = btn.getBoundingClientRect();
   await revealFrom(r.left + r.width / 2, r.top + r.height / 2);
   location.hash = "#/play/" + encodeURIComponent(gid);
@@ -1222,24 +1244,25 @@ async function startPlayView(gid) {
   stopBoard(); disarmIdle(); dropNotice(); closePanel();
   const stage = document.createElement("div");
   stage.className = "stage"; stage.setAttribute("role", "dialog"); stage.setAttribute("aria-label", g.title + " 플레이");
-  stage.innerHTML = `<div class="stage-bar"><button class="btn sm" data-exit>${icon("back")}<span>나가기</span></button><img src="${safeImg(g.icon)}" alt="" width="34" height="34"><span class="s-title">${esc(g.title)}</span>${hasUpdates(g) ? `<span class="vchip">v${esc(verOf(g))}</span>` : ""}<span class="grow"></span><span class="score-pill" data-pill aria-live="polite">${icon("trophy")}<span>게임이 끝나면 점수가 기록돼요</span></span></div>
-    <div style="position:relative"><div class="stage-load" data-load><span class="loader" aria-hidden="true"><i></i><i></i><i></i></span><span>게임을 불러오는 중…</span></div></div>`;
+  // 15차: 플레이 중에는 위쪽 막대(나가기·제목)를 없애고 게임만 보인다
+  stage.innerHTML = `<div style="position:relative"><div class="stage-load" data-load><span class="loader" aria-hidden="true"><i></i><i></i><i></i></span><span>게임을 불러오는 중…</span></div></div>`;
   document.body.appendChild(stage); document.body.classList.add("no-scroll");
   SFX.play("open"); // 게임 속으로 들어가는 바람 소리 (포털 효과음이 꺼져 있으면 안 남)
+  S.last = null;
   S.play = { gid, g, stage, pid: null, runner: null, ended: false, timers: [], ver: verOf(g) };
-  $("[data-exit]", stage).addEventListener("click", () => exitPlay());
-  stage.addEventListener("keydown", (e) => { if (e.key === "Escape" && e.target === stage) exitPlay(); });
   try {
     const pid = await api.startPlay(gid, verOf(g)); // 익명 로그인이 먼저 끝나야 게임 파일을 받을 수 있다
     const html = await api.file(gid);
     if (!S.play || S.play.stage !== stage) return;
     S.play.pid = pid;
+    const due = { uid: auth.currentUser && auth.currentUser.uid, pid, gid, ver: verOf(g), score: null, ended: false };
+    if (!isAdmin()) setDue(due);
     const host = stage.lastElementChild; host.innerHTML = "";
     const P = S.play;
     P.runner = mountGame(host, html, {
       rule: g.scoreRule,
       onScore: (v, v2) => {
-        const p = $("[data-pill]", stage); p.classList.add("got"); p.innerHTML = icon("trophy") + `<span>점수 ${esc(scoreText(v, g.scoreRule, v2))} 기록됨</span>`;
+        if (!isAdmin()) setDue({ ...due, score: v, ...(g.scoreRule && g.scoreRule.two ? { score2: v2 } : {}) });
         // 점수가 오면 1.2초 뒤(게임의 끝 화면을 잠깐 본 뒤) 기록 완료 창을 덮는다
         P.timers.push(setTimeout(() => { if (S.play === P && !P.ended) playCover(P); }, 1200));
       }
@@ -1253,13 +1276,6 @@ async function startPlayView(gid) {
     S.play.failed = true;
   }
 }
-async function exitPlay() {
-  if (!S.play) return;
-  if (S.play.failed) { const gid = S.play.gid; teardownPlay(); location.hash = "#/g/" + encodeURIComponent(gid); return; }
-  const got = S.play.runner && S.play.runner.score != null;
-  if (!got && !(await confirmBox("게임을 그만할까요?", "아직 점수가 기록되지 않았어요. 지금 나가면 이번 판은 점수 없이 끝나요.", { ok: "나가기", cancel: "계속하기" }))) return;
-  finishPlay(false);
-}
 async function finishPlay(fromNav) {
   const p = S.play; if (!p || p.ended) return;
   p.ended = true;
@@ -1267,8 +1283,11 @@ async function finishPlay(fromNav) {
   const score = p.runner ? p.runner.score : null, score2 = two && score != null ? p.runner.score2 : undefined;
   teardownPlay();
   if (!p.pid) { location.hash = "#/"; return; }
+  S.finishing = true;
   let kept = score;
   try { await api.endPlay(p.pid, score, score2); } catch (e) { /* 점수 범위 초과 등: 점수 없이 끝낸다 */ kept = null; try { await api.endPlay(p.pid, null); } catch (_) {} }
+  const due = getDue(); if (due && due.pid === p.pid) setDue({ ...due, score: kept, score2: kept != null ? score2 : undefined, ended: true });
+  S.finishing = false;
   S.lastDone = { gid: p.gid, rank: 0 };
   S.last = { pid: p.pid, gid: p.gid, ver: p.ver, score: kept, score2: kept != null ? score2 : undefined, rankP: kept != null ? recordRun(p.gid, p.pid, kept, score2, p.ver) : null };
   if (fromNav) history.replaceState(null, "", "#/after/" + p.pid); else location.replace("#/after/" + p.pid);
@@ -1369,10 +1388,10 @@ function noSignalHint(P) {
   if ($(".pcov", P.stage) || $(".pcov-band", P.stage)) return;
   const b = document.createElement("div");
   b.className = "pcov-band hint"; b.setAttribute("role", "status");
-  b.innerHTML = `<span class="pcov-t"><b>${icon("clock")}5분째 점수가 오지 않아요</b><small>게임이 끝났거나 멈췄다면 나가도 돼요</small></span><button class="btn sm" data-pc-exit>${icon("back")}<span>나가기</span></button><button class="btn sm ghost icon" data-pc-x aria-label="이 알림 닫기">${icon("close")}</button>`;
+  b.innerHTML = `<span class="pcov-t"><b>${icon("clock")}아직 점수가 오지 않았어요</b><small>게임이 멈췄다면 별점을 남기고 끝내도 돼요</small></span><button class="btn sm" data-pc-exit>${icon("star")}<span>별점 남기고 끝내기</span></button><button class="btn sm ghost icon" data-pc-x aria-label="이 알림 닫기">${icon("close")}</button>`;
   P.stage.appendChild(b);
   requestAnimationFrame(() => b.classList.add("in"));
-  b.addEventListener("click", (e) => { if (e.target.closest("[data-pc-exit]")) exitPlay(); if (e.target.closest("[data-pc-x]")) b.remove(); });
+  b.addEventListener("click", (e) => { if (e.target.closest("[data-pc-exit]")) finishPlay(false); if (e.target.closest("[data-pc-x]")) { b.remove(); P.timers.push(setTimeout(() => { if (S.play === P && !P.ended && P.runner && P.runner.score == null) noSignalHint(P); }, 2 * 60e3)); } });
 }
 function teardownPlay() {
   const p = S.play; if (!p) return;
@@ -1406,7 +1425,8 @@ async function afterView(pid) {
   }
   const devNick = S.user && !S.user.isAnonymous && isDev() ? myTag() : entered() ? gateTag() : "";
   const record = !S.feat.rankOn && !rule.two && L.score != null && (st.best == null || (scoreItem(rule).better === "low" ? L.score < st.best : L.score > st.best));
-  app.innerHTML = header() + `<main class="after" id="main"><form class="after-card card" novalidate>
+  // 15차: 별점을 남기기 전에는 위쪽 메뉴(홈·처음 화면으로·로그아웃)를 보이지 않는다 (관리자만 보임)
+  app.innerHTML = (isAdmin() ? header() : "") + `<main class="after" id="main"><form class="after-card card" novalidate>
     <div class="after-head"><img src="${safeImg(g.icon)}" alt="" width="64" height="64"><div><h1>${esc(g.title || "게임")}, 어땠나요?</h1><p>별점과 짧은 평가는 꼭, ${devNick ? "한줄평은" : "한줄평과 닉네임은"} 원하면 남겨요</p></div></div>
     ${L.score != null ? `<div class="result"><span>이번 기록</span><b class="num" data-score>${esc(scoreText(L.score, rule, L.score2))}</b></div>` : ""}
     ${record ? `<div class="record" role="status"><span class="confetti" aria-hidden="true">${Array.from({ length: 14 }, (_, k) => `<i style="--k:${k}"></i>`).join("")}</span><strong>새 기록! 지금 1등이에요</strong><span>별점을 남기면 랭킹에 올라가요. 안내하는 부원에게 화면을 보여 주세요.</span></div>` : ""}
@@ -1422,6 +1442,8 @@ async function afterView(pid) {
     <p class="err" role="alert" hidden></p>
     <div class="acts"><button class="btn primary big" type="submit">${icon("check")}<span>올리기</span></button></div>
   </form></main>`;
+  armIdle(); // 별점 화면에 두고 간 자리: 3분 동안 아무 동작이 없으면 처음 화면으로
+  let fails = 0;
   const f = $("form", app), err = $(".err", f), hints = ["", "아쉬워요", "그저 그래요", "괜찮아요", "재밌어요", "최고예요!"];
   let stars = 0, group = "good", tags = [];
   const paint = (n) => $$(".rate label", f).forEach((l) => l.classList.toggle("on", Number(l.dataset.n) <= n));
@@ -1479,7 +1501,9 @@ async function afterView(pid) {
       SFX.play("submit");
       toast(res.isRecord && !S.feat.rankOn ? "올렸어요. 랭킹 1등에 올랐어요!" : "올렸어요. 고마워요!");
       afterDone(true);
-    } catch (ex) { busy(btn, false); err.textContent = "올리지 못했어요. 잠시 뒤 다시 눌러 주세요."; err.hidden = false; }
+    } catch (ex) { busy(btn, false); err.textContent = "올리지 못했어요. 잠시 뒤 다시 눌러 주세요."; err.hidden = false;
+      // 인터넷 문제 등으로 계속 올라가지 않으면 자리가 묶이지 않게 끝낼 수 있게 한다
+      if (++fails >= 2 && !$("[data-giveup]", f)) { const g2 = document.createElement("button"); g2.type = "button"; g2.className = "btn ghost"; g2.dataset.giveup = ""; g2.textContent = "계속 안 올라가요 · 그만 끝내기"; g2.addEventListener("click", () => { busy(g2, true); afterDone(false); }); $(".acts", f).prepend(g2); } }
   });
 }
 /* 플레이 직후 랭킹 1~3등: 전광판(rank.js)과 같은 연출을 화면 전체에. 누르거나 Esc를 누르면 바로 닫힌다 */
@@ -1505,7 +1529,7 @@ function rankCelebrate(g, res) {
 function tagButtons(group) { return REVIEW_TAGS[group].map(([k, l]) => `<button type="button" class="tag-btn" data-tag="${k}" aria-pressed="false">${esc(l)}</button>`).join(""); }
 async function afterDone(sent) {
   const gid = S.last && S.last.gid, pid = S.last && S.last.pid;
-  S.last = null;
+  S.last = null; setDue(null);
   if (sent) { try { S.stats = await api.stats(); } catch (e) {} }
   if (mode() === "lab" && entered()) { const done = S.lastDone && { ...S.lastDone }; await endSession(); byeScreen(done, 0); return; }
   // 그 외에는 방금 한 게임의 상세 화면으로 (내가 쓴 한줄평이 보이게)

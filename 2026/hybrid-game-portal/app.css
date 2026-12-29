@@ -584,7 +584,8 @@ span.g-item { aspect-ratio: 16 / 10; display: block; border-radius: var(--r); }
 .confirm .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 
 /* ---------- 플레이 화면 ---------- */
-.stage { position: fixed; inset: 0; z-index: 60; background: #0e0b1f; display: grid; grid-template-rows: auto 1fr; }
+.stage { position: fixed; inset: 0; z-index: 60; background: #0e0b1f; display: grid; grid-template-rows: 1fr; }
+.play-ask { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; }
 .stage-bar { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 14px; background: #17132e; color: #fff; }
 .stage-bar .btn { --b-bg: rgba(255, 255, 255, .08); --b-ink: #fff; --b-line: rgba(255, 255, 255, .14); }
 .stage-bar .btn:hover { --b-bg: rgba(255, 255, 255, .16); --b-line: rgba(255, 255, 255, .3); }
@@ -595,7 +596,7 @@ span.g-item { aspect-ratio: 16 / 10; display: block; border-radius: var(--r); }
 .score-pill.got { background: var(--yellow); color: #3b2a00; animation: pill-pop var(--t-slow) var(--e-pop); }
 @keyframes pill-pop { from { transform: scale(.8); } }
 .stage iframe { width: 100%; height: 100%; border: 0; background: #fff; display: block; }
-.stage-load { position: absolute; inset: 56px 0 0 0; display: grid; place-items: center; color: #cfc8ff; gap: 10px; align-content: center; justify-items: center; }
+.stage-load { position: absolute; inset: 0; display: grid; place-items: center; color: #cfc8ff; gap: 10px; align-content: center; justify-items: center; }
 .stage-load .btn .spin { width: 22px; height: 22px; }
 
 /* 플레이로 들어가는 원 */

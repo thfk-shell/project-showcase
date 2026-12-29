@@ -53,6 +53,8 @@ export function nickErr(v, max = 8) {
 }
 /* 12차: 개발자는 닉네임 대신 늘 '학번_이름'으로 보인다 (선생님 결정, 학생 동의).
    이름은 기획자가 등록한 이름 → 주제 선정 게시판 명단 이름 → 학교 구글 계정 이름 순서로 찾는다 */
+/* 선생님은 번호가 모두 같아서 이름으로 구분한다: 띄어쓰기와 '선생님/쌤'을 빼고 같은 이름은 같은 사람으로 */
+export function teacherName(v) { const t = String(v || "").replace(/\s+/g, "").replace(/(선생님|선생|쌤|샘|님|T|t)$/, ""); return t.length >= 2 ? t.slice(0, 20) : ""; }
 export function cleanName(v) { const m = String(v || "").match(/[가-힣]{2,6}/); return m ? m[0] : ""; }
 /* 학생 개발자: 학번_이름 · 메일로 등록한 개발자(선생님 등, 학번 대신 t로 시작): 이름 선생님 */
 export function devTag(sn, name) { sn = String(sn || ""); const n = cleanName(name); if (!/^\d{5}$/.test(sn)) return (n ? n + " 선생님" : "선생님").slice(0, LIMITS.devName); return (n ? sn + "_" + n : sn).slice(0, LIMITS.devName); }
@@ -477,7 +479,10 @@ export const api = {
   async enter({ sn, name, code, guest }) {
     if (auth.currentUser) await auth.signOut();
     const cred = await auth.signInAnonymously();
-    await d("portal_sessions/" + cred.user.uid).set({ sn, name, guest, code, at: TS() });
+    const put = (c) => d("portal_sessions/" + cred.user.uid).set({ sn, name, guest, code: c, at: TS() });
+    if (!guest) return put(code);
+    // 15차: 선생님은 규칙이 '코드' 칸에서 선생님 번호를 확인한다 (TV 코드를 보내면 늘 틀렸다고 나왔다). 규칙이 TV 코드도 보게 바뀌면 두 번째 줄로 들어간다
+    try { await put(sn); } catch (e) { if (!(e && e.code === "permission-denied")) throw e; await put(code); }
   },
   async thumb(gid) { const s = await d("portal_thumbs/" + gid).get(); return s.exists ? s.data().img || "" : ""; },
   async peek(gid) { const s = await d("portal_peeks/" + gid).get(); return s.exists ? s.data().shots || [] : []; },

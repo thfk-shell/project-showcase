@@ -1,5 +1,5 @@
 /* 관리자: 홈(상태·단계·할 일·입장 코드) · 검토 · 게임 · 개발자 · 홍보판 · 한줄평 · 데이터 */
-import { mailKey, $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, runText, catalogEntry, cardMedia, devHash, withVersion, verOf, verLog, VER_KIND, ruleShort, rankOffFor, scoreItem, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV, ops, FEAT_DEFAULT, rankList, relTime, SEAT, mountLabCode, LAB_ROT, TAG, CONTROL, AUTO_PUB_END, REVIEW_END, autoPubOn, cleanName, devTag } from "./lib.js";
+import { mailKey, $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, runText, catalogEntry, cardMedia, devHash, withVersion, verOf, verLog, VER_KIND, ruleShort, rankOffFor, scoreItem, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV, ops, FEAT_DEFAULT, rankList, relTime, SEAT, mountLabCode, LAB_ROT, TAG, CONTROL, AUTO_PUB_END, REVIEW_END, autoPubOn, cleanName, teacherName, devTag } from "./lib.js";
 const SITE_URL = "https://thfk-shell.github.io/project-showcase/2026/hybrid-game-portal/";
 /* 관리자 홈 '화면 바로가기': 주소를 외우지 않고 각 화면으로 (관리자 계정은 운영 화면도 바로 열려요) */
 const JUMPS = [
@@ -128,7 +128,7 @@ async function opsTab(box) {
           <div class="row-acts"><button type="button" class="btn primary" data-show-code>${icon("expand")}크게 띄우기</button><button type="button" class="btn" data-newcode>${icon("refresh")}지금 새 코드로 바꾸기</button></div>
           <form class="row-acts c3-row" data-setlab novalidate><input class="input num" name="lab" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="숫자 4자리" aria-label="입장 코드 직접 정하기" style="max-width:140px"><button class="btn sm" type="submit">${icon("check")}이 코드로 정하기</button></form>
           <p class="mini-hint">직접 정한 코드도 바로 전 코드는 1분 동안 받아 줘요. 자동 바꾸기가 켜져 있으면 5분 뒤 다시 무작위로 바뀌어요.</p></div>
-        <div class="c3"><div class="c3-h"><b><span class="c3-n">2</span>선생님 번호</b><span>선생님 · 입장 화면의 <b>학번</b> 칸 (0으로 시작) + 입장 코드 · 이름은 선택</span></div>
+        <div class="c3"><div class="c3-h"><b><span class="c3-n">2</span>선생님 번호</b><span>선생님 · 입장 화면의 <b>학번</b> 칸 (0으로 시작) + <b>성함</b>(필수) + 입장 코드</span></div>
           <form class="row-acts c3-row" data-guest novalidate><b class="code-mid num" data-guest-now>${esc(priv.guestCode || "01010")}</b><input class="input num" name="guestCode" value="${esc(priv.guestCode || "01010")}" maxlength="5" inputmode="numeric" autocomplete="off" aria-label="선생님 번호 바꾸기" style="max-width:120px"><button class="btn sm" type="submit">${icon("check")}바꾸기</button></form>
           <p class="mini-hint">선생님 별점은 평가 데이터에서 빠져요.</p></div>
       </div>
@@ -885,18 +885,33 @@ async function wipe(col) {
     const b = db.batch(); qs.docs.forEach((d) => b.delete(d.ref)); await b.commit();
   }
 }
+/* 입장 기록 집계: 학생은 학번, 선생님은 성함(띄어쓰기·'선생님' 빼고)으로 한 사람. 방문 = 입장한 횟수 */
+export function visitStats(sess, plays) {
+  const t = (x) => (x && x.toMillis ? x.toMillis() : 0), np = {}, by = new Map();
+  plays.forEach((p) => { np[p.uid] = (np[p.uid] || 0) + 1; });
+  const log = sess.map((s) => ({ ...s, n: np[s.id] || 0 })).sort((a, b) => t(a.at) - t(b.at));
+  log.forEach((s) => {
+    const nm = s.guest ? teacherName(s.name) || s.name || "(성함 없음)" : s.name, k = s.guest ? "t:" + nm : "s:" + s.sn;
+    const p = by.get(k) || { guest: !!s.guest, sn: s.sn, name: nm, visits: 0, plays: 0, first: s.at, last: s.at };
+    p.visits += 1; p.plays += s.n; p.last = s.at; if (!s.guest) p.name = nm; by.set(k, p);
+  });
+  return { log, people: [...by.values()].sort((a, b) => a.guest - b.guest || b.visits - a.visits || String(a.sn + a.name).localeCompare(b.sn + b.name)) };
+}
 function stamp() { return toKstInput(new Date()).replace(/[-:]/g, "").replace("T", "_"); }
 async function data(box) {
   box.innerHTML = `<div class="card panel"><h2>${icon("download")}평가 데이터 내보내기</h2><p>선생님께 드릴 게임별 숫자예요. 엑셀에서 바로 열려요. 계산된 점수가 아니라 원래 숫자를 드려요.</p>
       <div data-counts class="status-line"><span class="chip">불러오는 중…</span></div>
       <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:4px"><li>평가용 별점: 컴퓨터실 입장 기록이 있는 학생만, 한 사람당 게임 하나에 마지막 한 표, 자기 게임에 준 별점과 게스트(선생님) 별점은 뺀 값</li><li>테스트 게임은 '테스트' 열로 표시돼요</li></ul>
       <div class="row-acts"><button class="btn primary" data-x="eval">${icon("download")}게임별 평가 데이터 (CSV)</button><button class="btn" data-x="rev">${icon("download")}한줄평 목록 (CSV)</button><button class="btn ghost" data-x="who">${icon("shield")}한줄평 + 작성자 학번·이름</button></div></div>
+    <div class="card panel"><h2>${icon("users")}입장 기록 (몇 명이 몇 번 왔나)</h2><p>발표회 날 입장 화면으로 들어온 기록이에요. 학생은 <b>학번</b>, 선생님은 번호가 모두 같아서 <b>성함</b>으로 한 사람씩 세요.</p>
+      <div data-visit><button class="btn" data-x="visit">${icon("eye")}지금 집계 보기</button></div>
+      <div class="row-acts" style="margin-top:12px"><button class="btn primary" data-x="vsum">${icon("download")}사람별 방문 횟수 (CSV)</button><button class="btn ghost" data-x="vlog">${icon("download")}입장 순서대로 (CSV)</button></div></div>
     <div class="card panel"><h2>${icon("trash")}초기화</h2><p>테스트가 끝나면 기록을 지우고 본격적으로 시작해요. 되돌릴 수 없어요.</p>
       <div class="row-acts"><button class="btn danger" data-x="reset">${icon("refresh")}베타 기록 모두 초기화 (플레이·별점·한줄평·랭킹·학번)</button><button class="btn danger" data-x="ids">${icon("shield")}학번·이름만 삭제</button></div></div>`;
   const counts = async () => {
     try {
       const [p, r, s] = await Promise.all([db.collection("portal_plays").get(), db.collection("portal_reviews").get(), db.collection("portal_sessions").get()]);
-      $("[data-counts]", box).innerHTML = `<span class="chip">플레이 ${nf.format(p.size)}판</span><span class="chip">한줄평 ${nf.format(r.size)}개</span><span class="chip">입장 기록 ${nf.format(s.size)}명</span>`;
+      $("[data-counts]", box).innerHTML = `<span class="chip">플레이 ${nf.format(p.size)}판</span><span class="chip">한줄평 ${nf.format(r.size)}개</span><span class="chip">입장 ${nf.format(s.size)}번</span>`;
     } catch (e) { $("[data-counts]", box).innerHTML = `<span class="chip">개수를 불러오지 못했어요</span>`; }
   };
   counts();
@@ -930,6 +945,23 @@ async function data(box) {
           downloadCSV(`게임포털_한줄평${x === "who" ? "_작성자포함" : ""}_${stamp()}.csv`, rows);
         }
         busy(b, false); toast("내려받았어요");
+      }
+      if (x === "visit" || x === "vsum" || x === "vlog") {
+        if (x !== "visit" && !(await confirmBox("학번·이름이 들어간 파일이에요", "선생님께만 전달하고, 사용 후 지워 주세요.", { ok: "내려받기" }))) return;
+        busy(b, true, "모으는 중…");
+        const [sess, plays] = await Promise.all([getAll("portal_sessions"), getAll("portal_plays")]);
+        const V = visitStats(sess, plays); busy(b, false);
+        if (x === "vsum") { downloadCSV(`게임포털_방문횟수_${stamp()}.csv`, [["구분", "학번", "이름", "방문 횟수", "플레이한 판 수", "첫 입장", "마지막 입장"]].concat(V.people.map((p) => [p.guest ? "선생님" : "학생", p.guest ? "" : p.sn, p.name, p.visits, p.plays, when(p.first), when(p.last)]))); toast("내려받았어요"); }
+        else if (x === "vlog") { downloadCSV(`게임포털_입장기록_${stamp()}.csv`, [["순서", "입장 시간", "구분", "학번", "이름", "플레이한 판 수"]].concat(V.log.map((s, i) => [i + 1, when(s.at), s.guest ? "선생님" : "학생", s.guest ? "" : s.sn, s.guest ? teacherName(s.name) || s.name : s.name, s.n]))); toast("내려받았어요"); }
+        else {
+          const st = V.people.filter((p) => !p.guest), tc = V.people.filter((p) => p.guest), sum = (a) => a.reduce((n, p) => n + p.visits, 0);
+          const dist = (a) => { const m = {}; a.forEach((p) => { m[p.visits] = (m[p.visits] || 0) + 1; }); return Object.keys(m).map(Number).sort((q, w) => q - w).map((k) => `<span class="chip">${k}번 온 사람 ${m[k]}명</span>`).join("") || `<span class="chip">아직 없어요</span>`; };
+          $("[data-visit]", box).innerHTML = `<div class="status-line"><span class="chip">모두 <b>${nf.format(V.people.length)}명</b> · 입장 ${nf.format(sess.length)}번</span></div>
+            <p style="margin:10px 0 4px"><b>학생 ${st.length}명</b> · 입장 ${sum(st)}번</p><div class="status-line">${dist(st)}</div>
+            <p style="margin:10px 0 4px"><b>선생님 ${tc.length}명</b> · 입장 ${sum(tc)}번</p><div class="status-line">${dist(tc)}</div>
+            <button class="btn sm" data-x="visit" style="margin-top:12px">${icon("refresh")}다시 세기</button>`;
+        }
+        return;
       }
       if (x === "reset") {
         if (!(await confirmBox("모든 기록을 초기화할까요?", "플레이 기록, 플레이 수, 별점, 짧은 평가, 한줄평과 답글, 최고 기록, 랭킹 기록, 학번·이름이 모두 지워져요. 게임과 개발자 프로필은 그대로 남아요. 공개 베타를 시작하기 전, 발표회 전날에 한 번씩 눌러요.", { ok: "초기화", danger: true }))) return;
