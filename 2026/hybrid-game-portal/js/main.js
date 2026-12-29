@@ -5,7 +5,7 @@ import {
   initFirebase, api, auth, mountGame, when, relTime, starRow, avatarHtml, swap, revealOnScroll, countUp, ms, verOf, verLog, hasUpdates, VER_KIND,
   ops, FEAT_DEFAULT, whoKey, mySeat, rankList, rankRows, CONTROL, REVIEW_TAGS, TAG, hasBad, BAD_MSG, nickErr, stickySide,
   EMU, emuDevLogin, devTag, cleanName, isDevTag, devBadge,
-  loadNews, newsLines, newsSeen, markNewsSeen, openNews,
+  loadNews, newsLines, newsSeen, markNewsSeen, openNews, db, AUTO_PUB_END, REVIEW_END,
 } from "./lib.js";
 import { rankerCut, RANK_LEN } from "./cine.js";
 import { SFX } from "./sfx.js";
@@ -26,6 +26,15 @@ const entered = () => !!(S.user && S.user.isAnonymous && sessionStorage.getItem(
 const browseOnly = () => sessionStorage.getItem("ks-browse") === "1";
 const isAdmin = () => S.role.kind === "admin";
 const isDev = () => S.role.kind === "dev";
+/* 15차: 예전 '수정 마감' 값(제출 마감 이전)이 남아 있으면 서버 규칙이 검토 요청까지 막는다 → 관리자가 접속했을 때 한 번 늦춘다 */
+let lockFixed = false;
+function openReview() {
+  const t = S.cfg && S.cfg.devLockAt && S.cfg.devLockAt.toMillis ? S.cfg.devLockAt.toMillis() : 0;
+  if (lockFixed || !isAdmin() || !t || t > AUTO_PUB_END) return;
+  lockFixed = true;
+  db.doc("portal/config").update({ devLockAt: firebase.firestore.Timestamp.fromMillis(REVIEW_END) })
+    .then(() => toast("개발자들이 '검토 요청'으로 게임을 올릴 수 있게 열었어요")).catch(() => { lockFixed = false; });
+}
 const signedDev = () => (isDev() || isAdmin()) && S.user && !S.user.isAnonymous;
 const mode = () => (S.cfg && S.cfg.playMode) || "dev";
 const games = () => S.order.map((id) => ({ id, ...S.catalog[id] })).filter((g) => g.title);
@@ -146,6 +155,7 @@ async function route(fromHash) {
   closePanel();
   if (S.unmount && S.unmountFor !== r.a + "/" + r.b) { const u = S.unmount; S.unmount = null; S.onFeat = null; try { u(); } catch (e) {} }
   if (r.a === "staff" || r.a === "seat") { location.replace("#/"); return; } // 12차: 좌석·운영 화면은 쓰지 않아요
+  openReview();
   if (r.a === "studio") return mod("studio", r);
   if (r.a === "admin") return mod("admin", r);
   if (S.cfg === null) return showPrep();

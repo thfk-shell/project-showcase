@@ -1,5 +1,5 @@
 /* 관리자: 홈(상태·단계·할 일·입장 코드) · 검토 · 게임 · 개발자 · 홍보판 · 한줄평 · 데이터 */
-import { mailKey, $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, runText, catalogEntry, cardMedia, devHash, withVersion, verOf, verLog, VER_KIND, ruleShort, rankOffFor, scoreItem, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV, ops, FEAT_DEFAULT, rankList, relTime, SEAT, mountLabCode, LAB_ROT, TAG, CONTROL, AUTO_PUB_END, autoPubOn, cleanName, devTag } from "./lib.js";
+import { mailKey, $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, runText, catalogEntry, cardMedia, devHash, withVersion, verOf, verLog, VER_KIND, ruleShort, rankOffFor, scoreItem, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV, ops, FEAT_DEFAULT, rankList, relTime, SEAT, mountLabCode, LAB_ROT, TAG, CONTROL, AUTO_PUB_END, REVIEW_END, autoPubOn, cleanName, devTag } from "./lib.js";
 const SITE_URL = "https://thfk-shell.github.io/project-showcase/2026/hybrid-game-portal/";
 /* 관리자 홈 '화면 바로가기': 주소를 외우지 않고 각 화면으로 (관리자 계정은 운영 화면도 바로 열려요) */
 const JUMPS = [
@@ -35,7 +35,7 @@ const TAB_HINT = {
   data: "발표회가 끝나면 선생님께 드릴 평가 데이터를 내려받아요."
 };
 const FP = (...a) => new firebase.firestore.FieldPath(...a);
-const LOCK_DEFAULT = new Date("2026-12-30T08:00:00+09:00");
+const LOCK_DEFAULT = new Date(REVIEW_END);
 let C = null;
 
 export function render(app, ctx) {
@@ -147,9 +147,9 @@ async function opsTab(box) {
       <fieldset class="set-sec"><legend>안내 문구</legend>
         <label class="field"><span>플레이가 막혔을 때 문구 <small>'홍보 기간'에 방문자가 플레이를 누르면 보여요</small></span><input class="input" name="lockMessage" maxlength="${LIMITS.lockMessage}" value="${esc(cfg.lockMessage || "")}" autocomplete="off"></label>
         <label class="field"><span>컴퓨터실 이용 규칙 <small>'발표회 당일'에 화면 아래 알림창으로 떠요 · 한 줄에 하나씩, 최대 5줄</small></span><textarea class="textarea" name="rulesText" maxlength="${LIMITS.rulesText}" rows="4">${esc(cfg.rulesText || DEFAULT_RULES)}</textarea></label></fieldset>
-      <fieldset class="set-sec" id="deadline"><legend>개발자 수정 마감 <span class="chip" data-dday>${esc(dday(lock))}</span></legend>
-        <label class="field" style="max-width:320px"><span>이 시각부터 개발자는 게임을 고칠 수 없어요 (한국 시간)</span><input class="input" type="datetime-local" name="devLockAt" value="${toKstInput(lock)}"></label>
-        <p class="mini-hint">확정 일정: <b>12월 29일(화) 12:00</b> 게임 제출 마감. '바로 공개'는 이 칸과 상관없이 그 시각에 끝나요. 이 칸은 '검토 요청'까지 완전히 막는 시각이에요(기본 12월 30일 08:00). 그 사이 고친 게임은 <b>검토 후 공개</b>로 받아요.</p></fieldset>
+      <fieldset class="set-sec" id="deadline"><legend>검토 요청도 막는 시각 <span class="chip" data-dday>${esc(dday(lock))}</span></legend>
+        <label class="field" style="max-width:320px"><span>이 시각부터는 '새 게임 만들기'와 '검토 요청'까지 모두 막혀요 (한국 시간)</span><input class="input" type="datetime-local" name="devLockAt" value="${toKstInput(lock)}"></label>
+        <p class="mini-hint">'바로 공개'는 <b>12월 29일(화) 12:00</b>에 끝났고, 그 뒤로는 <b>검토 후 공개</b>로 계속 받아요. 완전히 막고 싶을 때만 이 칸을 지금 시각으로 바꿔요.</p></fieldset>
       <div class="savebar" data-savebar hidden><span>${icon("alert")}저장하지 않은 변경이 있어요</span><span class="grow"></span><button type="button" class="btn ghost" data-undo>되돌리기</button><button class="btn primary" type="submit">${icon("check")}저장</button></div>
     </form>
     <details class="card panel guide"><summary>${icon("book")}처음이라면: 관리자 화면 쓰는 순서</summary>

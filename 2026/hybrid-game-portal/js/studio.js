@@ -2,7 +2,7 @@
 import {
   $, $$, esc, safeImg, icon, LIMITS, MENU_URL, PLAY_TIMES, nf, when, relTime, starRow, avatarHtml, avg, ms, countUp,
   toast, openDialog, confirmBox, copyText, busy, db, auth, TS, media, readGameFile, scanHtml, mountGame, scoreText,
-  scoreItem, ruleSteps, SCORE_UNITS, sigHash, catalogEntry, cardMedia, devHash, autoPubOn, AUTO_PUB_END, withVersion, verOf, nextVer, fixFull,
+  scoreItem, ruleSteps, SCORE_UNITS, sigHash, catalogEntry, cardMedia, devHash, autoPubOn, AUTO_PUB_END, REVIEW_END, withVersion, verOf, nextVer, fixFull,
   AV_PARTS, AV_RE, avKey, avParts, randomAvatar, hasBad, BAD_MSG, nickErr, stickySide, CONTROL, devTag, cleanName, devBadge,
   loadNews, newsLines, newsInline, newsSeen, markNewsSeen, openNews,
 } from "./lib.js";
@@ -27,8 +27,8 @@ export function render(app, ctx) {
   }
   const isAdmin = kind === "admin", mySn = isAdmin ? ADMIN_SN : S.role.sn, uid = S.user.uid;
   const lockAt0 = S.cfg && S.cfg.devLockAt && S.cfg.devLockAt.toDate ? S.cfg.devLockAt.toDate() : null;
-  const lockAt = lockAt0 && lockAt0.getTime() < AUTO_PUB_END ? new Date(AUTO_PUB_END) : lockAt0;
-  const locked = !isAdmin && (!lockAt || Date.now() >= lockAt.getTime());
+  const lockAt = !lockAt0 || lockAt0.getTime() <= AUTO_PUB_END ? new Date(REVIEW_END) : lockAt0; // 15차: 제출 마감 뒤에는 막지 않고 '검토 요청'으로 받는다
+  const locked = !isAdmin && Date.now() >= lockAt.getTime();
   const closed = !isAdmin && !(S.cfg && S.cfg.siteOpen);
   // 12차: 개발자는 늘 학번_이름 (기획자 등록 이름 → 학교 구글 계정 이름)
   const myTag = isAdmin ? "관리자" : devTag(mySn, cleanName(S.role.name) || cleanName(S.user.displayName));
@@ -48,11 +48,9 @@ function tabs(cur, c) {
 }
 function lockText(c) {
   if (c.closed) return "지금은 서버 점검 중이라 저장할 수 없어요.";
-  if (!c.lockAt) return "수정 마감 시간이 아직 정해지지 않았어요. 관리자에게 알려 주세요.";
   const f = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", weekday: "short", hour: "numeric", minute: "2-digit" }).format(c.lockAt);
   if (c.locked) return `수정 기간이 끝났어요 (${f}). 꼭 고쳐야 하면 기획자에게 이유와 파일을 보내 주세요.`;
-  // 11차: 학생에게는 '12월 29일(화) 낮 12시까지 내기, 그 뒤엔 수정·업로드 안 됨'만 알려 준다 (검토 요청은 기획자 확인용)
-  return Date.now() < AUTO_PUB_END ? "제출 마감은 12월 29일(화) 낮 12시까지예요. 마감이 지나면 올리거나 고칠 수 없으니 그 전에 '공개하기'까지 눌러 주세요." : "12월 29일(화) 낮 12시 제출 마감이 지났어요. 이제는 수정이나 업로드가 안 된다고 생각해 주세요.";
+  return autoPub(c) ? "지금은 '공개하기'를 누르면 바로 공개돼요." : "지금은 '검토 요청'으로 받아요. 게임을 올리거나 고친 뒤 '검토 요청'을 누르면 기획자가 확인하고 공개해요.";
 }
 function statusBadge(g) {
   const live = !!g.publishedAt;
@@ -512,7 +510,7 @@ async function save(c, f, kind, btn) {
     if (kind === "review") location.hash = "#/studio";
   } catch (e) {
     busy(btn, false);
-    toast(e && e.code === "permission-denied" ? "저장할 수 없어요. 수정 기간이 끝났거나 권한이 없어요." : "저장하지 못했어요. 인터넷 연결을 확인해 주세요.", true);
+    toast(e && e.code === "permission-denied" ? "아직 저장이 막혀 있어요. 기획자에게 '포털에 관리자로 한 번 접속해 달라'고 말한 뒤 다시 눌러 주세요. (쓰던 내용은 이 화면에 그대로 있어요)" : "저장하지 못했어요. 인터넷 연결을 확인해 주세요.", true);
   }
 }
 
