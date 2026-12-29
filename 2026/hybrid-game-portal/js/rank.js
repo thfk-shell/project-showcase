@@ -108,7 +108,7 @@ function renderPage(app, ctx, list) {
   const { S, header, footer } = ctx;
   app.innerHTML = header() + `<main class="rank-page" id="main"><div class="wrap">
     <div class="rk-hero"><div><h1>${icon("podium")}게임별 랭킹</h1><p>게임마다 1등 기준이 달라요. 카드 위의 기준을 확인해 보세요.</p></div>
-      ${ctx.isAdmin() || staffDevice() ? `<a class="btn" href="#/rank/tv">${icon("tv")}전광판으로 크게 보기</a>` : ""}</div>
+      ${ctx.isAdmin() || S.role.kind === "dev" || staffDevice() ? `<a class="btn" href="#/rank/tv">${icon("tv")}전광판으로 크게 보기</a>` : ""}</div>
     <details class="rk-rules card"><summary>${icon("info")}랭킹은 이렇게 정해져요</summary><ul>
       <li><b>게임마다 1등 기준이 달라요.</b> 점수가 높을수록 1등인 게임도, 빨리 깰수록 1등인 게임도 있어요. 두 가지를 차례로 보는 게임도 있어요 (예: 먼저 깼는지 → 같으면 시간이 짧은 사람).</li>
       ${S.feat.rankDup ? `<li><b>같은 사람의 기록도 여러 개 보여요.</b> 지금은 관리자가 '한 사람 여러 기록 보이기'를 켜 두었어요.</li>` : `<li><b>한 사람은 가장 좋은 기록 하나만 보여요.</b> 닉네임을 바꿔서 다시 해도, 같은 사람(입장한 학번·이름)이면 가장 좋은 기록 하나만 올라가요.</li>`}
@@ -123,7 +123,7 @@ function renderPage(app, ctx, list) {
 
 /* ---------- 전광판 ---------- */
 function renderTv(app, ctx, list, state, unsubs, hid) {
-  const { isAdmin } = ctx;
+  const { isAdmin } = ctx, dev = !isAdmin() && ctx.S.role.kind === "dev"; // 16차: 부원(개발자) 계정으로 띄워도 입장 코드가 보인다
   document.body.classList.add("tv-on");
   const pages = Math.max(1, Math.ceil(list.length / PAGE));
   const still = reduced();
@@ -133,8 +133,8 @@ function renderTv(app, ctx, list, state, unsubs, hid) {
       <h1>${icon("podium")}실시간 랭킹</h1>
       <span class="grow"></span>
       <span class="tv-free" data-free hidden></span>
-      ${isAdmin() ? `<span class="tv-code" data-code hidden><span class="tv-code-k">입장 코드</span><span data-lc></span></span>`
-        : `<span class="tv-qr"><img src="assets/qr.png" alt="게임 포털 주소 QR 코드" width="64" height="64"><span><b>게임 포털</b><small>QR을 찍으면 포털이 열려요</small></span></span>`}
+      ${isAdmin() || dev ? `<span class="tv-code" data-code hidden><span class="tv-code-k">입장 코드</span><span data-lc></span></span>` : ""}
+      ${isAdmin() || dev ? "" : `<button type="button" class="tv-code tv-login" data-act="login"><span class="tv-code-k">입장 코드</span><small>개발자 로그인하면 보여요</small></button>`}
       <span class="tv-clock num" data-clock></span>
       <span class="tv-tools"><button class="btn sm" data-snd aria-pressed="false">${icon("mute")}<span>소리 꺼짐</span></button><button class="btn sm" data-fs>${icon("expand")}<span>전체 화면</span></button><button class="btn sm" data-lock>${icon("lock")}<span>터치 잠금</span></button><a class="btn sm ghost" href="#/rank">${icon("close")}<span>나가기</span></a></span>
     </header>
@@ -160,6 +160,10 @@ function renderTv(app, ctx, list, state, unsubs, hid) {
   // 관리자 계정으로 띄운 경우 입장 코드도 같이 보여 준다
   // 5분마다 바뀌는 설정이면 남은 시간 고리도 함께 보이고, 이 화면이 코드를 바꾼다
   if (isAdmin()) { $("[data-code]", root).hidden = false; state.cleanup.push(mountLabCode($("[data-lc]", root))); }
+  if (dev) {
+    let told = false; $("[data-code]", root).hidden = false;
+    state.cleanup.push(mountLabCode($("[data-lc]", root), { dev: true, onErr: () => { if (!told) { told = true; toast("입장 코드를 불러오지 못했어요. 기획자에게 알려 주세요.", true); } } }));
+  }
 
   /* 4등부터 흐르기: 기둥마다 넘치는 만큼만 일정한 속도로 내려갔다가 4등으로 돌아온다 */
   const restOf = (card) => {
@@ -345,7 +349,7 @@ function renderTv(app, ctx, list, state, unsubs, hid) {
   wake(); document.addEventListener("visibilitychange", onVis);
   ops.ping("tv").catch(() => {});
   // 관리자 계정 전광판(컴퓨터실 TV)은 tv, 운영 기기로 띄운 바깥 터치스크린은 kiosk로 신호를 남긴다
-  timers.push(setInterval(() => { if (!document.hidden) ops.ping(isAdmin() ? "tv" : "kiosk").catch(() => {}); }, 60000));
+  timers.push(setInterval(() => { if (!document.hidden) ops.ping(isAdmin() || dev ? "tv" : "kiosk").catch(() => {}); }, 60000));
   state.cleanup.push(() => { document.removeEventListener("visibilitychange", onVis); try { if (lock) lock.release(); } catch (e) {} });
 
   /* ----- 터치 잠금: 터치스크린을 아무나 건드려도 화면이 바뀌지 않게. 전체 화면 위를 투명한 막이 덮고,
