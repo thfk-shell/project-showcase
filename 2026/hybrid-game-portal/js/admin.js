@@ -116,7 +116,6 @@ async function opsTab(box) {
     });
     return;
   }
-  const lock = cfg.devLockAt && cfg.devLockAt.toDate ? cfg.devLockAt.toDate() : LOCK_DEFAULT;
   box.innerHTML = `<div data-top></div>
     ${jumpCard()}
     <div class="ad-grid">
@@ -140,16 +139,13 @@ async function opsTab(box) {
       </div></div>
     </div>
     <form class="card panel set-form" data-f novalidate>
-      <h2>${icon("edit")}문구와 마감</h2><p>고친 뒤 화면 아래 <b>저장</b>을 눌러야 반영돼요.</p>
+      <h2>${icon("edit")}화면 문구</h2><p>고친 뒤 화면 아래 <b>저장</b>을 눌러야 반영돼요.</p>
       <fieldset class="set-sec"><legend>첫 화면 환영 문구</legend>
         <label class="field"><span>큰 제목 <small>비워 두면 기본 문구 · 최대 ${LIMITS.welcome}자</small></span><input class="input" name="welcome" maxlength="${LIMITS.welcome}" value="${esc(cfg.welcome || "")}" placeholder="우리가 만든 게임, 지금 플레이!" autocomplete="off"></label>
         <label class="field"><span>작은 설명 <small>최대 ${LIMITS.welcomeSub}자</small></span><input class="input" name="welcomeSub" maxlength="${LIMITS.welcomeSub}" value="${esc(cfg.welcomeSub || "")}" placeholder="동아리 부원들이 AI와 함께 직접 만든 웹게임을 한곳에 모았어요." autocomplete="off"></label></fieldset>
       <fieldset class="set-sec"><legend>안내 문구</legend>
         <label class="field"><span>플레이가 막혔을 때 문구 <small>'홍보 기간'에 방문자가 플레이를 누르면 보여요</small></span><input class="input" name="lockMessage" maxlength="${LIMITS.lockMessage}" value="${esc(cfg.lockMessage || "")}" autocomplete="off"></label>
         <label class="field"><span>컴퓨터실 이용 규칙 <small>'발표회 당일'에 화면 아래 알림창으로 떠요 · 한 줄에 하나씩, 최대 5줄</small></span><textarea class="textarea" name="rulesText" maxlength="${LIMITS.rulesText}" rows="4">${esc(cfg.rulesText || DEFAULT_RULES)}</textarea></label></fieldset>
-      <fieldset class="set-sec" id="deadline"><legend>검토 요청도 막는 시각 <span class="chip" data-dday>${esc(dday(lock))}</span></legend>
-        <label class="field" style="max-width:320px"><span>이 시각부터는 '새 게임 만들기'와 '검토 요청'까지 모두 막혀요 (한국 시간)</span><input class="input" type="datetime-local" name="devLockAt" value="${toKstInput(lock)}"></label>
-        <p class="mini-hint">'바로 공개'는 <b>12월 29일(화) 12:00</b>에 끝났고, 그 뒤로는 <b>검토 후 공개</b>로 계속 받아요. 완전히 막고 싶을 때만 이 칸을 지금 시각으로 바꿔요.</p></fieldset>
       <div class="savebar" data-savebar hidden><span>${icon("alert")}저장하지 않은 변경이 있어요</span><span class="grow"></span><button type="button" class="btn ghost" data-undo>되돌리기</button><button class="btn primary" type="submit">${icon("check")}저장</button></div>
     </form>
     <details class="card panel guide"><summary>${icon("book")}처음이라면: 관리자 화면 쓰는 순서</summary>
@@ -297,21 +293,19 @@ async function opsTab(box) {
     busy(btn, false);
   });
   // 문구·마감: 고치면 아래에 저장 막대
-  const snapshot = () => JSON.stringify(["welcome", "welcomeSub", "lockMessage", "rulesText", "devLockAt"].map((k) => f[k].value));
+  const snapshot = () => JSON.stringify(["welcome", "welcomeSub", "lockMessage", "rulesText"].map((k) => f[k].value));
   let saved = snapshot();
   const bar = $("[data-savebar]", f);
-  const sync = () => { bar.hidden = snapshot() === saved; f.classList.toggle("dirty", !bar.hidden); const w = fromKstInput(f.devLockAt.value); if (!isNaN(w.getTime())) $("[data-dday]", f).textContent = dday(w); };
+  const sync = () => { bar.hidden = snapshot() === saved; f.classList.toggle("dirty", !bar.hidden) };
   f.addEventListener("input", sync);
   const guard = (e) => { if (!bar.hidden && document.contains(bar)) { e.preventDefault(); e.returnValue = ""; } };
   window.addEventListener("beforeunload", guard);
-  $("[data-undo]", f).addEventListener("click", () => { const v = JSON.parse(saved); ["welcome", "welcomeSub", "lockMessage", "rulesText", "devLockAt"].forEach((k, i) => { f[k].value = v[i]; }); sync(); });
+  $("[data-undo]", f).addEventListener("click", () => { const v = JSON.parse(saved); ["welcome", "welcomeSub", "lockMessage", "rulesText"].forEach((k, i) => { f[k].value = v[i]; }); sync(); });
   f.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const w = fromKstInput(f.devLockAt.value);
-    if (isNaN(w.getTime())) return toast("마감 시각을 확인해 주세요", true);
     const btn = $("button[type=submit]", f); busy(btn, true, "저장하는 중…");
     try {
-      await db.doc("portal/config").update({ welcome: f.welcome.value.trim().slice(0, LIMITS.welcome), welcomeSub: f.welcomeSub.value.trim().slice(0, LIMITS.welcomeSub), lockMessage: f.lockMessage.value.trim().slice(0, LIMITS.lockMessage), rulesText: f.rulesText.value.trim().slice(0, LIMITS.rulesText), devLockAt: firebase.firestore.Timestamp.fromDate(w), updatedAt: TS() });
+      await db.doc("portal/config").update({ welcome: f.welcome.value.trim().slice(0, LIMITS.welcome), welcomeSub: f.welcomeSub.value.trim().slice(0, LIMITS.welcomeSub), lockMessage: f.lockMessage.value.trim().slice(0, LIMITS.lockMessage), rulesText: f.rulesText.value.trim().slice(0, LIMITS.rulesText), updatedAt: TS() });
       busy(btn, false); saved = snapshot(); sync(); toast("저장했어요. 방문자 화면에 바로 반영돼요.");
     } catch (err) { busy(btn, false); toast("저장하지 못했어요", true); }
   });
@@ -349,7 +343,7 @@ async function publish(g) {
   putCardMedia(b, g.id, cm);
   b.set(db.doc("portal_files/" + g.id), { html });
   b.update(db.doc("portal/catalog"), FP("games", g.id), await versioned(g));
-  b.update(db.doc("portal_games/" + g.id), { status: "live", publishedAt: TS(), reviewNote: "", changeNote: "", changeKind: "" });
+  b.update(db.doc("portal_games/" + g.id), { status: "live", publishedAt: TS(), reviewNote: "", changeNote: "", changeKind: "", delReq: DEL(), delPrev: DEL() });
   await b.commit();
 }
 async function unpublish(g) {
@@ -371,7 +365,7 @@ async function republish(g) {
 }
 function gameItem(g, acts) {
   const st = C.S.stats[g.id], a = avg(st);
-  const badge = g.status === "live" ? '<span class="badge live">공개 중</span>' : g.status === "review" ? '<span class="badge review">검토 대기</span>' : g.status === "hidden" ? '<span class="badge hidden">공개 중지</span>' : g.status === "rejected" ? '<span class="badge rejected">보완 요청함</span>' : `<span class="badge draft">${g.publishedAt ? "공개 중 · 수정 중" : "작업 중"}</span>`;
+  const badge = g.status === "live" ? '<span class="badge live">공개 중</span>' : g.status === "review" && g.delReq ? '<span class="badge rejected">삭제 요청</span>' : g.status === "review" ? '<span class="badge review">검토 대기</span>' : g.status === "hidden" ? '<span class="badge hidden">공개 중지</span>' : g.status === "rejected" ? '<span class="badge rejected">보완 요청함</span>' : `<span class="badge draft">${g.publishedAt ? "공개 중 · 수정 중" : "작업 중"}</span>`;
   return `<li class="item">${safeImg(g.icon) ? `<img class="ii" src="${safeImg(g.icon)}" alt="" width="56" height="56">` : `<span class="ii-ph">${icon("image")}</span>`}
     <div><h3>${esc(g.title)} ${badge}${g.isTest ? ' <span class="badge test">테스트</span>' : ""}</h3><p>${esc(g.devName)} (${esc(g.devSn)})${g.playTime ? " · " + esc(PLAY_TIME[g.playTime] || "") : ""} · ${esc(when(g.updatedAt))}${a ? ` · ★${a} (${st.count}명)` : ""}${g.hosts && g.hosts.length ? ` · 외부 주소 ${g.hosts.length}개` : ""}${C.S.catalog[g.id] ? ` · <span class="vchip">v${verOf(C.S.catalog[g.id])}</span>` : ""}</p>${g.changeNote && g.status !== "live" && C.S.catalog[g.id] ? `<p class="vnote-line">${icon("refresh")}${esc(VER_KIND[g.changeKind] || "고친 점")}: ${esc(g.changeNote)}</p>` : ""}</div>
     <div class="row-acts">${acts}</div></li>`;
@@ -379,15 +373,35 @@ function gameItem(g, acts) {
 
 /* ---------- 검토 ---------- */
 const FIX_CHIPS = ["점수가 전송되지 않아요", "게임이 끝나지 않아요", "플레이 방법 설명이 부족해요", "대표 이미지가 잘 안 보여요", "글자가 너무 작아요", "너무 어려워요", "오류가 나요", "부적절한 표현이 있어요"];
+const ERASE_MSG = "게임 파일·이미지·공개본이 모두 지워지고 되돌릴 수 없어요. 이 게임의 플레이·별점 기록은 '데이터' 초기화 때 함께 지워져요.";
+async function eraseGame(g) {
+  const bt = db.batch();
+  ["portal_games/", "portal_draftMedia/", "portal_draftFiles/", "portal_media/", "portal_files/", "portal_thumbs/", "portal_peeks/", "portal_counts/"].forEach((p) => bt.delete(db.doc(p + g.id)));
+  bt.update(db.doc("portal/catalog"), FP("games", g.id), DEL());
+  bt.update(db.doc("portal/stats"), FP(g.id), DEL());
+  await bt.commit();
+}
 async function review(box) {
-  box.innerHTML = `<div data-selfpub></div><div class="card panel"><h2>${icon("check")}검토 대기</h2><p>개발자가 검토를 요청한 게임이에요. <b>직접 플레이해 보기</b>로 점수가 잘 들어오는지 확인한 뒤 공개해요. 고칠 점이 있으면 메모를 적어 <b>보완 요청</b>을 보내요. 개발자 스튜디오에 메모가 그대로 보이고, 고친 뒤 다시 검토 요청을 할 수 있어요.</p><ul class="list" data-l><li class="item skel" style="height:86px"></li></ul></div>`;
+  box.innerHTML = `<div data-selfpub></div><div class="card panel"><h2>${icon("check")}검토 대기</h2><p>개발자가 검토를 요청한 게임이에요. <b>직접 플레이해 보기</b>로 점수가 잘 들어오는지 확인한 뒤 공개해요. 고칠 점이 있으면 메모를 적어 <b>보완 요청</b>을 보내요. 개발자가 보낸 <b>삭제 요청</b>도 여기서 승인해야 지워져요. 개발자 스튜디오에 메모가 그대로 보이고, 고친 뒤 다시 검토 요청을 할 수 있어요.</p><ul class="list" data-l><li class="item skel" style="height:86px"></li></ul></div>`;
   selfPubList($("[data-selfpub]", box));
   let list;
   try { list = (await allGames()).filter((g) => g.status === "review").sort((a, b) => ((a.submittedAt && a.submittedAt.toMillis()) || 0) - ((b.submittedAt && b.submittedAt.toMillis()) || 0)); }
   catch (e) { return fail(box, e); }
   const ul = $("[data-l]", box);
   if (!list.length) { ul.innerHTML = `<li class="note">${icon("check")}<span>검토할 게임이 없어요.</span></li>`; return; }
-  ul.innerHTML = list.map((g) => gameItem(g, `<button class="btn sm primary" data-open="${esc(g.id)}">${icon("eye")}검토하기</button>`)).join("");
+  ul.innerHTML = list.map((g) => gameItem(g, g.delReq ? `<button class="btn sm" data-keep="${esc(g.id)}">${icon("back")}안 지우기</button><button class="btn sm danger" data-erase="${esc(g.id)}">${icon("trash")}삭제 승인</button>` : `<button class="btn sm primary" data-open="${esc(g.id)}">${icon("eye")}검토하기</button>`)).join("");
+  // 16차: 개발자의 삭제 요청 승인 / 돌려보내기
+  ul.addEventListener("click", async (e) => {
+    const k = e.target.closest("[data-keep]"), x = e.target.closest("[data-erase]"), b = k || x; if (!b) return;
+    const g = list.find((y) => y.id === (k ? k.dataset.keep : x.dataset.erase));
+    if (x && !(await confirmBox(`'${g.title}'을 지울까요?`, ERASE_MSG, { ok: "완전히 지우기", danger: true }))) return;
+    busy(b, true);
+    try {
+      if (x) { await eraseGame(g); toast("지웠어요"); await C.ctx.reload(); }
+      else { await db.doc("portal_games/" + g.id).update({ status: g.delPrev || "draft", delReq: DEL(), delPrev: DEL(), reviewNote: "삭제 요청을 승인하지 않았어요. 자세한 건 기획자에게 물어봐 주세요." }); toast("지우지 않고 돌려보냈어요"); }
+      review(box); reviewCount();
+    } catch (err) { busy(b, false); toast("처리하지 못했어요", true); }
+  });
   ul.addEventListener("click", (e) => { const b = e.target.closest("[data-open]"); if (b) reviewDialog(list.find((g) => g.id === b.dataset.open), () => review(box)); });
 }
 async function reviewDialog(g, done) {
@@ -534,12 +548,8 @@ async function games(box) {
         await bt.commit(); toast(v ? "테스트 게임으로 표시했어요" : "테스트 표시를 뺐어요");
       }
       if (a === "del") {
-        if (!(await confirmBox(`'${g.title}'을 지울까요?`, "게임 파일·이미지·공개본이 모두 지워지고 되돌릴 수 없어요. 이 게임의 플레이·별점 기록은 '데이터' 초기화 때 함께 지워져요.", { ok: "완전히 지우기", danger: true }))) return;
-        const bt = db.batch();
-        ["portal_games/", "portal_draftMedia/", "portal_draftFiles/", "portal_media/", "portal_files/", "portal_thumbs/", "portal_peeks/", "portal_counts/"].forEach((p) => bt.delete(db.doc(p + g.id)));
-        bt.update(db.doc("portal/catalog"), FP("games", g.id), DEL());
-        bt.update(db.doc("portal/stats"), FP(g.id), DEL());
-        await bt.commit(); toast("지웠어요");
+        if (!(await confirmBox(`'${g.title}'을 지울까요?`, ERASE_MSG, { ok: "완전히 지우기", danger: true }))) return;
+        await eraseGame(g); toast("지웠어요");
       }
       await C.ctx.reload(); games(box);
     } catch (err) { busy(b, false); toast(err.message && !err.code ? err.message : "처리하지 못했어요", true); }
