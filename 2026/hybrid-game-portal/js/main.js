@@ -231,6 +231,7 @@ function gateTag() { return sessionStorage.getItem("ks-dev") || ""; } // 입장 
 function footer() {
   // 학생에게는 이용 규칙만. 메뉴판·스튜디오는 개발자에게, 운영 화면은 운영 기기·관리자에게만 보인다
   const links = [
+    guideOk() ? `<button class="linkbtn" data-act="guide">이용 방법</button>` : "",
     mode() === "lab" ? `<button class="linkbtn" data-act="rules">컴퓨터실 이용 규칙</button>` : "",
     mode() === "lab" && browseOnly() && !S.user ? `<button class="linkbtn" data-act="gate">입장 화면</button>` : "",
     signedDev() ? `<a href="${MENU_URL}" target="_blank" rel="noopener noreferrer">게임 형식 메뉴판</a><a href="#/studio">개발자 스튜디오</a>` : ""
@@ -274,6 +275,7 @@ document.addEventListener("click", async (e) => {
   else if (a === "bell") togglePanel(t);
   else if (a === "sfx") { const on = !SFX.pref(); SFX.setPref(on); t.setAttribute("aria-pressed", on); t.setAttribute("aria-label", "효과음 " + (on ? "끄기" : "켜기")); t.innerHTML = icon(on ? "volume" : "mute"); toast(on ? "효과음을 켰어요" : "효과음을 껐어요"); }
   else if (a === "rules") showNotice(true);
+  else if (a === "guide") showGuide(true);
   else if (a === "gate") { sessionStorage.removeItem("ks-browse"); lastRoute = ""; history.replaceState(null, "", "#/"); route(); }
 });
 document.addEventListener("click", (e) => { const b = e.target.closest(".btn, .linkbtn, .nav a, .seg button, .ph-dot"); if (b && !b.closest(".stage") && !b.matches("[data-play], [data-snd]")) SFX.play("tap"); }, true);
@@ -340,7 +342,7 @@ function showMaint() {
 /* ---------- 입장 (발표회 당일, 컴퓨터실 모드) ---------- */
 const G = { sn: "", name: "", err: "", bad: "" }; // 입장 화면에 쓰던 값 (틀려도 다시 쓰지 않게)
 function gateView() {
-  stopBoard(); disarmIdle(); lastRoute = "gate";
+  dropGuide(); stopBoard(); disarmIdle(); lastRoute = "gate";
   app.innerHTML = `<main class="gate" id="main"><form class="gate-card card" novalidate>
     <div class="logo">${LOGO_MARK}<span>하이브리드 게임 포털</span></div>
     <h1>게임 포털에 입장해요</h1>
@@ -383,7 +385,7 @@ function gateView() {
       if (!guest && cleanName(name) && await api.isDevSn(sn)) sessionStorage.setItem("ks-dev", devTag(sn, name)); else sessionStorage.removeItem("ks-dev");
       S.order = shuffle(S.order); // 입장할 때마다 게임 순서를 새로 섞는다 (앞사람과 같은 순서가 되지 않게)
       sessionStorage.removeItem("ks-browse");
-      sessionStorage.removeItem("ks-notice");
+      sessionStorage.removeItem("ks-notice"); sessionStorage.removeItem("ks-guide");
       G.sn = G.name = G.err = G.bad = "";
       S.user = auth.currentUser; S.role = { kind: "visitor" };
       S.entering = false;
@@ -405,10 +407,10 @@ const portalIntro = () => portalFx();
 async function endSession() {
   disarmIdle();
   S.lastDone = null; S.last = null; // 별점 화면이 남지 않게 (다음 사람이 이어서 평가하지 못하게)
-  ["ks-entered", "ks-notice", "ks-who", "ks-seat-on", "ks-me", "ks-snh", "ks-dev", DUE].forEach((k) => sessionStorage.removeItem(k));
+  ["ks-entered", "ks-notice", "ks-guide", "ks-who", "ks-seat-on", "ks-me", "ks-snh", "ks-dev", DUE].forEach((k) => sessionStorage.removeItem(k));
   try { await api.signOut(); } catch (e) {}
   S.user = null; S.role = { kind: "visitor" };
-  lastRoute = ""; location.hash = "#/"; route();
+  dropGuide(); lastRoute = ""; location.hash = "#/"; route();
 }
 
 /* 15차: 게임을 시작하면 별점을 남길 때까지 '할 일'로 적어 둔다. 새로고침·뒤로 가기·주소 바꾸기로 별점을 건너뛰지 못하게 (이 창에만 저장) */
@@ -608,7 +610,7 @@ function afterHome() {
     if (c) { c.classList.add("came-back"); setTimeout(() => c.classList.remove("came-back"), 900); }
     S.backFrom = "";
   }
-  setTimeout(() => showNotice(false), 700);
+  if (!showGuide(false)) setTimeout(() => showNotice(false), 700);
 }
 function splitWords(text) {
   // 단어마다 아래에서 올라오는 효과 (줄바꿈은 쉼표 뒤에서)
@@ -837,7 +839,52 @@ function showNotice(force) {
   box.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
   if (force) setTimeout(() => $("[data-ok]", box).focus(), 60);
 }
-function dropNotice() { $$(".notice").forEach((x) => x.remove()); }
+function dropNotice() { $$(".notice").forEach((x) => x.remove()); dropGuide(); }
+
+/* ---------- 이용 방법 (13차): 들어오면 화면 가운데에 한 번. 스크롤 없이 한눈에 보이고, 2초 뒤에 닫을 수 있다 ---------- */
+const GUIDE_LOCK = 2;
+let guideEnd = null;
+// 실제로 플레이할 수 있을 때만 (구경만 하는 사람에게 '플레이를 눌러요'라고 하지 않게)
+const guideOk = () => mode() === "all" || signedDev() || (mode() === "lab" && !browseOnly());
+function dropGuide() { if (guideEnd) guideEnd(true); }
+function showGuide(force) {
+  if (guideEnd || !guideOk() || (!force && (parse().a !== "" || sessionStorage.getItem("ks-guide")))) return false;
+  const lab = mode() === "lab" && entered();
+  const pics = shuffle(games().filter((g) => !g.isTest).map((g) => safeImg(g.icon)).filter(Boolean)).slice(0, 3);
+  const steps = [
+    ["pick", `<span class="gd-icons">${pics.map((x) => `<img src="${x}" alt="" width="72" height="72">`).join("") || icon("grid")}</span>`, "게임을 골라요", "마음에 드는 그림을 눌러요"],
+    ["play", `<span class="gd-play">${icon("play")}플레이</span>`, "플레이를 눌러요", "시작하면 중간에 못 나가요"],
+    ["star", `<span class="gd-stars">${icon("star").repeat(5)}</span>`, "별점을 남겨요", "만든 친구에게 큰 힘이 돼요"]
+  ];
+  if (lab) steps.push(["door", `<span class="gd-door">${icon("door")}</span>`, "앞문으로 나가요", "학교 도장판에 도장을 받아요"]);
+  const el = document.createElement("div"), prev = document.activeElement;
+  el.className = "guide"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "guide-h"); el.style.setProperty("--lock", GUIDE_LOCK + "s");
+  el.innerHTML = `<div class="guide-card card">
+    <h2 id="guide-h">게임 포털, 이렇게 이용해요!</h2>
+    <ol class="gd-steps n${steps.length}">${steps.map(([k, art, h, t], i) => `<li class="gd-${k}" style="--i:${i}"><span class="gd-art" aria-hidden="true">${art}</span><div><b><i class="num">${i + 1}</i>${h}</b><span>${t}</span></div></li>`).join("")}</ol>
+    <p class="gd-tip">${lab ? "이어폰이나 헤드셋을 먼저 써 주세요. 한 번 입장하면 게임 하나를 할 수 있어요." : "소리를 켜면 더 재미있어요."}</p>
+    <button class="btn primary big bye-ok" data-ok disabled><span>알겠어요!</span><i class="bye-lock" aria-hidden="true"></i></button></div>`;
+  document.body.appendChild(el); document.body.classList.add("no-scroll");
+  const ok = $("[data-ok]", el);
+  const close = (now) => {
+    if (!guideEnd) return; guideEnd = null; clearTimeout(timer); document.removeEventListener("keydown", onKey, true);
+    if (!$(".dialog")) document.body.classList.remove("no-scroll");
+    if (now === true) { el.remove(); return; }
+    sessionStorage.setItem("ks-guide", "1"); el.classList.add("out"); setTimeout(() => el.remove(), 260);
+    if (prev && prev !== document.body && prev.focus && document.contains(prev)) prev.focus({ preventScroll: true });
+  };
+  const onKey = (e) => {
+    if (e.key === "Tab") { e.preventDefault(); if (!ok.disabled) ok.focus(); }
+    else if (e.key === "Escape") { e.preventDefault(); if (!ok.disabled) close(); }
+    else if (e.key === "/") e.stopPropagation(); // 뒤쪽 검색칸으로 넘어가지 않게
+  };
+  const timer = setTimeout(() => { ok.disabled = false; ok.classList.add("ready"); try { ok.focus({ preventScroll: true }); } catch (e) {} }, GUIDE_LOCK * 1000);
+  guideEnd = close;
+  document.addEventListener("keydown", onKey, true);
+  ok.addEventListener("click", () => close());
+  el.addEventListener("click", (e) => { if (e.target === el && !ok.disabled) close(); });
+  return true;
+}
 
 /* ---------- 게임 상세 화면 (앱스토어의 앱 페이지처럼, 플레이 전에 꼭 거친다) ---------- */
 function detailView(gid, rid) {
