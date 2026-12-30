@@ -2157,9 +2157,6 @@ body.tv-locked { overscroll-behavior: none; touch-action: none; }
 .sp-n.sp-wait { opacity: .55; }
 .seatpad[aria-busy="true"] { pointer-events: none; }
 .tv-qr { display: inline-flex; align-items: center; gap: 10px; padding: 6px 14px 6px 6px; border-radius: var(--r); background: #fff; color: var(--ink); box-shadow: var(--sh-1); }
-.tv-code[hidden] { display: none; }
-.tv-login { border: 0; font: inherit; color: #fff; cursor: pointer; }
-.tv-login small { font-size: clamp(13px, 1vw, 18px); }
 .tv-qr img { width: clamp(52px, 4.4vw, 84px); height: auto; aspect-ratio: 1; border-radius: 6px; image-rendering: pixelated; }
 .tv-qr b { display: block; font-size: clamp(14px, 1.1vw, 20px); }
 .tv-qr small { display: block; color: var(--muted); font-size: clamp(11px, .8vw, 15px); }

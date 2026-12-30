@@ -428,7 +428,7 @@ export const LAB_ROT = { every: 300000, grace: 60000 }; // 12차: 5분마다 바
 export function labCode4() { const a = new Uint32Array(1); crypto.getRandomValues(a); return String(1000 + (a[0] % 9000)); }
 /* 입장 코드 크게 보여 주기 (관리자 화면 전용): 코드 + 남은 시간 고리. 자동 바꾸기가 켜져 있으면 이 화면이 바꾼다
    el 안을 그리고, 끄는 함수를 돌려준다 */
-export function mountLabCode(el, { onCode, dev, onErr } = {}) {
+export function mountLabCode(el, { onCode, pub } = {}) {
   let P = {}, last = "", t = 0, off = false, trying = false, un = () => {};
   const R = 26, L = 2 * Math.PI * R;
   el.classList.add("lc");
@@ -440,7 +440,7 @@ export function mountLabCode(el, { onCode, dev, onErr } = {}) {
     if (!el.isConnected) return stop(); // 화면을 떠나면 저절로 멈춘다
     const code = P.labCode || "----";
     if (code !== last) { C.textContent = code; if (last) { el.classList.remove("swap"); void el.offsetWidth; el.classList.add("swap"); } last = code; if (onCode) onCode(code); }
-    const rot = !!P.labRotate, next = ms(P.labNext);
+    const next = ms(P.labNext), rot = !!P.labRotate && !(pub && next <= Date.now()); // 관리자 화면이 꺼져 있으면 코드는 그대로 쓸 수 있으니 시간만 숨긴다
     ring.hidden = !rot; bar.hidden = !rot;
     note.hidden = !rot;
     if (rot) {
@@ -452,12 +452,12 @@ export function mountLabCode(el, { onCode, dev, onErr } = {}) {
       bari.style.width = ((left / LAB_ROT.every) * 100).toFixed(1) + "%";
       el.classList.toggle("soon", s <= 10);
       note.innerHTML = `<b class="num">${mmss}</b> 뒤에 새 코드로 바뀌어요`;
-      if ((!next || left <= 0) && !trying) { trying = true; (dev ? ops.rotateLabTv(P) : ops.rotateLab()).catch(() => {}).finally(() => { setTimeout(() => { trying = false; }, 3000); }); }
+      if ((!next || left <= 0) && !trying && !pub) { trying = true; ops.rotateLab().catch(() => {}).finally(() => { setTimeout(() => { trying = false; }, 3000); }); }
     }
   };
-  if (dev) {
-    // 16차: 부원(개발자) 계정 전광판. 관리자 문서 대신 코드만 옮겨 둔 문서(portal/labtv)를 본다. 막혀 있으면 15초마다 다시 해 본다
-    const go = () => { if (off) return; un = ops.watchLabTv((p) => { P = p; paint(); }, () => { if (onErr) onErr(); setTimeout(() => { if (el.isConnected) go(); }, 15000); }); };
+  if (pub) {
+    // 17차: 관리자가 아닌 전광판(로그인 안 해도 됨). 누구나 읽는 portal/live에 옮겨 둔 코드를 보여 주기만 하고, 바꾸는 일은 관리자 화면이 한다
+    const go = () => { if (off) return; un = ops.watchLive((x) => { const v = x.lab || {}; P = { labCode: v.code || "", labNext: v.next || null, labRotate: !!v.rot }; paint(); }, () => { setTimeout(() => { if (el.isConnected) go(); }, 15000); }); };
     go();
   } else un = ops.watchPriv((p) => { P = p || {}; ops.mirrorLab(P); paint(); });
   t = setInterval(paint, 250);
@@ -806,20 +806,11 @@ export const ops = {
      관리자 계정으로 띄운 화면(전광판·입장 코드 크게 띄우기)이 시간이 되면 코드를 바꾼다.
      여러 화면이 함께 켜져 있어도 transaction으로 한 번만 바뀐다. 바로 전 코드도 잠깐(LAB_ROT.grace) 받아 준다 */
   watchPriv(cb, onErr) { return d("portal/private").onSnapshot((s) => cb(s.exists ? s.data() : {}), onErr || (() => {})); },
-  /* 16차: 부원 계정 전광판용. 관리자 화면이 코드만 portal/labtv에 옮겨 둔다 (선생님 번호 같은 다른 값은 옮기지 않는다) */
+  /* 17차: 관리자 화면이 입장 코드를 portal/live에 옮겨 둔다. 그래서 로그인 안 한 전광판에도 보인다 (선생님 번호 같은 다른 값은 옮기지 않는다) */
   mirrorLab(p) {
     if (!p || !p.labCode) return;
     const k = [p.labCode, ms(p.labNext), !!p.labRotate].join("|"); if (k === ops._mir) return; ops._mir = k;
-    d("portal/labtv").set({ code: p.labCode, next: p.labNext || null, rot: !!p.labRotate }).catch(() => { ops._mir = ""; });
-  },
-  watchLabTv(cb, onErr) { return d("portal/labtv").onSnapshot((s) => { const v = s.exists ? s.data() : {}; cb({ labCode: v.code || "", labNext: v.next || null, labRotate: !!v.rot }); }, onErr); },
-  /* 시간이 되면 부원 계정 전광판도 코드를 바꾼다: 규칙이 '시간이 지났는지 · 바로 전 코드가 맞는지'를 확인한다 */
-  rotateLabTv(p) {
-    let code = labCode4(); while (code === p.labCode) code = labCode4();
-    const T = (n) => firebase.firestore.Timestamp.fromMillis(n), now = Date.now(), next = T(now + LAB_ROT.every), b = db.batch();
-    b.update(d("portal/private"), { labCode: code, labPrev: p.labCode, labPrevUntil: T(now + LAB_ROT.grace), labNext: next });
-    b.update(d("portal/labtv"), { code, next });
-    return b.commit();
+    d("portal/live").set({ lab: { code: p.labCode, next: p.labNext || null, rot: !!p.labRotate } }, { merge: true }).catch(() => { ops._mir = ""; });
   },
   async rotateLab(force) {
     const ref = d("portal/private");
@@ -829,6 +820,7 @@ export const ops = {
       let code = labCode4(); while (code === p.labCode || code === p.labPrev) code = labCode4();
       const now = Date.now();
       tx.set(ref, { labCode: code, labPrev: p.labCode || "", labPrevUntil: firebase.firestore.Timestamp.fromMillis(now + LAB_ROT.grace), labNext: firebase.firestore.Timestamp.fromMillis(now + LAB_ROT.every) }, { merge: true });
+      tx.set(d("portal/live"), { lab: { code, next: firebase.firestore.Timestamp.fromMillis(now + LAB_ROT.every), rot: !!p.labRotate } }, { merge: true });
       return true;
     });
   },
@@ -840,7 +832,7 @@ export const ops = {
     return db.runTransaction(async (tx) => {
       const s = await tx.get(ref), x = { ...LIVE_DEFAULT, ...(s.exists ? s.data() : {}), ...patch };
       const total = Math.max(0, Math.min(500, x.keycapTotal | 0)), left = Math.max(0, Math.min(total, x.keycapLeft | 0));
-      tx.set(ref, { keycapTotal: total, keycapLeft: left, ticker: String(x.ticker || "").slice(0, 400), cut: cut ? { kind: cut.kind, n: cut.n | 0, at: TS() } : (s.exists ? s.data().cut || null : null), updatedAt: TS() });
+      tx.set(ref, { keycapTotal: total, keycapLeft: left, ticker: String(x.ticker || "").slice(0, 400), cut: cut ? { kind: cut.kind, n: cut.n | 0, at: TS() } : (s.exists ? s.data().cut || null : null), lab: x.lab || null, updatedAt: TS() });
       return left;
     });
   },
@@ -852,7 +844,7 @@ export const ops = {
       const left = x.keycapLeft + delta;
       if (left < 0) { const e = new Error("none"); e.code = "none"; throw e; }
       if (left > x.keycapTotal) { const e = new Error("full"); e.code = "full"; throw e; }
-      tx.set(ref, { keycapTotal: x.keycapTotal, keycapLeft: left, ticker: x.ticker || "", cut: delta < 0 ? { kind: left ? "keycap" : "soldout", n: left, at: TS() } : (x.cut || null), updatedAt: TS() });
+      tx.set(ref, { keycapTotal: x.keycapTotal, keycapLeft: left, ticker: x.ticker || "", cut: delta < 0 ? { kind: left ? "keycap" : "soldout", n: left, at: TS() } : (x.cut || null), lab: x.lab || null, updatedAt: TS() });
       return left;
     });
   },
