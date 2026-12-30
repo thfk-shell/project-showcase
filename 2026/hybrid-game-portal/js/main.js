@@ -857,7 +857,7 @@ function showGuide(force) {
   ];
   if (lab) steps.push(["door", `<span class="gd-door">${icon("door")}</span>`, "앞문으로 나가요", "학교 도장판에 도장을 받아요"]);
   const el = document.createElement("div"), prev = document.activeElement;
-  el.className = "guide"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "guide-h"); el.style.setProperty("--lock", GUIDE_LOCK + "s");
+  el.className = "gd-over"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-labelledby", "guide-h"); el.style.setProperty("--lock", GUIDE_LOCK + "s");
   el.innerHTML = `<div class="guide-card card">
     <h2 id="guide-h">게임 포털, 이렇게 이용해요!</h2>
     <ol class="gd-steps n${steps.length}">${steps.map(([k, art, h, t], i) => `<li class="gd-${k}" style="--i:${i}"><span class="gd-art" aria-hidden="true">${art}</span><div><b><i class="num">${i + 1}</i>${h}</b><span>${t}</span></div></li>`).join("")}</ol>
