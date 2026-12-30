@@ -480,13 +480,15 @@ export const api = {
     return false;
   },
   async ensureAnon() { if (!auth.currentUser) await auth.signInAnonymously(); return auth.currentUser.uid; },
-  async enter({ sn, name, code, guest }) {
+  async enter({ sn, name, guest }) {
     if (auth.currentUser) await auth.signOut();
     const cred = await auth.signInAnonymously();
     const put = (c) => d("portal_sessions/" + cred.user.uid).set({ sn, name, guest, code: c, at: TS() });
-    if (!guest) return put(code);
+    // 18차: 입장 코드는 묻지 않는다. 서버 규칙이 아직 코드를 확인하니 지금 코드를 읽어서 대신 넣는다 (방금 바뀌었으면 한 번 더)
+    const now = async () => { const s = await d("portal/live").get({ source: "server" }); return String(((s.exists && s.data().lab) || {}).code || ""); };
+    if (!guest) { try { return await put(await now()); } catch (e) { if (!(e && e.code === "permission-denied")) throw e; await new Promise((r) => setTimeout(r, 1200)); return put(await now()); } }
     // 15차: 선생님은 규칙이 '코드' 칸에서 선생님 번호를 확인한다 (TV 코드를 보내면 늘 틀렸다고 나왔다). 규칙이 TV 코드도 보게 바뀌면 두 번째 줄로 들어간다
-    try { await put(sn); } catch (e) { if (!(e && e.code === "permission-denied")) throw e; await put(code); }
+    try { await put(sn); } catch (e) { if (!(e && e.code === "permission-denied")) throw e; await put(await now()); }
   },
   async thumb(gid) { const s = await d("portal_thumbs/" + gid).get(); return s.exists ? s.data().img || "" : ""; },
   async peek(gid) { const s = await d("portal_peeks/" + gid).get(); return s.exists ? s.data().shots || [] : []; },

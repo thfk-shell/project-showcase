@@ -2,7 +2,7 @@
    전광판: 한 화면에 게임 3개(세로 기둥). 1~3등은 위에 고정, 4등부터는 일정한 속도로 흘러간다
    (4등에서 1초 → 끝까지 → 0.5초 → 4등으로 돌아와 0.5초). 아래 띠(키캡·빈자리·안내 문구·만든 사람),
    새 1~3등·키캡 지급 때 축하 화면(팡파르·꽃가루·가운데 꽃잎) 차례대로 */
-import { oldStampLine, SNACK_RULE, $, $$, esc, safeImg, icon, LOGO_MARK, scoreText, runText, ruleShort, rankOffFor, tiedTop, RANK_TIE_MSG, ops, rankList, rankRows, reduced, toast, ms, STAMP, mountLabCode } from "./lib.js";
+import { oldStampLine, SNACK_RULE, $, $$, esc, safeImg, icon, LOGO_MARK, scoreText, runText, ruleShort, rankOffFor, tiedTop, RANK_TIE_MSG, ops, rankList, rankRows, reduced, toast, ms, STAMP } from "./lib.js";
 import { SFX } from "./sfx.js";
 import { rankerCut, RANK_LEN } from "./cine.js";
 
@@ -133,7 +133,6 @@ function renderTv(app, ctx, list, state, unsubs, hid) {
       <h1>${icon("podium")}실시간 랭킹</h1>
       <span class="grow"></span>
       <span class="tv-free" data-free hidden></span>
-      <span class="tv-code" data-code><span class="tv-code-k">입장 코드</span><span data-lc></span></span>
       <span class="tv-clock num" data-clock></span>
       <span class="tv-tools"><button class="btn sm" data-snd aria-pressed="false">${icon("mute")}<span>소리 꺼짐</span></button><button class="btn sm" data-fs>${icon("expand")}<span>전체 화면</span></button><button class="btn sm" data-lock>${icon("lock")}<span>터치 잠금</span></button><a class="btn sm ghost" href="#/rank">${icon("close")}<span>나가기</span></a></span>
     </header>
@@ -156,11 +155,6 @@ function renderTv(app, ctx, list, state, unsubs, hid) {
   const clk = $("[data-clock]", root), fmt = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit" });
   const tick = () => { if (document.contains(clk)) clk.textContent = fmt.format(new Date()); };
   tick();
-  // 관리자 계정으로 띄운 경우 입장 코드도 같이 보여 준다
-  // 5분마다 바뀌는 설정이면 남은 시간 고리도 함께 보이고, 이 화면이 코드를 바꾼다
-  // 17차: 로그인하지 않아도 보인다
-  state.cleanup.push(mountLabCode($("[data-lc]", root), { pub: !isAdmin() }));
-
   /* 4등부터 흐르기: 기둥마다 넘치는 만큼만 일정한 속도로 내려갔다가 4등으로 돌아온다 */
   const restOf = (card) => {
     const win = $(".tv-rest-win", card), inner = $(".tv-rest-in", card);

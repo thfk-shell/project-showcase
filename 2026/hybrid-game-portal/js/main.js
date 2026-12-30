@@ -153,6 +153,7 @@ async function route(fromHash) {
   // 플레이 중에 주소가 바뀌면(뒤로 가기 등) 그 판을 끝낸다
   if (S.play && r.a !== "play") { finishPlay(true); return; }
   closePanel();
+  if (r.a !== "") dropGuide(); // '이용 방법'은 홈에서만. 관리자·전광판 화면을 덮어 멈춘 것처럼 보이지 않게
   if (S.unmount && S.unmountFor !== r.a + "/" + r.b) { const u = S.unmount; S.unmount = null; S.onFeat = null; try { u(); } catch (e) {} }
   if (r.a === "staff" || r.a === "seat") { location.replace("#/"); return; } // 12차: 좌석·운영 화면은 쓰지 않아요
   openReview();
@@ -315,7 +316,7 @@ async function devLogin(btn) {
 }
 function notRegistered(email) {
   SFX.play("error");
-  confirmBox("등록된 계정이 아니에요", `${email ? `<b>${esc(email)}</b> 계정은 ` : "이 계정은 "}게임 포털에 등록된 개발자·관리자 계정이 아니라서 로그인하지 않았어요. 지금 화면은 그대로예요.<br><br>동아리 개발자라면 <b>학교 계정(s26_학번)</b>으로 다시 해 보고, 그래도 안 되면 기획자에게 등록을 부탁해 주세요. 게임을 하러 왔다면 로그인 없이 입장 화면에서 학번·이름·입장 코드를 넣으면 돼요.`, { ok: "알겠어요", cancel: "" });
+  confirmBox("등록된 계정이 아니에요", `${email ? `<b>${esc(email)}</b> 계정은 ` : "이 계정은 "}게임 포털에 등록된 개발자·관리자 계정이 아니라서 로그인하지 않았어요. 지금 화면은 그대로예요.<br><br>동아리 개발자라면 <b>학교 계정(s26_학번)</b>으로 다시 해 보고, 그래도 안 되면 기획자에게 등록을 부탁해 주세요. 게임을 하러 왔다면 로그인 없이 입장 화면에서 학번·이름을 넣으면 돼요.`, { ok: "알겠어요", cancel: "" });
 }
 if (EMU) window.__emuDevLogin = (email) => emuDevLogin(email).then((r) => { if (r.kind === "unregistered") notRegistered(r.email); return r; });
 
@@ -346,13 +347,12 @@ function gateView() {
   app.innerHTML = `<main class="gate" id="main"><form class="gate-card card" novalidate>
     <div class="logo">${LOGO_MARK}<span>하이브리드 게임 포털</span></div>
     <h1>게임 포털에 입장해요</h1>
-    <p>학번과 이름, 컴퓨터실 화면에 있는 입장 코드를 넣어 주세요.</p>
+    <p>학번과 이름만 넣으면 바로 시작해요.</p>
     <div class="gate-form">
       <div class="two">
         <label class="field"><span>학번</span><input class="input big num" name="sn" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="10203" spellcheck="false" required value="${esc(G.sn)}"></label>
         <label class="field"><span>이름</span><input class="input big" name="name" autocomplete="off" maxlength="20" placeholder="김동아" spellcheck="false" value="${esc(G.name)}"></label>
       </div>
-      <label class="field"><span>입장 코드 <small>TV 화면에 크게 보여요 · 5분마다 바뀌어요</small></span><input class="input big num" name="code" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="0000" spellcheck="false" required></label>
       <p class="note">${icon("shield")}<span>학번과 이름은 화면에 공개되지 않고, 랭킹·한줄평에는 닉네임만 보여요. <b>동아리 개발자</b>는 학번_이름과 개발자 표시가 함께 보여요.</span></p>
       <p class="err" role="alert" ${G.err ? "" : "hidden"}>${esc(G.err)}</p>
       <button class="btn primary big" type="submit">${icon("play")}<span>입장하기</span></button>
@@ -360,24 +360,23 @@ function gateView() {
     <div class="gate-foot"><button type="button" class="linkbtn" data-browse>구경만 할게요</button><button type="button" class="linkbtn" data-act="login">개발자 로그인</button></div>
   </form></main>`;
   const f = $("form", app), err = $(".err", f);
-  const first = G.bad === "code" ? f.code : G.sn ? (G.name || /^0/.test(G.sn) ? f.code : f.name) : f.sn;
+  const first = G.sn ? f.name : f.sn;
   if (G.bad) f[G.bad].classList.add("bad");
   setTimeout(() => { if (!coarse() || G.err) first.focus(); }, 50);
   f.addEventListener("input", (e) => { if (e.target.name === "sn") G.sn = e.target.value; if (e.target.name === "name") G.name = e.target.value; e.target.classList.remove("bad"); });
   $("[data-browse]", f).addEventListener("click", () => { sessionStorage.setItem("ks-browse", "1"); lastRoute = ""; route(); });
   f.addEventListener("submit", async (e) => {
     e.preventDefault(); err.hidden = true;
-    const sn = f.sn.value.trim(), guest0 = /^0/.test(sn), name = guest0 ? teacherName(f.name.value) : f.name.value.trim(), code = f.code.value.trim(), guest = /^0/.test(sn);
+    const sn = f.sn.value.trim(), guest0 = /^0/.test(sn), name = guest0 ? teacherName(f.name.value) : f.name.value.trim(), guest = /^0/.test(sn);
     const bad = (m, el) => { err.textContent = m; err.hidden = false; G.err = m; G.bad = el ? el.name : ""; $$(".input", f).forEach((x) => x.classList.toggle("bad", x === el)); if (el) { el.focus(); el.select && el.select(); } };
     if (!/^\d{5}$/.test(sn)) return bad("학번 5자리를 숫자로 넣어 주세요. (예: 10203)", f.sn);
     if (!guest && !/^[1-3]\d{4}$/.test(sn)) return bad("학번을 다시 확인해 주세요.", f.sn);
     if (!name) return bad(guest ? "선생님 성함을 두 글자 이상 넣어 주세요. (번호가 모두 같아서 성함으로 구분해요)" : "이름을 넣어 주세요.", f.name);
-    if (!code) return bad("입장 코드를 넣어 주세요.", f.code);
     const btn = $("button[type=submit]", f); busy(btn, true, "입장하는 중…");
     S.entering = true;
     try {
       await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
-      await api.enter({ sn, name, code, guest });
+      await api.enter({ sn, name, guest });
       sessionStorage.setItem("ks-entered", auth.currentUser.uid);
       sessionStorage.setItem("ks-who", await whoKey(guest ? "guest" : sn, name));
       sessionStorage.setItem("ks-me", guest ? "선생님" + (name ? " " + name : "") : sn + " " + name);
@@ -395,10 +394,10 @@ function gateView() {
       try { await api.signOut(); } catch (_) {}
       S.user = null; S.role = { kind: "visitor" }; S.entering = false;
       const denied = ex && ex.code === "permission-denied";
-      G.sn = sn; G.name = name; G.bad = guest ? "sn" : "code";
-      G.err = !denied ? "입장하지 못했어요. 인터넷 연결을 확인해 주세요." : guest ? "선생님 번호가 맞지 않아요. 안내하는 부원에게 번호를 다시 확인해 주세요." : "입장 코드가 맞지 않아요. 코드가 방금 바뀌었을 수 있어요. TV 화면의 새 코드를 넣어 주세요.";
-      // 로그아웃하면서 입장 화면이 다시 그려질 수 있다: 학번·이름은 그대로 두고 코드 칸만 비운다
-      if (document.contains(f)) { busy(btn, false); f.code.value = ""; bad(G.err, guest ? f.sn : f.code); } else gateView();
+      G.sn = sn; G.name = name; G.bad = "sn";
+      G.err = !denied ? "입장하지 못했어요. 인터넷 연결을 확인해 주세요." : guest ? "선생님 번호가 맞지 않아요. 안내하는 부원에게 번호를 다시 확인해 주세요." : "입장하지 못했어요. 한 번 더 눌러 보고, 계속 안 되면 옆에 있는 부원을 불러 주세요.";
+      // 로그아웃하면서 입장 화면이 다시 그려질 수 있다: 학번·이름은 그대로 둔다
+      if (document.contains(f)) { busy(btn, false); bad(G.err, f.sn); } else gateView();
     }
   });
 }
@@ -848,7 +847,7 @@ let guideEnd = null;
 const guideOk = () => mode() === "all" || signedDev() || (mode() === "lab" && !browseOnly());
 function dropGuide() { if (guideEnd) guideEnd(true); }
 function showGuide(force) {
-  if (guideEnd || !guideOk() || (!force && (parse().a !== "" || sessionStorage.getItem("ks-guide")))) return false;
+  if (guideEnd || !guideOk() || (!force && isAdmin()) || (!force && (parse().a !== "" || sessionStorage.getItem("ks-guide")))) return false;
   const lab = mode() === "lab" && entered();
   const pics = shuffle(games().filter((g) => !g.isTest).map((g) => safeImg(g.icon)).filter(Boolean)).slice(0, 3);
   const steps = [
@@ -1143,7 +1142,7 @@ async function tryPlay(g, gid, btn) {
   if (m === "dev" && !isDev() && !isAdmin()) { await confirmBox("지금은 플레이할 수 없어요", esc((S.cfg && S.cfg.lockMessage) || "발표회 날 컴퓨터실에 와서 플레이해 주세요!"), { ok: "알겠어요", cancel: "" }); return; }
   if (m === "lab" && !labOk()) {
     if (isDev()) {
-      if (await confirmBox("발표회 날에는 입장해서 플레이해요", "개발자도 다른 학생처럼 컴퓨터실 입장 화면에서 학번·이름·입장 코드를 넣으면 플레이할 수 있어요.", { ok: "로그아웃하고 입장하기", cancel: "닫기" })) { await api.signOut(); sessionStorage.removeItem("ks-browse"); lastRoute = ""; history.replaceState(null, "", "#/"); }
+      if (await confirmBox("발표회 날에는 입장해서 플레이해요", "개발자도 다른 학생처럼 컴퓨터실 입장 화면에서 학번·이름을 넣으면 플레이할 수 있어요.", { ok: "로그아웃하고 입장하기", cancel: "닫기" })) { await api.signOut(); sessionStorage.removeItem("ks-browse"); lastRoute = ""; history.replaceState(null, "", "#/"); }
       return;
     }
     await confirmBox("발표회 당일 입장은 컴퓨터실에서만 가능해요", "컴퓨터실에서 입장해 주세요. 지금은 게임 소개와 별점, 한줄평을 구경할 수 있어요.", { ok: "구경 계속하기", cancel: "" });
