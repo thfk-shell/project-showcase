@@ -2482,3 +2482,6 @@ img, video, iframe { max-width: 100%; }
 }
 @media (max-width: 760px) and (max-height: 600px) { .gd-art { height: 58px; } .gd-steps, .gd-steps.n4 { gap: 8px; } .gd-over h2 { font-size: 22px; } .gd-over .btn { min-height: 44px; padding-block: 8px; } }
 @media (prefers-reduced-motion: reduce) { .gd-over, .gd-steps li { animation: none; } }
+.visit-big { margin: 6px 0 10px; color: var(--ink-2); }
+.visit-big b { font-size: 44px; line-height: 1.1; color: var(--ink); }
+.visit-big span { margin-left: 8px; }

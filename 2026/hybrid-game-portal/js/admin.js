@@ -765,8 +765,8 @@ async function reviews(box) {
     if (!(await confirmBox("작성자를 확인할까요?", "학번·이름은 심한 말을 쓴 경우처럼 특별한 경우에만 확인하고, 선생님 외에는 알리지 않아요.", { ok: "확인하기" }))) return;
     const r = list.find((x) => x.id === w.dataset.who);
     try {
-      const s = await db.doc("portal_sessions/" + r.uid).get();
-      const msg = s.exists ? `${s.data().guest ? "게스트(선생님)" : "학번 " + s.data().sn} · ${s.data().name || "(이름 없음)"}` : "입장 기록이 없어요 ('모두' 모드에서 쓴 한줄평이거나 학번·이름이 삭제됐어요).";
+      const s = await whoAt(r.uid, r.at);
+      const msg = s ? `${s.guest ? "게스트(선생님)" : "학번 " + s.sn} · ${s.name || "(이름 없음)"}` : "입장 기록이 없어요 ('모두' 모드에서 쓴 한줄평이거나 학번·이름이 삭제됐어요).";
       await confirmBox("작성자", esc(msg), { ok: "닫기", cancel: "" });
     } catch (err) { toast("확인하지 못했어요", true); }
   });
@@ -910,7 +910,7 @@ async function live(box) {
           const top = rankList(await ops.runs(g.id, rule, 100), rule, 10);
           for (const x of top) {
             let sn = "", name = "", guest = "";
-            try { const p = await db.doc("portal_plays/" + x.id).get(); const u = p.exists && p.data().uid; if (u) { const s2 = await db.doc("portal_sessions/" + u).get(); if (s2.exists) { const v = s2.data(); sn = v.sn; name = v.name; guest = v.guest ? "예" : ""; } } } catch (_) {}
+            try { const p = await db.doc("portal_plays/" + x.id).get(); const u = p.exists && p.data().uid; if (u) { const v = await whoAt(u, p.data().at); if (v) { sn = v.sn; name = v.name; guest = v.guest ? "예" : ""; } } } catch (_) {}
             const rw = rew[x.id];
             rows.push([g.title, x.rank, runText(x, rule), x.score, x.score2 == null ? "" : x.score2, x.nick || "익명", sn, name, guest, x.seat || "", when(x.at), rw ? (rw.given ? "지급 완료" : "대기") : ""]);
           }
@@ -931,6 +931,44 @@ async function wipe(col) {
     const b = db.batch(); qs.docs.forEach((d) => b.delete(d.ref)); await b.commit();
   }
 }
+/* 20차부터 한 컴퓨터가 익명 계정 하나를 이어 쓴다: 입장 기록(portal_sessions, 계정마다 첫 사람) + 그 뒤 방문(portal_inbox.visits)을 합친다.
+   visits의 시간은 그 컴퓨터 시계라서, 첫 방문과 서버 시간의 차이만큼 맞춘다 */
+export function visitLog(sess, inbox) {
+  const ms = (x) => (x && x.toMillis ? x.toMillis() : 0), T = (n) => ({ toMillis: () => n, toDate: () => new Date(n) });
+  const S1 = Object.fromEntries(sess.map((x) => [x.id, x])), out = [], has = new Set();
+  inbox.forEach((d) => {
+    const vs = (Array.isArray(d.visits) ? d.visits : []).slice().sort((a, b) => ms(a.at) - ms(b.at)); if (!vs.length) return;
+    const s0 = S1[d.id], v0 = vs[0], gap = s0 ? ms(s0.at) - ms(v0.at) : 0;
+    const same = s0 && s0.sn === v0.sn && s0.name === v0.name && Math.abs(gap) < 10 * 60e3;
+    if (same) has.add(d.id);
+    vs.forEach((v, i) => out.push({ sn: v.sn, name: v.name, guest: !!v.guest, uid: d.id, id: d.id + "#" + i, at: T(ms(v.at) + (same ? gap : 0)) }));
+  });
+  sess.forEach((x) => { if (!has.has(x.id)) out.push({ ...x, uid: x.id, id: x.id + "#s" }); });
+  return out.sort((a, b) => ms(a.at) - ms(b.at));
+}
+/* 그 시각에 그 컴퓨터를 쓰던 사람 (플레이·별점의 주인 찾기) */
+export function whoFinder(log) {
+  const by = {}; log.forEach((v) => (by[v.uid] = by[v.uid] || []).push(v));
+  return (uid, at) => { const a = by[uid]; if (!a) return null; const t = at && at.toMillis ? at.toMillis() : Infinity; let w = a[0]; a.forEach((v) => { if (v.at && v.at.toMillis && v.at.toMillis() <= t) w = v; }); return w; };
+}
+async function whoAt(uid, at) {
+  const [a, b] = await Promise.all([db.doc("portal_sessions/" + uid).get(), db.doc("portal_inbox/" + uid).get()]);
+  return whoFinder(visitLog(a.exists ? [{ id: uid, ...a.data() }] : [], b.exists ? [{ id: uid, ...b.data() }] : []))(uid, at);
+}
+async function wipeVisits() { // 학번·이름이 든 방문 기록만 지운다 (개발자 알림 읽음 표시는 그대로)
+  const ds = (await db.collection("portal_inbox").get()).docs.filter((d) => d.data().visits);
+  for (let i = 0; i < ds.length; i += 300) { const b = db.batch(); ds.slice(i, i + 300).forEach((d) => b.update(d.ref, { visits: DEL() })); await b.commit(); }
+}
+/* 날짜별 온 사람 수: 부원은 따로 센다 */
+export function visitDays(log, devs) {
+  const m = {};
+  log.forEach((v) => {
+    if (!v.at || !v.at.toDate) return;
+    const k = toKstInput(v.at.toDate()).slice(0, 10), o = m[k] || (m[k] = { day: k, st: new Set(), tc: new Set(), dv: new Set(), n: 0 });
+    if (v.guest) { o.tc.add(teacherName(v.name) || v.name || "-"); o.n++; } else if (devs.has(v.sn)) o.dv.add(v.sn); else { o.st.add(v.sn); o.n++; }
+  });
+  return Object.values(m).sort((a, b) => (a.day < b.day ? 1 : -1)).map((o) => ({ day: o.day, students: o.st.size, teachers: o.tc.size, devs: o.dv.size, people: o.st.size + o.tc.size, visits: o.n }));
+}
 /* 입장 기록 집계: 학생은 학번, 선생님은 성함(띄어쓰기·'선생님' 빼고)으로 한 사람. 방문 = 입장한 횟수 */
 export function visitStats(sess, plays) {
   const t = (x) => (x && x.toMillis ? x.toMillis() : 0), np = {}, by = new Map();
@@ -950,14 +988,18 @@ async function data(box) {
       <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:4px"><li>평가용 별점: 컴퓨터실 입장 기록이 있는 학생만, 한 사람당 게임 하나에 마지막 한 표, 자기 게임에 준 별점과 게스트(선생님) 별점은 뺀 값</li><li>테스트 게임은 '테스트' 열로 표시돼요</li></ul>
       <div class="row-acts"><button class="btn primary" data-x="eval">${icon("download")}게임별 평가 데이터 (CSV)</button><button class="btn" data-x="rev">${icon("download")}한줄평 목록 (CSV)</button><button class="btn ghost" data-x="who">${icon("shield")}한줄평 + 작성자 학번·이름</button></div></div>
     <div class="card panel"><h2>${icon("users")}입장 기록 (몇 명이 몇 번 왔나)</h2><p>발표회 날 입장 화면으로 들어온 기록이에요. 학생은 <b>학번</b>, 선생님은 번호가 모두 같아서 <b>성함</b>으로 한 사람씩 세요.</p>
-      <div data-visit><button class="btn" data-x="visit">${icon("eye")}지금 집계 보기</button></div>
+      <div data-visit><button class="btn" data-x="visit">${icon("eye")}몇 명 왔는지 보기</button></div>
       <div class="row-acts" style="margin-top:12px"><button class="btn primary" data-x="vsum">${icon("download")}사람별 방문 횟수 (CSV)</button><button class="btn ghost" data-x="vlog">${icon("download")}입장 순서대로 (CSV)</button></div></div>
     <div class="card panel"><h2>${icon("trash")}초기화</h2><p>테스트가 끝나면 기록을 지우고 본격적으로 시작해요. 되돌릴 수 없어요.</p>
       <div class="row-acts"><button class="btn danger" data-x="reset">${icon("refresh")}베타 기록 모두 초기화 (플레이·별점·한줄평·랭킹·학번)</button><button class="btn danger" data-x="ids">${icon("shield")}학번·이름만 삭제</button></div></div>`;
+  const visitData = async () => {
+    const [sess, plays, inbox, d1, d2] = await Promise.all([getAll("portal_sessions"), getAll("portal_plays"), getAll("portal_inbox"), getAll("portal_devs"), getAll("idmap")]);
+    return { log: visitLog(sess, inbox), plays, devs: new Set(d1.concat(d2).map((d) => d.id)) };
+  };
   const counts = async () => {
     try {
-      const [p, r, s] = await Promise.all([db.collection("portal_plays").get(), db.collection("portal_reviews").get(), db.collection("portal_sessions").get()]);
-      $("[data-counts]", box).innerHTML = `<span class="chip">플레이 ${nf.format(p.size)}판</span><span class="chip">한줄평 ${nf.format(r.size)}개</span><span class="chip">입장 ${nf.format(s.size)}번</span>`;
+      const [p, r, s, ib] = await Promise.all([db.collection("portal_plays").get(), db.collection("portal_reviews").get(), getAll("portal_sessions"), getAll("portal_inbox")]);
+      $("[data-counts]", box).innerHTML = `<span class="chip">플레이 ${nf.format(p.size)}판</span><span class="chip">한줄평 ${nf.format(r.size)}개</span><span class="chip">입장 ${nf.format(visitLog(s, ib).length)}번</span>`;
     } catch (e) { $("[data-counts]", box).innerHTML = `<span class="chip">개수를 불러오지 못했어요</span>`; }
   };
   counts();
@@ -968,15 +1010,15 @@ async function data(box) {
       if (x === "eval" || x === "rev" || x === "who") {
         if (x === "who" && !(await confirmBox("학번·이름이 들어간 파일이에요", "특별한 경우에만 내려받고, 선생님께만 전달해 주세요. 파일은 사용 후 지워 주세요.", { ok: "내려받기" }))) return;
         busy(b, true, "모으는 중…");
-        const [gs, plays, revs, sess, statsDoc] = await Promise.all([getAll("portal_games"), getAll("portal_plays"), getAll("portal_reviews"), getAll("portal_sessions"), db.doc("portal/stats").get()]);
-        const S2 = Object.fromEntries(sess.map((s) => [s.id, s])), stats = statsDoc.exists ? statsDoc.data() : {}, G = Object.fromEntries(gs.map((g) => [g.id, g]));
+        const [gs, plays, revs, sess, statsDoc, inbox] = await Promise.all([getAll("portal_games"), getAll("portal_plays"), getAll("portal_reviews"), getAll("portal_sessions"), db.doc("portal/stats").get(), getAll("portal_inbox")]);
+        const W = whoFinder(visitLog(sess, inbox)), stats = statsDoc.exists ? statsDoc.data() : {}, G = Object.fromEntries(gs.map((g) => [g.id, g]));
         if (x === "eval") {
           const rows = [["게임", "개발자 표시 이름", "개발자 학번", "테스트", "공개 상태", "플레이 판 수(기록)", "플레이한 사람 수", "별점 평균(전체)", "별점 수(전체)", "평가용 별점 평균", "평가용 별점 수", "한줄평(글 있음) 수", "최고 기록", "최고 기록 닉네임"]];
           gs.forEach((g) => {
             const ps = plays.filter((p) => p.gid === g.id), rs = revs.filter((r) => r.gid === g.id);
-            const people = new Set(ps.map((p) => (S2[p.uid] ? "sn:" + S2[p.uid].sn : "uid:" + p.uid)));
+            const people = new Set(ps.map((p) => { const w = W(p.uid, p.at); return w ? "sn:" + w.sn + (w.guest ? w.name : "") : "uid:" + p.uid; }));
             const evalBy = {};
-            rs.forEach((r) => { const s = S2[r.uid]; if (!s || s.guest || s.sn === g.devSn) return; const t = (r.at && r.at.toMillis && r.at.toMillis()) || 0; if (!evalBy[s.sn] || evalBy[s.sn].t < t) evalBy[s.sn] = { t, stars: r.stars }; });
+            rs.forEach((r) => { const s = W(r.uid, r.at); if (!s || s.guest || s.sn === g.devSn) return; const t = (r.at && r.at.toMillis && r.at.toMillis()) || 0; if (!evalBy[s.sn] || evalBy[s.sn].t < t) evalBy[s.sn] = { t, stars: r.stars }; });
             const ev = Object.values(evalBy), all = rs.map((r) => r.stars), mean = (a) => (a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(2) : "");
             const st = stats[g.id] || {};
             rows.push([g.title, g.devName, g.devSn, g.isTest ? "테스트" : "", g.status, ps.length, people.size, mean(all), all.length, mean(ev.map((v) => v.stars)), ev.length, rs.filter((r) => r.text).length, st.best == null ? "" : st.best, st.bestNick || ""]);
@@ -986,7 +1028,7 @@ async function data(box) {
           const head = ["게임", "별점", "한줄평", "태그", "닉네임", "숨김", "작성 시간"].concat(x === "who" ? ["학번", "이름", "게스트"] : []);
           const rows = [head].concat(revs.sort((a, b) => ((a.at && a.at.toMillis()) || 0) - ((b.at && b.at.toMillis()) || 0)).map((r) => {
             const base = [(G[r.gid] || {}).title || r.gid, r.stars, r.text, (r.tags || []).map((t) => TAG[t] || t).join(", "), r.nick || "익명", r.hidden ? "숨김" : "", when(r.at)];
-            if (x !== "who") return base; const s = S2[r.uid]; return base.concat(s ? [s.sn, s.name, s.guest ? "예" : ""] : ["", "", ""]);
+            if (x !== "who") return base; const s = W(r.uid, r.at); return base.concat(s ? [s.sn, s.name, s.guest ? "예" : ""] : ["", "", ""]);
           }));
           downloadCSV(`게임포털_한줄평${x === "who" ? "_작성자포함" : ""}_${stamp()}.csv`, rows);
         }
@@ -995,17 +1037,16 @@ async function data(box) {
       if (x === "visit" || x === "vsum" || x === "vlog") {
         if (x !== "visit" && !(await confirmBox("학번·이름이 들어간 파일이에요", "선생님께만 전달하고, 사용 후 지워 주세요.", { ok: "내려받기" }))) return;
         busy(b, true, "모으는 중…");
-        const [sess, plays] = await Promise.all([getAll("portal_sessions"), getAll("portal_plays")]);
-        const V = visitStats(sess, plays); busy(b, false);
-        if (x === "vsum") { downloadCSV(`게임포털_방문횟수_${stamp()}.csv`, [["구분", "학번", "이름", "방문 횟수", "플레이한 판 수", "첫 입장", "마지막 입장"]].concat(V.people.map((p) => [p.guest ? "선생님" : "학생", p.guest ? "" : p.sn, p.name, p.visits, p.plays, when(p.first), when(p.last)]))); toast("내려받았어요"); }
-        else if (x === "vlog") { downloadCSV(`게임포털_입장기록_${stamp()}.csv`, [["순서", "입장 시간", "구분", "학번", "이름", "플레이한 판 수"]].concat(V.log.map((s, i) => [i + 1, when(s.at), s.guest ? "선생님" : "학생", s.guest ? "" : s.sn, s.guest ? teacherName(s.name) || s.name : s.name, s.n]))); toast("내려받았어요"); }
+        const { log, plays, devs } = await visitData();
+        const W = whoFinder(log), V = visitStats(log, plays.map((p) => { const w = W(p.uid, p.at); return { uid: w ? w.id : "" }; })); busy(b, false);
+        if (x === "vsum") { downloadCSV(`게임포털_방문횟수_${stamp()}.csv`, [["구분", "학번", "이름", "방문 횟수", "플레이한 판 수", "첫 입장", "마지막 입장"]].concat(V.people.map((p) => [p.guest ? "선생님" : devs.has(p.sn) ? "부원" : "학생", p.guest ? "" : p.sn, p.name, p.visits, p.plays, when(p.first), when(p.last)]))); toast("내려받았어요"); }
+        else if (x === "vlog") { downloadCSV(`게임포털_입장기록_${stamp()}.csv`, [["순서", "입장 시간", "구분", "학번", "이름", "플레이한 판 수"]].concat(V.log.map((s, i) => [i + 1, when(s.at), s.guest ? "선생님" : devs.has(s.sn) ? "부원" : "학생", s.guest ? "" : s.sn, s.guest ? teacherName(s.name) || s.name : s.name, s.n]))); toast("내려받았어요"); }
         else {
-          const st = V.people.filter((p) => !p.guest), tc = V.people.filter((p) => p.guest), sum = (a) => a.reduce((n, p) => n + p.visits, 0);
-          const dist = (a) => { const m = {}; a.forEach((p) => { m[p.visits] = (m[p.visits] || 0) + 1; }); return Object.keys(m).map(Number).sort((q, w) => q - w).map((k) => `<span class="chip">${k}번 온 사람 ${m[k]}명</span>`).join("") || `<span class="chip">아직 없어요</span>`; };
-          $("[data-visit]", box).innerHTML = `<div class="status-line"><span class="chip">모두 <b>${nf.format(V.people.length)}명</b> · 입장 ${nf.format(sess.length)}번</span></div>
-            <p style="margin:10px 0 4px"><b>학생 ${st.length}명</b> · 입장 ${sum(st)}번</p><div class="status-line">${dist(st)}</div>
-            <p style="margin:10px 0 4px"><b>선생님 ${tc.length}명</b> · 입장 ${sum(tc)}번</p><div class="status-line">${dist(tc)}</div>
-            <button class="btn sm" data-x="visit" style="margin-top:12px">${icon("refresh")}다시 세기</button>`;
+          const days = visitDays(log, devs), top = days[0], dn = (d) => `${+d.slice(5, 7)}월 ${+d.slice(8, 10)}일`, today = toKstInput(new Date()).slice(0, 10);
+          $("[data-visit]", box).innerHTML = (top ? `<p class="visit-big"><b class="num">${nf.format(top.people)}</b>명 <span>${top.day === today ? "오늘" : dn(top.day)} 온 사람 (부원 빼고)</span></p>
+            <div class="status-line"><span class="chip">학생 ${nf.format(top.students)}명</span><span class="chip">선생님 ${nf.format(top.teachers)}명</span><span class="chip">입장 ${nf.format(top.visits)}번</span><span class="chip">부원 ${nf.format(top.devs)}명 (따로 셈)</span></div>
+            ${days.length > 1 ? `<p style="margin:12px 0 4px"><b>다른 날</b></p><div class="status-line">${days.slice(1, 15).map((d) => `<span class="chip">${dn(d.day)} ${nf.format(d.people)}명</span>`).join("")}</div>` : ""}` : `<div class="status-line"><span class="chip">아직 입장 기록이 없어요</span></div>`)
+            + `<button class="btn sm" data-x="visit" style="margin-top:12px">${icon("refresh")}다시 세기</button>`;
         }
         return;
       }
@@ -1013,14 +1054,14 @@ async function data(box) {
         if (!(await confirmBox("모든 기록을 초기화할까요?", "플레이 기록, 플레이 수, 별점, 짧은 평가, 한줄평과 답글, 최고 기록, 랭킹 기록, 학번·이름이 모두 지워져요. 게임과 개발자 프로필은 그대로 남아요. 공개 베타를 시작하기 전, 발표회 전날에 한 번씩 눌러요.", { ok: "초기화", danger: true }))) return;
         if (!(await confirmBox("정말 초기화할까요?", "되돌릴 수 없어요. 평가 데이터를 먼저 내려받았는지 확인해 주세요.", { ok: "네, 모두 지울게요", danger: true }))) return;
         busy(b, true, "지우는 중…");
-        await wipe("portal_reviews"); await wipe("portal_plays"); await wipe("portal_sessions"); await wipe("portal_counts");
+        await wipe("portal_reviews"); await wipe("portal_plays"); await wipe("portal_sessions"); await wipeVisits(); await wipe("portal_counts");
         await db.doc("portal/stats").set({});
         try { await wipeRanks(); } catch (e) { /* 3차 보안 규칙 게시 전에는 랭킹 칸이 없다 */ }
         busy(b, false); toast("초기화했어요"); C.S.stats = {}; counts();
       }
       if (x === "ids") {
         if (!(await confirmBox("학번·이름만 지울까요?", "별점과 한줄평은 남지만, 누가 썼는지는 더 이상 확인할 수 없어요. 평가용 별점도 다시 계산할 수 없어요.", { ok: "학번·이름 삭제", danger: true }))) return;
-        busy(b, true, "지우는 중…"); await wipe("portal_sessions"); busy(b, false); toast("학번·이름을 지웠어요"); counts();
+        busy(b, true, "지우는 중…"); await wipe("portal_sessions"); await wipeVisits(); busy(b, false); toast("학번·이름을 지웠어요"); counts();
       }
     } catch (err) { busy(b, false); toast("처리하지 못했어요 (" + ((err && err.code) || "오류") + ")", true); }
   });
