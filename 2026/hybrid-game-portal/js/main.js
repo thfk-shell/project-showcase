@@ -375,7 +375,7 @@ function gateView() {
     const btn = $("button[type=submit]", f); busy(btn, true, "입장하는 중…");
     S.entering = true;
     try {
-      await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
+      await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL); // 창을 닫았다 열어도 같은 계정을 쓰게
       await api.enter({ sn, name, guest });
       sessionStorage.setItem("ks-entered", auth.currentUser.uid);
       sessionStorage.setItem("ks-who", await whoKey(guest ? "guest" : sn, name));
@@ -391,11 +391,10 @@ function gateView() {
       await portalIntro();
       lastRoute = ""; history.replaceState(null, "", "#/"); route();
     } catch (ex) {
-      try { await api.signOut(); } catch (_) {}
-      S.user = null; S.role = { kind: "visitor" }; S.entering = false;
-      const denied = ex && ex.code === "permission-denied";
+      S.user = null; S.role = { kind: "visitor" }; S.entering = false; // 계정은 남겨 두고 다음 시도에 이어서 쓴다
+      const busyNow = ex && /too-many-requests|quota/.test(ex.code || ""), denied = ex && ex.code === "permission-denied";
       G.sn = sn; G.name = name; G.bad = "sn";
-      G.err = !denied ? "입장하지 못했어요. 인터넷 연결을 확인해 주세요." : guest ? "선생님 번호가 맞지 않아요. 안내하는 부원에게 번호를 다시 확인해 주세요." : "입장하지 못했어요. 한 번 더 눌러 보고, 계속 안 되면 옆에 있는 부원을 불러 주세요.";
+      G.err = busyNow ? "지금 한꺼번에 많이 들어와서 잠깐 막혔어요. 1분 뒤에 입장하기를 다시 눌러 주세요." : !denied ? "입장하지 못했어요. 인터넷 연결을 확인해 주세요. (" + ((ex && ex.code) || "오류") + ")" : guest ? "선생님 번호가 맞지 않아요. 안내하는 부원에게 번호를 다시 확인해 주세요." : "입장하지 못했어요. 한 번 더 눌러 보고, 계속 안 되면 옆에 있는 부원을 불러 주세요.";
       // 로그아웃하면서 입장 화면이 다시 그려질 수 있다: 학번·이름은 그대로 둔다
       if (document.contains(f)) { busy(btn, false); bad(G.err, f.sn); } else gateView();
     }
@@ -407,7 +406,7 @@ async function endSession() {
   disarmIdle();
   S.lastDone = null; S.last = null; // 별점 화면이 남지 않게 (다음 사람이 이어서 평가하지 못하게)
   ["ks-entered", "ks-notice", "ks-guide", "ks-who", "ks-seat-on", "ks-me", "ks-snh", "ks-dev", DUE].forEach((k) => sessionStorage.removeItem(k));
-  try { await api.signOut(); } catch (e) {}
+  if (auth.currentUser && !auth.currentUser.isAnonymous) { try { await api.signOut(); } catch (e) {} } // 익명 계정은 다음 사람이 이어서 쓴다 (20차)
   S.user = null; S.role = { kind: "visitor" };
   dropGuide(); lastRoute = ""; location.hash = "#/"; route();
 }

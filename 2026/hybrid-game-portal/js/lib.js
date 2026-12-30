@@ -481,9 +481,23 @@ export const api = {
   },
   async ensureAnon() { if (!auth.currentUser) await auth.signInAnonymously(); return auth.currentUser.uid; },
   async enter({ sn, name, guest }) {
-    if (auth.currentUser) await auth.signOut();
-    const cred = await auth.signInAnonymously();
-    const put = (c) => d("portal_sessions/" + cred.user.uid).set({ sn, name, guest, code: c, at: TS() });
+    // 20차: 이 컴퓨터의 익명 계정을 다음 사람도 이어서 쓴다. 같은 인터넷에서 새 계정은 1시간에 100개쯤까지만 만들 수 있어서,
+    // 사람마다 새로 만들면 발표회 중에 입장이 막힌다. 누가 들어왔는지는 visits에 시간과 함께 적는다
+    if (auth.currentUser && !auth.currentUser.isAnonymous) await auth.signOut();
+    if (!auth.currentUser) {
+      for (let i = 0; ; i++) {
+        try { await auth.signInAnonymously(); break; }
+        catch (e) { if (i >= 3 || !(e && /too-many-requests|quota/.test(e.code || ""))) throw e; await new Promise((r) => setTimeout(r, 4000)); }
+      }
+    }
+    const uid = auth.currentUser.uid, mine = d("portal_sessions/" + uid);
+    const visit = () => d("portal_inbox/" + uid).set({ visits: firebase.firestore.FieldValue.arrayUnion({ sn, name, guest: !!guest, at: firebase.firestore.Timestamp.now() }) }, { merge: true }).catch(() => {});
+    let had = false; try { had = (await mine.get({ source: "server" })).exists; } catch (e) {}
+    if (had) { visit(); return; }
+    await api.enterNew({ sn, name, guest, mine }); visit();
+  },
+  async enterNew({ sn, name, guest, mine }) {
+    const put = (c) => mine.set({ sn, name, guest, code: c, at: TS() });
     // 18차: 입장 코드는 묻지 않는다. 서버 규칙이 아직 코드를 확인하니 지금 코드를 읽어서 대신 넣는다 (방금 바뀌었으면 한 번 더)
     const now = async () => { const s = await d("portal/live").get({ source: "server" }); return String(((s.exists && s.data().lab) || {}).code || ""); };
     if (!guest) { try { return await put(await now()); } catch (e) { if (!(e && e.code === "permission-denied")) throw e; await new Promise((r) => setTimeout(r, 1200)); return put(await now()); } }
