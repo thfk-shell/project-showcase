@@ -382,7 +382,7 @@ async function eraseGame(g) {
   await bt.commit();
 }
 async function review(box) {
-  box.innerHTML = `<div data-selfpub></div><div class="card panel"><h2>${icon("check")}검토 대기</h2><p>개발자가 검토를 요청한 게임이에요. <b>직접 플레이해 보기</b>로 점수가 잘 들어오는지 확인한 뒤 공개해요. 고칠 점이 있으면 메모를 적어 <b>보완 요청</b>을 보내요. 개발자가 보낸 <b>삭제 요청</b>도 여기서 승인해야 지워져요. 개발자 스튜디오에 메모가 그대로 보이고, 고친 뒤 다시 검토 요청을 할 수 있어요.</p><ul class="list" data-l><li class="item skel" style="height:86px"></li></ul></div>`;
+  box.innerHTML = `<div data-selfpub></div><div class="card panel"><h2>${icon("check")}검토 대기</h2><p>개발자가 검토를 요청한 게임이에요. <b>직접 플레이해 보기</b>로 점수가 잘 들어오는지 확인한 뒤 공개해요. 고칠 점이 있으면 메모를 적어 <b>보완 요청</b>을 보내요. 개발자가 보낸 <b>삭제 요청</b>도 여기서 승인해야 지워져요. 개발자 스튜디오에 메모가 그대로 보이고, 고친 뒤 다시 검토 요청을 할 수 있어요.</p><div class="row-acts" data-allbar hidden style="margin-bottom:14px"><button class="btn primary" data-puball></button></div><ul class="list" data-l><li class="item skel" style="height:86px"></li></ul></div>`;
   selfPubList($("[data-selfpub]", box));
   let list;
   try { list = (await allGames()).filter((g) => g.status === "review").sort((a, b) => ((a.submittedAt && a.submittedAt.toMillis()) || 0) - ((b.submittedAt && b.submittedAt.toMillis()) || 0)); }
@@ -390,6 +390,22 @@ async function review(box) {
   const ul = $("[data-l]", box);
   if (!list.length) { ul.innerHTML = `<li class="note">${icon("check")}<span>검토할 게임이 없어요.</span></li>`; return; }
   ul.innerHTML = list.map((g) => gameItem(g, g.delReq ? `<button class="btn sm" data-keep="${esc(g.id)}">${icon("back")}안 지우기</button><button class="btn sm danger" data-erase="${esc(g.id)}">${icon("trash")}삭제 승인</button>` : `<button class="btn sm primary" data-open="${esc(g.id)}">${icon("eye")}검토하기</button>`)).join("");
+  // 17차: 검토 대기를 한 번에 공개 (삭제 요청은 빼고). 하나가 안 되어도 나머지는 계속한다
+  const wait = list.filter((g) => !g.delReq), allBtn = $("[data-puball]", box);
+  if (wait.length) { allBtn.innerHTML = `${icon("check")}<span>${wait.length}개 모두 공개하기</span>`; $("[data-allbar]", box).hidden = false; }
+  allBtn.addEventListener("click", async () => {
+    if (!(await confirmBox(`검토 대기 ${wait.length}개를 모두 공개할까요?`, wait.map((g) => `'${g.title}'`).join(", ") + " · 바로 홈 화면 목록에 올라가요. 삭제 요청은 처리하지 않아요.", { ok: "모두 공개하기" }))) return;
+    const bad = [];
+    for (let i = 0; i < wait.length; i++) {
+      busy(allBtn, true, `공개하는 중… ${i + 1}/${wait.length}`);
+      try { await publish(wait[i]); } catch (err) { bad.push(`${wait[i].title}: ${(err && err.code) || (err && err.message) || "오류"}`); }
+    }
+    busy(allBtn, false);
+    toast(bad.length ? `${wait.length - bad.length}개 공개, ${bad.length}개 실패` : `${wait.length}개를 모두 공개했어요`, !!bad.length);
+    try { await C.ctx.reload(); } catch (e) {}
+    await review(box); reviewCount();
+    if (bad.length) $("[data-allbar]", box).insertAdjacentHTML("afterend", `<p class="note danger">${icon("alert")}<span>공개하지 못한 게임 · ${esc(bad.join(" / "))}</span></p>`);
+  });
   // 16차: 개발자의 삭제 요청 승인 / 돌려보내기
   ul.addEventListener("click", async (e) => {
     const k = e.target.closest("[data-keep]"), x = e.target.closest("[data-erase]"), b = k || x; if (!b) return;
