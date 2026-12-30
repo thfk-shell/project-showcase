@@ -816,7 +816,7 @@ async function live(box) {
       <p>장난으로 남긴 기록은 지울 수 있어요. 지운 기록은 되돌릴 수 없어요. (닉네임 · 점수 · 자리 · 시간만 보여요)</p>
       ${gl.length ? `<div class="row-acts"><select class="input" data-rgame aria-label="게임 고르기" style="max-width:320px">${gl.map((g) => `<option value="${esc(g.id)}">${esc(g.title)}${g.isTest ? " (테스트)" : ""}</option>`).join("")}</select><button type="button" class="btn ghost" data-rclear>${icon("trash")}이 게임 랭킹 비우기</button></div>
       <ol class="rk-admin" data-rlist></ol>` : `<p class="empty-line">공개된 게임이 없어요</p>`}
-      <div class="row-acts" style="margin-top:14px"><button type="button" class="btn" data-rcsv>${icon("download")}게임별 랭킹 + 학번·이름 (CSV)</button><button type="button" class="btn danger" data-rwipe>${icon("trash")}랭킹 기록 모두 지우기</button></div>
+      <div class="row-acts" style="margin-top:14px"><button type="button" class="btn" data-rcsv>${icon("download")}게임별 랭킹 + 학번·이름 (CSV)</button><button type="button" class="btn danger" data-rdev>${icon("trash")}개발자 기록만 지우기</button><button type="button" class="btn danger" data-rwipe>${icon("trash")}랭킹 기록 모두 지우기</button></div>
       <p class="mini-hint">CSV는 발표회가 끝난 뒤 랭킹 선물을 줄 학생을 찾을 때 써요. 게임마다 한 사람당 최고 기록 하나로 10등까지 들어 있어요.</p></section>
     <details class="card panel guide"><summary>${icon("book")}발표회 날 쓰는 순서</summary>
       <ol>
@@ -870,6 +870,26 @@ async function live(box) {
       busy(clr, true, "지우는 중…");
       try { for (;;) { const qs = await ops.runsRef(sel.value).limit(400).get(); if (qs.empty) break; const b = db.batch(); qs.docs.forEach((d) => b.delete(d.ref)); await b.commit(); } toast("비웠어요"); } catch (err) { toast("지우지 못했어요", true); }
       busy(clr, false); drawRuns();
+    }
+    // 19차: 개발자 표시가 붙은 랭킹 기록만 골라 지운다 (관람객 기록 · 별점 · 플레이 기록은 그대로)
+    const rdev = e.target.closest("[data-rdev]");
+    if (rdev) {
+      busy(rdev, true, "찾는 중…");
+      try {
+        const refs = [], per = [];
+        const ids = await rankGameIds(), got = await Promise.all(ids.map((gid) => ops.runsRef(gid).where("dev", "==", true).get()));
+        for (const [i, gid] of ids.entries()) {
+          const qs = got[i];
+          if (!qs.empty) { qs.docs.forEach((d) => refs.push(d)); per.push(`${(C.S.catalog[gid] || {}).title || gid} ${qs.size}개`); }
+        }
+        busy(rdev, false);
+        if (!refs.length) return toast("지울 개발자 기록이 없어요");
+        if (!(await confirmBox(`개발자 랭킹 기록 ${refs.length}개를 지울까요?`, per.join(", ") + " · 관람객 랭킹과 별점·한줄평은 그대로예요. 되돌릴 수 없어요.", { ok: "개발자 기록 지우기", danger: true }))) return;
+        busy(rdev, true, "지우는 중…");
+        for (let i = 0; i < refs.length; i += 200) { const b = db.batch(); refs.slice(i, i + 200).forEach((d) => { b.delete(d.ref); b.delete(db.doc("portal_rewards/" + d.id)); }); await b.commit(); }
+        toast(`개발자 기록 ${refs.length}개를 지웠어요`); drawRuns();
+      } catch (err) { toast("지우지 못했어요 (" + ((err && err.code) || "오류") + ")", true); }
+      busy(rdev, false);
     }
     const wipeAll = e.target.closest("[data-rwipe]");
     if (wipeAll) {
