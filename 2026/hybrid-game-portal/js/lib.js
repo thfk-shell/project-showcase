@@ -1109,7 +1109,7 @@ export function mountGame(container, html, { onScore, onError, onSignal, rule } 
 
 /* ---------- CSV ---------- */
 export function downloadCSV(name, rows) {
-  const csv = "﻿" + rows.map((r) => r.map((v) => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(",")).join("\r\n");
+  const csv = "﻿" + rows.map((r) => r.map((v) => { let s = v == null ? "" : String(v); if (typeof v === "string" && /^[=+@\t\r-]/.test(s) && !/^-?[\d.,]+$/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(",")).join("\r\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }

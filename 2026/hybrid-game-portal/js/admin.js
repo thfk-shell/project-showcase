@@ -1,5 +1,6 @@
 /* 관리자: 홈(상태·단계·할 일·입장 코드) · 검토 · 게임 · 개발자 · 홍보판 · 한줄평 · 데이터 */
 import { mailKey, $, $$, esc, safeImg, icon, LIMITS, BUDGET, PLAY_TIME, DEFAULT_RULES, toKstInput, fromKstInput, avg, nf, when, scoreText, runText, catalogEntry, cardMedia, devHash, withVersion, verOf, verLog, VER_KIND, ruleShort, rankOffFor, scoreItem, toast, openDialog, confirmBox, copyText, busy, db, TS, DEL, media, shrinkUrl, scanHtml, mountGame, downloadCSV, ops, FEAT_DEFAULT, rankList, relTime, SEAT, mountLabCode, LAB_ROT, TAG, CONTROL, AUTO_PUB_END, REVIEW_END, autoPubOn, cleanName, teacherName, devTag } from "./lib.js";
+import { buildTables, xlsxBlob, saveBlob } from "./export.js";
 const SITE_URL = "https://thfk-shell.github.io/project-showcase/2026/hybrid-game-portal/";
 /* 관리자 홈 '화면 바로가기': 주소를 외우지 않고 각 화면으로 (관리자 계정은 운영 화면도 바로 열려요) */
 const JUMPS = [
@@ -983,7 +984,12 @@ export function visitStats(sess, plays) {
 }
 function stamp() { return toKstInput(new Date()).replace(/[-:]/g, "").replace("T", "_"); }
 async function data(box) {
-  box.innerHTML = `<div class="card panel"><h2>${icon("download")}평가 데이터 내보내기</h2><p>선생님께 드릴 게임별 숫자예요. 엑셀에서 바로 열려요. 계산된 점수가 아니라 원래 숫자를 드려요.</p>
+  const DT = ["요약", "게임별", "플레이 기록", "사람별", "사람별 게임 판 수", "학년 반별", "시간대별", "입장 순서", "별점 한줄평", "랭킹 기록"];
+  box.innerHTML = `<div class="card panel"><h2>${icon("download")}자세한 자료 모두 받기</h2><p>저장된 기록을 표 10장으로 정리해요. 엑셀 파일 하나에 시트 10장으로 들어 있어요. <b>학번·이름이 들어 있으니</b> 선생님께만 드려 주세요.</p>
+      <div class="field" style="max-width:320px"><label for="dt-day">기간</label><select class="input" id="dt-day" data-dtday><option value="">전체 기간 (베타 포함)</option><option value="2026-12-30">발표회 날만 (12월 30일)</option></select></div>
+      <div class="row-acts" style="margin-top:12px"><button class="btn primary big" data-x="all">${icon("download")}엑셀 파일 하나로 받기</button></div>
+      <p style="margin:16px 0 6px"><b>표 하나만 CSV로 받기</b></p><div class="row-acts">${DT.map((t, i) => `<button class="btn sm" data-x="t${i}">${t}</button>`).join("")}</div></div>
+    <div class="card panel"><h2>${icon("download")}평가 데이터 내보내기</h2><p>선생님께 드릴 게임별 숫자예요. 엑셀에서 바로 열려요. 계산된 점수가 아니라 원래 숫자를 드려요.</p>
       <div data-counts class="status-line"><span class="chip">불러오는 중…</span></div>
       <ul style="margin:0;padding-left:20px;color:var(--ink-2);display:grid;gap:4px"><li>평가용 별점: 컴퓨터실 입장 기록이 있는 학생만, 한 사람당 게임 하나에 마지막 한 표, 자기 게임에 준 별점과 게스트(선생님) 별점은 뺀 값</li><li>테스트 게임은 '테스트' 열로 표시돼요</li></ul>
       <div class="row-acts"><button class="btn primary" data-x="eval">${icon("download")}게임별 평가 데이터 (CSV)</button><button class="btn" data-x="rev">${icon("download")}한줄평 목록 (CSV)</button><button class="btn ghost" data-x="who">${icon("shield")}한줄평 + 작성자 학번·이름</button></div></div>
@@ -1007,6 +1013,17 @@ async function data(box) {
     const b = e.target.closest("[data-x]"); if (!b) return;
     const x = b.dataset.x;
     try {
+      if (x === "all" || /^t\d$/.test(x)) {
+        if (!(await confirmBox("학번·이름이 들어간 파일이에요", "선생님께만 전달하고, 사용 후 지워 주세요.", { ok: "내려받기" }))) return;
+        const only = $("[data-dtday]", box).value, label = only ? only.slice(5).replace("-", "") : "전체";
+        busy(b, true, "모으는 중…");
+        const [{ log, plays, devs }, games, revs] = await Promise.all([visitData(), getAll("portal_games"), getAll("portal_reviews")]);
+        const runs = Object.fromEntries(await Promise.all(games.map(async (g) => [g.id, x === "all" || x === "t9" ? (await ops.runsRef(g.id).get()).docs.map((d) => ({ id: d.id, ...d.data() })) : []])));
+        const T = buildTables({ games, plays, revs, runs, log, who: whoFinder(log), devs, only });
+        if (x === "all") saveBlob(`게임포털_자세한자료_${label}_${stamp()}.xlsx`, xlsxBlob(T));
+        else { const t = T[+x[1]]; downloadCSV(`게임포털_${t.name.replace(/^\d+ /, "").replace(/ /g, "")}_${label}_${stamp()}.csv`, t.rows); }
+        busy(b, false); toast("내려받았어요"); return;
+      }
       if (x === "eval" || x === "rev" || x === "who") {
         if (x === "who" && !(await confirmBox("학번·이름이 들어간 파일이에요", "특별한 경우에만 내려받고, 선생님께만 전달해 주세요. 파일은 사용 후 지워 주세요.", { ok: "내려받기" }))) return;
         busy(b, true, "모으는 중…");
