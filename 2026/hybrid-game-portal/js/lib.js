@@ -635,7 +635,7 @@ export const AUTO_PUB_END = Date.parse("2026-12-29T12:00:00+09:00"); // 12월 29
 // 15차: 마감 뒤에도 스튜디오는 열어 두고 '검토 요청'으로 받는다. 관리자가 따로 막는 시각을 정하지 않았으면(= 마감 시각 이전 값) 이때까지
 export const REVIEW_END = Date.parse("2027-03-01T00:00:00+09:00");
 export function autoPubOn(feat) { return !!(feat && feat.autoPub) && Date.now() < AUTO_PUB_END; }
-/* 19차: '모두에게 공개' 단계에서는 개발자가 게임을 고치거나 지우지(삭제 요청 포함) 못한다.
+/* 21차: '모두에게 공개' 단계에서는 개발자가 게임을 고치거나 지우지(삭제 요청 포함) 못한다.
    화면은 이 함수로 막고, 서버는 기존 규칙의 portal/config.devLockAt(이 시각이 지나면 개발자 게임 쓰기 막힘)으로 막는다.
    관리자가 단계를 '모두에게 공개'로 바꾸면 devLockAt을 그 순간으로, 다른 단계로 바꾸면 REVIEW_END로 되돌린다 */
 export const isOpenPhase = (cfg) => !!(cfg && cfg.siteOpen && cfg.playMode === "all" && cfg.phase === "open");

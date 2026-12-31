@@ -31,7 +31,7 @@ let lockFixed = false; // 저장 중에 두 번 보내지 않게 (끝나면 풀�
 function openReview() {
   const t = S.cfg && S.cfg.devLockAt && S.cfg.devLockAt.toMillis ? S.cfg.devLockAt.toMillis() : 0;
   if (lockFixed || !isAdmin()) return;
-  // 19차: 이 기능 전에 이미 '모두에게 공개'로 바꿔 둔 경우 → 관리자가 접속했을 때 개발자 잠금을 한 번 건다
+  // 21차: 이 기능 전에 이미 '모두에게 공개'로 바꿔 둔 경우 → 관리자가 접속했을 때 개발자 잠금을 한 번 건다
   if (isOpenPhase(S.cfg)) {
     if (t && t <= Date.now()) return;
     lockFixed = true;
@@ -117,7 +117,7 @@ async function syncStaleBeta() {
 api.watchConfig(async (cfg) => {
   const first = S.cfg === undefined;
   S.cfg = normCfg(cfg);
-  openReview(); // 19차: 설정이 바뀔 때마다 개발자 잠금이 단계와 맞는지 확인 (관리자일 때만)
+  openReview(); // 21차: 설정이 바뀔 때마다 개발자 잠금이 단계와 맞는지 확인 (관리자일 때만)
   if (S.featRaw) { S.feat = { ...FEAT_DEFAULT, ...S.featRaw, ...betaFeatOver() }; if (!Array.isArray(S.feat.rankOff)) S.feat.rankOff = []; }
   syncStaleBeta();
   if (cfg && (cfg.siteOpen || isAdmin()) && !S.loaded && S.authReady) { await loadPublic(); syncInbox(); }

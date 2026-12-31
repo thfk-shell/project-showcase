@@ -84,7 +84,7 @@ const presetLines = (f) => [
   f.rvHide ? "별점·한줄평 숨김(2교시쯤 공개)" : "별점·한줄평 보임", f.autoPub ? "바로 공개 (12/29 화요일 12시까지)" : "검토 후 공개",
   "개발자 계정 플레이 끔", "효과음 켬"
 ];
-/* 19차: '모두에게 공개'로 바꾸면 개발자 잠금 시각(devLockAt)을 지금으로 → 서버 규칙이 개발자의 게임 쓰기(고치기·삭제 요청)를 막는다.
+/* 21차: '모두에게 공개'로 바꾸면 개발자 잠금 시각(devLockAt)을 지금으로 → 서버 규칙이 개발자의 게임 쓰기(고치기·삭제 요청)를 막는다.
    다른 단계로 바꾸면 원래 값(REVIEW_END)으로 풀어 준다 */
 const lockFor = (k) => firebase.firestore.Timestamp.fromMillis(k === "open" ? Date.now() : REVIEW_END);
 const phaseOf = (c) => (!c.siteOpen ? "prep" : c.playMode === "lab" ? "day" : c.playMode === "all" ? (c.phase === "open" ? "open" : "beta") : "beta");

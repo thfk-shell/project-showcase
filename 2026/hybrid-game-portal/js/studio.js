@@ -29,7 +29,7 @@ export function render(app, ctx) {
   // 16차: 올리기·고치기는 언제나 열려 있다. 막는 곳은 '공개'와 '삭제'(관리자 승인)뿐
   // 12차: 개발자는 늘 학번_이름 (기획자 등록 이름 → 학교 구글 계정 이름)
   const myTag = isAdmin ? "관리자" : devTag(mySn, cleanName(S.role.name) || cleanName(S.user.displayName));
-  // 19차: '모두에게 공개' 단계에서는 개발자의 고치기·지우기(삭제 요청)를 막는다. 관리자는 그대로
+  // 21차: '모두에게 공개' 단계에서는 개발자의 고치기·지우기(삭제 요청)를 막는다. 관리자는 그대로
   const c = { S, isAdmin, mySn, uid, locked: !isAdmin && isOpenPhase(S.cfg), shell, ctx, myTag, named: isAdmin || /_/.test(myTag) };
   if (c.locked && r.b === "new") { location.replace("#/studio"); return; }
   // 스튜디오를 열어 둔 채 관리자가 단계를 바꾸면 잠금 상태를 바로 다시 그린다 (고치던 내용이 있으면 잠글 때만 다시 그림)
