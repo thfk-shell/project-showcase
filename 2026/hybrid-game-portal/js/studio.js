@@ -92,7 +92,6 @@ async function listView(c) {
     ${tabs("list", c)}
     <a class="me-card card" href="#/studio/profile">${avatarHtml(p ? p.avatar : c.uid, { size: 64 })}<div><span class="me-k">내 프로필</span><b class="dev-name">${esc(c.myTag)}</b><span>${esc((p && p.bio) || "프로필 그림과 닉네임을 정하면 게임 카드와 '만든 사람들'에 보여요.")}</span></div><span class="btn sm soft">${icon("edit")}${p ? "꾸미기" : "만들기"}</span></a>
     <p class="note ${c.locked ? "warn" : ""}">${icon(c.locked ? "alert" : "clock")}<span>${esc(lockText(c))}</span></p>
-    <p class="note">${icon("info")}<span><b>발표회 날(12월 30일)에는 개발자도 컴퓨터실 입장 화면에서 학번·이름·입장 코드를 넣고 들어가요.</b> 개발자 계정으로는 구경만 할 수 있고, 플레이 기록은 랭킹에 들어가지 않아요.</span></p>
     <div data-news></div>
     <h2 class="st-h">${icon("pad")}내 게임</h2>
     <ul class="dash" data-list><li class="dash-card card skel" style="height:180px"></li></ul>

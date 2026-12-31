@@ -36,14 +36,14 @@ function openReview() {
     if (t && t <= Date.now()) return;
     lockFixed = true;
     db.doc("portal/config").update({ devLockAt: firebase.firestore.Timestamp.fromMillis(Date.now()) })
-      .then(() => toast("'모두에게 공개' 기간이라 개발자의 게임 고치기·지우기를 잠갔어요")).finally(() => { lockFixed = false; });
+      .then(() => toast("'모두에게 공개' 기간이라 개발자의 게임 고치기·지우기를 잠갔어요")).catch(() => {}).finally(() => { lockFixed = false; });
     return;
   }
   // 다른 단계인데 잠금 시각이 지나 있으면(예전 마감 값, 또는 '모두에게 공개'에서 다른 길로 단계가 바뀐 경우) 다시 연다
   if (!t || t > Date.now()) return;
   lockFixed = true;
   db.doc("portal/config").update({ devLockAt: firebase.firestore.Timestamp.fromMillis(REVIEW_END) })
-    .then(() => toast("개발자들이 '검토 요청'으로 게임을 올릴 수 있게 열었어요")).finally(() => { lockFixed = false; });
+    .then(() => toast("개발자들이 '검토 요청'으로 게임을 올릴 수 있게 열었어요")).catch(() => {}).finally(() => { lockFixed = false; });
 }
 const signedDev = () => (isDev() || isAdmin()) && S.user && !S.user.isAnonymous;
 const mode = () => (S.cfg && S.cfg.playMode) || "dev";
