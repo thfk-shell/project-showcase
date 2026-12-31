@@ -5,7 +5,7 @@ import {
   initFirebase, api, auth, mountGame, when, relTime, starRow, avatarHtml, swap, revealOnScroll, countUp, ms, verOf, verLog, hasUpdates, VER_KIND,
   ops, FEAT_DEFAULT, whoKey, mySeat, rankList, rankRows, CONTROL, REVIEW_TAGS, TAG, hasBad, BAD_MSG, nickErr, stickySide,
   EMU, emuDevLogin, devTag, cleanName, teacherName, isDevTag, devBadge,
-  loadNews, newsLines, newsSeen, markNewsSeen, openNews, db, AUTO_PUB_END, REVIEW_END,
+  loadNews, newsLines, newsSeen, markNewsSeen, openNews, db, AUTO_PUB_END, REVIEW_END, isOpenPhase,
 } from "./lib.js";
 import { rankerCut, RANK_LEN } from "./cine.js";
 import { SFX } from "./sfx.js";
@@ -27,13 +27,23 @@ const browseOnly = () => sessionStorage.getItem("ks-browse") === "1";
 const isAdmin = () => S.role.kind === "admin";
 const isDev = () => S.role.kind === "dev";
 /* 15차: 예전 '수정 마감' 값(제출 마감 이전)이 남아 있으면 서버 규칙이 검토 요청까지 막는다 → 관리자가 접속했을 때 한 번 늦춘다 */
-let lockFixed = false;
+let lockFixed = false; // 저장 중에 두 번 보내지 않게 (끝나면 풀림. 조건이 맞춰지면 다시 보내지 않는다)
 function openReview() {
   const t = S.cfg && S.cfg.devLockAt && S.cfg.devLockAt.toMillis ? S.cfg.devLockAt.toMillis() : 0;
-  if (lockFixed || !isAdmin() || !t || t > AUTO_PUB_END) return;
+  if (lockFixed || !isAdmin()) return;
+  // 19차: 이 기능 전에 이미 '모두에게 공개'로 바꿔 둔 경우 → 관리자가 접속했을 때 개발자 잠금을 한 번 건다
+  if (isOpenPhase(S.cfg)) {
+    if (t && t <= Date.now()) return;
+    lockFixed = true;
+    db.doc("portal/config").update({ devLockAt: firebase.firestore.Timestamp.fromMillis(Date.now()) })
+      .then(() => toast("'모두에게 공개' 기간이라 개발자의 게임 고치기·지우기를 잠갔어요")).finally(() => { lockFixed = false; });
+    return;
+  }
+  // 다른 단계인데 잠금 시각이 지나 있으면(예전 마감 값, 또는 '모두에게 공개'에서 다른 길로 단계가 바뀐 경우) 다시 연다
+  if (!t || t > Date.now()) return;
   lockFixed = true;
   db.doc("portal/config").update({ devLockAt: firebase.firestore.Timestamp.fromMillis(REVIEW_END) })
-    .then(() => toast("개발자들이 '검토 요청'으로 게임을 올릴 수 있게 열었어요")).catch(() => { lockFixed = false; });
+    .then(() => toast("개발자들이 '검토 요청'으로 게임을 올릴 수 있게 열었어요")).finally(() => { lockFixed = false; });
 }
 const signedDev = () => (isDev() || isAdmin()) && S.user && !S.user.isAnonymous;
 const mode = () => (S.cfg && S.cfg.playMode) || "dev";
@@ -107,6 +117,7 @@ async function syncStaleBeta() {
 api.watchConfig(async (cfg) => {
   const first = S.cfg === undefined;
   S.cfg = normCfg(cfg);
+  openReview(); // 19차: 설정이 바뀔 때마다 개발자 잠금이 단계와 맞는지 확인 (관리자일 때만)
   if (S.featRaw) { S.feat = { ...FEAT_DEFAULT, ...S.featRaw, ...betaFeatOver() }; if (!Array.isArray(S.feat.rankOff)) S.feat.rankOff = []; }
   syncStaleBeta();
   if (cfg && (cfg.siteOpen || isAdmin()) && !S.loaded && S.authReady) { await loadPublic(); syncInbox(); }

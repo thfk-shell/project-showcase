@@ -76,7 +76,7 @@ const PHASES = [
   { k: "prep", n: 1, t: "준비 중", when: "공개 전", ic: "wrench", cfg: { siteOpen: false, playMode: "dev", phase: "prep" }, feat: { ...FEAT_BASE, rankOn: false, seatOn: false, rvHide: false, autoPub: false }, see: ["모두에게 '서버 점검 중' 화면이 보여요", "관리자만 들어올 수 있어요"] },
   { k: "beta", n: 2, t: "공개 베타", when: "지금 ~ 12월 29일", ic: "megaphone", cfg: { siteOpen: true, playMode: "all", phase: "beta" }, feat: { ...FEAT_BASE, rankOn: true, seatOn: false, rvHide: false, autoPub: true }, see: ["입장 화면 없이 누구나(다른 학교·외부인도) 플레이해요", "별점·짧은 평가·한줄평·랭킹 모두 열려 있어요"] },
   { k: "day", n: 3, t: "발표회 당일", when: "12월 30일", ic: "monitor", cfg: { siteOpen: true, playMode: "lab", phase: "day" }, feat: { ...FEAT_BASE, rankOn: true, seatOn: false, rvHide: false, autoPub: false }, see: ["학번·이름·입장 코드(5분마다 바뀜)로 입장해요", "별점을 남기면 다음 사람 차례"] },
-  { k: "open", n: 4, t: "모두에게 공개", when: "발표회 뒤", ic: "users", cfg: { siteOpen: true, playMode: "all", phase: "open" }, feat: { ...FEAT_BASE, rankOn: true, seatOn: false, rvHide: false, autoPub: false }, see: ["입장 없이 누구나 플레이해요", "모든 게임이 공개돼요"] }
+  { k: "open", n: 4, t: "모두에게 공개", when: "발표회 뒤", ic: "users", cfg: { siteOpen: true, playMode: "all", phase: "open" }, feat: { ...FEAT_BASE, rankOn: true, seatOn: false, rvHide: false, autoPub: false }, see: ["입장 없이 누구나 플레이해요", "모든 게임이 공개돼요", "개발자는 게임을 고치거나 지울 수 없어요"] }
 ];
 /* 단계마다 맞춰지는 스위치를 짧게 */
 const presetLines = (f) => [
@@ -84,6 +84,9 @@ const presetLines = (f) => [
   f.rvHide ? "별점·한줄평 숨김(2교시쯤 공개)" : "별점·한줄평 보임", f.autoPub ? "바로 공개 (12/29 화요일 12시까지)" : "검토 후 공개",
   "개발자 계정 플레이 끔", "효과음 켬"
 ];
+/* 19차: '모두에게 공개'로 바꾸면 개발자 잠금 시각(devLockAt)을 지금으로 → 서버 규칙이 개발자의 게임 쓰기(고치기·삭제 요청)를 막는다.
+   다른 단계로 바꾸면 원래 값(REVIEW_END)으로 풀어 준다 */
+const lockFor = (k) => firebase.firestore.Timestamp.fromMillis(k === "open" ? Date.now() : REVIEW_END);
 const phaseOf = (c) => (!c.siteOpen ? "prep" : c.playMode === "lab" ? "day" : c.playMode === "all" ? (c.phase === "open" ? "open" : "beta") : "beta");
 function recommendedPhase() { const d = toKstInput(new Date()).slice(0, 10); return d < "2026-12-30" ? "beta" : d === "2026-12-30" ? "day" : "open"; }
 function dday(dt) {
@@ -176,19 +179,20 @@ async function opsTab(box) {
   top.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-phase]"); if (!b) return;
     const P = PHASES.find((p) => p.k === b.dataset.phase), same = P.k === phaseOf(cur);
-    const warn = P.k === "prep" ? "방문자는 아무도 들어올 수 없게 돼요." : P.k === "day" ? "방문자는 입장 코드가 있어야 플레이할 수 있어요. 코드는 5분마다 저절로 바뀌니 메인 TV에 랭킹 전광판을 띄워 주세요." : P.k === "open" ? "누구나 입장 없이 플레이하고 별점을 남길 수 있어요." : P.k === "beta" ? "입장 화면 없이 누구나(다른 학교·외부인도) 플레이하고 별점·한줄평·랭킹을 남길 수 있어요." : "누구나 구경할 수 있고, 플레이는 개발자만 할 수 있어요.";
+    const warn = P.k === "prep" ? "방문자는 아무도 들어올 수 없게 돼요." : P.k === "day" ? "방문자는 입장 코드가 있어야 플레이할 수 있어요. 코드는 5분마다 저절로 바뀌니 메인 TV에 랭킹 전광판을 띄워 주세요." : P.k === "open" ? "누구나 입장 없이 플레이하고 별점을 남길 수 있어요. 개발자는 이제 게임을 고치거나 지울 수 없어요(삭제 요청도 막혀요)." : P.k === "beta" ? "입장 화면 없이 누구나(다른 학교·외부인도) 플레이하고 별점·한줄평·랭킹을 남길 수 있어요." : "누구나 구경할 수 있고, 플레이는 개발자만 할 수 있어요.";
     const list = `<ul class="preset-list">${presetLines(P.feat).map((l) => `<li>${esc(l)}</li>`).join("")}</ul><p class="mini-hint">그대로 두는 것: 게임별 랭킹 끄기 · 문구 · 마감 시각 · 코드 · 홍보판</p>`;
     if (!(await confirmBox(same ? `'${P.t}' 기본 설정으로 되돌릴까요?` : `'${P.t}' 단계로 바꿀까요?`, (same ? "이 단계에서 바꾼 스위치가 모두 아래 값으로 돌아가요." : esc(warn) + " 스위치도 이 단계의 기본값으로 한 번에 맞춰져요.") + list, { ok: same ? "되돌리기" : "바꾸기", danger: P.k === "prep" && !same }))) return;
     busy(b, true, "바꾸는 중…");
     try {
       if (P.k === "day") { await labRotOn(); priv.labRotate = true; const r = $("[data-rot]", box); if (r) r.checked = true; }
-      try { await ops.applyPhase(P.cfg, P.feat); }
+      const pc = { ...P.cfg, devLockAt: lockFor(P.k) };
+      try { await ops.applyPhase(pc, P.feat); }
       catch (err) {
         if (!(err && err.code === "permission-denied")) throw err;
         // 12차 규칙 게시 전: 단계 이름(phase) 없이
-        try { const { phase, ...c0 } = P.cfg; await ops.applyPhase(c0, P.feat); cur = { ...P.cfg }; drawTop(); toast(`'${P.t}' 단계로 바꿨어요`); return; } catch (e2) { if (!(e2 && e2.code === "permission-denied")) throw e2; }
+        try { const { phase, ...c0 } = pc; await ops.applyPhase(c0, P.feat); cur = { ...P.cfg }; drawTop(); toast(`'${P.t}' 단계로 바꿨어요`); return; } catch (e2) { if (!(e2 && e2.code === "permission-denied")) throw e2; }
         // 8차 규칙 게시 전: 새 스위치(랭킹 숨기기) 없이 적용
-        const { rankHide, ...old } = P.feat; await ops.applyPhase(P.cfg, old); toast("8차 보안 규칙을 게시하면 '랭킹 숨기기'까지 함께 맞춰져요", true);
+        const { rankHide, ...old } = P.feat; await ops.applyPhase(pc, old); toast("8차 보안 규칙을 게시하면 '랭킹 숨기기'까지 함께 맞춰져요", true);
       }
       cur = { ...P.cfg }; drawTop(); toast(same ? `'${P.t}' 기본 설정으로 되돌렸어요` : `'${P.t}' 단계로 바꿨어요. 방문자 화면에 바로 반영돼요.`);
     }

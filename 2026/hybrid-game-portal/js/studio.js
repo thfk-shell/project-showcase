@@ -2,7 +2,7 @@
 import {
   $, $$, esc, safeImg, icon, LIMITS, MENU_URL, PLAY_TIMES, nf, when, relTime, starRow, avatarHtml, avg, ms, countUp,
   toast, openDialog, confirmBox, copyText, busy, db, auth, TS, DEL, media, readGameFile, scanHtml, mountGame, scoreText,
-  scoreItem, ruleSteps, SCORE_UNITS, sigHash, catalogEntry, cardMedia, devHash, autoPubOn, AUTO_PUB_END, withVersion, verOf, nextVer, fixFull,
+  scoreItem, ruleSteps, SCORE_UNITS, sigHash, catalogEntry, cardMedia, devHash, autoPubOn, isOpenPhase, AUTO_PUB_END, withVersion, verOf, nextVer, fixFull,
   AV_PARTS, AV_RE, avKey, avParts, randomAvatar, hasBad, BAD_MSG, nickErr, stickySide, CONTROL, devTag, cleanName, devBadge,
   loadNews, newsLines, newsInline, newsSeen, markNewsSeen, openNews,
 } from "./lib.js";
@@ -29,7 +29,15 @@ export function render(app, ctx) {
   // 16차: 올리기·고치기는 언제나 열려 있다. 막는 곳은 '공개'와 '삭제'(관리자 승인)뿐
   // 12차: 개발자는 늘 학번_이름 (기획자 등록 이름 → 학교 구글 계정 이름)
   const myTag = isAdmin ? "관리자" : devTag(mySn, cleanName(S.role.name) || cleanName(S.user.displayName));
-  const c = { S, isAdmin, mySn, uid, locked: false, shell, ctx, myTag, named: isAdmin || /_/.test(myTag) };
+  // 19차: '모두에게 공개' 단계에서는 개발자의 고치기·지우기(삭제 요청)를 막는다. 관리자는 그대로
+  const c = { S, isAdmin, mySn, uid, locked: !isAdmin && isOpenPhase(S.cfg), shell, ctx, myTag, named: isAdmin || /_/.test(myTag) };
+  if (c.locked && r.b === "new") { location.replace("#/studio"); return; }
+  // 스튜디오를 열어 둔 채 관리자가 단계를 바꾸면 잠금 상태를 바로 다시 그린다 (고치던 내용이 있으면 잠글 때만 다시 그림)
+  S.onCfg = (cfg) => {
+    if (!location.hash.startsWith("#/studio")) return;
+    const lockNow = !isAdmin && isOpenPhase(cfg);
+    if (lockNow !== c.locked && (lockNow || !(E && E.dirty))) render(app, ctx);
+  };
   if (!r.b) return listView(c);
   if (r.b === "comments") return commentsView(c);
   if (r.b === "profile") return profileEdit(c);
@@ -44,6 +52,7 @@ function tabs(cur, c) {
     <a href="#/studio/profile" ${cur === "profile" ? 'aria-current="page"' : ""}>${icon("user")}내 프로필</a></nav>`;
 }
 function lockText(c) {
+  if (c.locked) return "지금은 '모두에게 공개' 기간이라 게임을 고치거나 지울 수 없어요. 올린 게임은 그대로 공개돼 있어요. 꼭 고쳐야 하면 기획자에게 이유를 알려 주세요.";
   return autoPub(c) ? "지금은 '공개하기'를 누르면 바로 공개돼요." : "게임 올리기와 고치기는 언제든 할 수 있어요. '검토 요청'을 누르면 기획자가 확인하고 공개해요. 게임 삭제도 기획자가 승인하면 지워져요.";
 }
 function statusBadge(g) {
@@ -98,7 +107,7 @@ async function listView(c) {
     if (c.isAdmin) list = list.filter((g) => g.devSn === ADMIN_SN || g.isTest);
     list.sort((a, b) => ms(b.updatedAt) - ms(a.updatedAt));
     const ul = $("[data-list]");
-    if (!list.length) { ul.innerHTML = `<li class="empty" style="padding:30px;grid-column:1/-1"><div class="em-art">${icon("pad")}</div><h3>아직 만든 게임이 없어요</h3><p>${c.locked ? "수정 기간이 끝났어요." : "\"새 게임 만들기\"로 시작해 보세요."}</p></li>`; return; }
+    if (!list.length) { ul.innerHTML = `<li class="empty" style="padding:30px;grid-column:1/-1"><div class="em-art">${icon("pad")}</div><h3>아직 만든 게임이 없어요</h3><p>${c.locked ? "'모두에게 공개' 기간이라 새 게임을 올릴 수 없어요." : "\"새 게임 만들기\"로 시작해 보세요."}</p></li>`; return; }
     const drawList = () => {
       ul.innerHTML = list.map((g) => dashCard(c, g)).join("");
       list.forEach(async (g) => {
@@ -111,6 +120,7 @@ async function listView(c) {
     ul.addEventListener("click", async (e) => {
       // 16차: 개발자는 바로 지우지 못한다. 삭제 요청 → 관리자 '검토' 탭에서 승인하면 지워진다
       const q = e.target.closest("[data-delreq],[data-delcancel]");
+      if (q && c.locked) { toast(lockText(c), true); return; }
       if (q) {
         const undo = q.hasAttribute("data-delcancel"), g = list.find((x) => x.id === (undo ? q.dataset.delcancel : q.dataset.delreq)); if (!g) return;
         if (!undo && !(await confirmBox(`'${g.title}' 삭제를 요청할까요?`, `기획자가 승인하면 게임 파일과 이미지가 모두 지워지고 되돌릴 수 없어요.${c.S.catalog[g.id] ? " 승인하기 전까지는 지금처럼 공개돼 있어요." : ""}`, { ok: "삭제 요청", danger: true }))) return;
@@ -145,7 +155,7 @@ function dashCard(c, g) {
       <a class="btn sm" href="#/studio/${esc(g.id)}">${icon(c.locked ? "eye" : "edit")}${c.locked ? "보기" : "고치기"}</a>
       ${live ? `<a class="btn sm ghost" href="#/g/${encodeURIComponent(g.id)}">${icon("eye")}방문자 화면으로 보기</a>` : ""}
       ${live && revs.length ? `<a class="btn sm soft" href="#/studio/comments?g=${encodeURIComponent(g.id)}">${icon("message")}한줄평 ${nf.format(revs.length)}${unread ? ` <span class="cnt">${unread}</span>` : ""}</a>` : ""}
-      ${!c.isAdmin ? (g.status === "review" && g.delReq ? `<button class="btn sm" data-delcancel="${esc(g.id)}">${icon("back")}삭제 요청 취소</button>` : `<button class="btn sm danger" data-delreq="${esc(g.id)}">${icon("trash")}삭제 요청</button>`) : g.status !== "live" && !g.publishedAt ? `<button class="btn sm icon danger" data-del="${esc(g.id)}" aria-label="${esc(g.title)} 삭제">${icon("trash")}</button>` : ""}
+      ${c.locked ? "" : !c.isAdmin ? (g.status === "review" && g.delReq ? `<button class="btn sm" data-delcancel="${esc(g.id)}">${icon("back")}삭제 요청 취소</button>` : `<button class="btn sm danger" data-delreq="${esc(g.id)}">${icon("trash")}삭제 요청</button>`) : g.status !== "live" && !g.publishedAt ? `<button class="btn sm icon danger" data-del="${esc(g.id)}" aria-label="${esc(g.title)} 삭제">${icon("trash")}</button>` : ""}
     </div></li>`;
 }
 
@@ -446,6 +456,7 @@ function drawCheck(f) {
   markMissing(f, m);
 }
 async function save(c, f, kind, btn) {
+  if (c.locked) { toast(lockText(c), true); return; }
   const v = collect(f), m = missing(v);
   if (kind === "review" && !m.length && !c.isAdmin && !E.sigOk) {
     toast("먼저 '미리 해 보기'로 끝까지 플레이해서 점수 신호 확인 ✓를 받아 주세요", true);
